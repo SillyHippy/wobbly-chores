@@ -1,0 +1,524 @@
+// K9 — Closet: dress the pet, the Wobbly avatar, and the room.
+// Trying on is free and instant; only WEAR / UNEQUIP mutates state.
+
+import { useEffect, useMemo, useState } from 'preact/hooks';
+import './kid.css';
+import {
+  api,
+  errorMessage,
+  isOffline,
+  type InventoryItem,
+  type OutfitItem
+} from '../../lib/api';
+import { cn, formatNumber, kidCopy } from '../../lib/format';
+import { speciesName } from '../../lib/species';
+import { playSound, primeAudio } from '../../lib/sound';
+import type { MePayload, PetSummary } from '../../lib/types';
+import { useMe, useOnline, useToasts } from '../../lib/use-kid-data';
+import {
+  Button,
+  Card,
+  EmptyState,
+  Glyph,
+  OfflineChip,
+  Pill,
+  PetThumb,
+  PetView,
+  ProgressBar,
+  Segmented,
+  ToastStack
+} from './ui';
+
+type Target = 'pet' | 'avatar' | 'room';
+type Category = 'all' | 'hat' | 'face' | 'outfit' | 'back' | 'room' | 'skin';
+
+const CATEGORIES: { value: Category; label: string; emoji: string }[] = [
+  { value: 'all', label: 'All', emoji: '✨' },
+  { value: 'hat', label: 'Hats', emoji: '🎩' },
+  { value: 'face', label: 'Face', emoji: '🕶️' },
+  { value: 'outfit', label: 'Outfits', emoji: '🧥' },
+  { value: 'back', label: 'Back', emoji: '🎒' },
+  { value: 'room', label: 'Rooms', emoji: '🏰' },
+  { value: 'skin', label: 'Skins', emoji: '🎨' }
+];
+
+const CATALOG_FALLBACK: OutfitItem[] = [
+  { id: 'of_cheese_hat', slug: 'cheese-hat', name: 'Cheese Hat', category: 'hat', slot: 'head', rarity: 'white', priceSc: 90, owned: false, appliesTo: 'both', emoji: '🧀' },
+  { id: 'of_disco_hat', slug: 'disco-hat', name: 'Disco Hat', category: 'hat', slot: 'head', rarity: 'blue', priceSc: 140, owned: false, appliesTo: 'both', emoji: '🪩' },
+  { id: 'of_chef_hat', slug: 'chef-hat', name: 'Chef Hat', category: 'hat', slot: 'head', rarity: 'white', priceSc: 70, owned: false, appliesTo: 'both', emoji: '👨‍🍳' },
+  { id: 'of_miner_hat', slug: 'miner-hat', name: 'Miner Hat', category: 'hat', slot: 'head', rarity: 'blue', priceSc: 120, owned: false, appliesTo: 'both', emoji: '⛑️' },
+  { id: 'of_cowboy', slug: 'cowboy-hat', name: 'Cowboy Hat', category: 'hat', slot: 'head', rarity: 'white', priceSc: 40, owned: false, appliesTo: 'both', emoji: '🤠' },
+  { id: 'of_sunnies', slug: 'sunglasses', name: 'Sunglasses', category: 'face', slot: 'face', rarity: 'blue', priceSc: 90, owned: false, appliesTo: 'both', emoji: '🕶️' },
+  { id: 'of_jetpack', slug: 'jetpack', name: 'Jetpack', category: 'back', slot: 'back', rarity: 'gold', priceSc: 900, owned: false, appliesTo: 'both', emoji: '🚀' },
+  { id: 'of_moon_boots', slug: 'moon-boots', name: 'Moon Boots', category: 'outfit', slot: 'feet', rarity: 'gold', priceSc: 180, owned: false, appliesTo: 'both', emoji: '🥾' },
+  { id: 'of_house_castle', slug: 'castle-house', name: 'Castle Pet House', category: 'room', slot: 'room', rarity: 'blue', priceSc: 600, owned: false, appliesTo: 'pet', emoji: '🏰' },
+  { id: 'of_house_space', slug: 'spaceship-house', name: 'Spaceship House', category: 'room', slot: 'room', rarity: 'blue', priceSc: 600, owned: false, appliesTo: 'pet', emoji: '🛸' },
+  { id: 'of_house_tree', slug: 'treehouse-house', name: 'Treehouse', category: 'room', slot: 'room', rarity: 'white', priceSc: 450, owned: false, appliesTo: 'pet', emoji: '🌳' },
+  { id: 'of_house_gamer', slug: 'gamer-house', name: 'Gamer Room', category: 'room', slot: 'room', rarity: 'white', priceSc: 450, owned: false, appliesTo: 'pet', emoji: '🎮' }
+];
+
+export interface ClosetAndPetsScreenProps {
+  me?: MePayload | null;
+  onBack?: () => void;
+  onOpenStore?: () => void;
+  onAdopt?: () => void;
+  initialTarget?: Target;
+  class?: string;
+}
+
+export function ClosetAndPetsScreen(props: ClosetAndPetsScreenProps) {
+  const hook = useMe();
+  const me = props.me ?? hook.me;
+  const online = useOnline();
+  const { toasts, push, dismiss } = useToasts();
+
+  const [target, setTarget] = useState<Target>(props.initialTarget ?? 'pet');
+  const [category, setCategory] = useState<Category>('all');
+  const [inventory, setInventory] = useState<InventoryItem[]>([]);
+  const [catalog, setCatalog] = useState<OutfitItem[]>(CATALOG_FALLBACK);
+  const [pets, setPets] = useState<PetSummary[]>(me?.pets ?? []);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const activePet = pets.find((p) => p.isActive) ?? me?.activePet ?? null;
+  const multiUnlocked = me?.user.multiPetUnlocked ?? false;
+
+  useEffect(() => {
+    setPets(me?.pets?.length ? me.pets : me?.activePet ? [me.activePet] : []);
+  }, [me?.pets, me?.activePet]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const [inv, outfits, petList] = await Promise.all([api.inventory(), api.outfits(), api.pets()]);
+        if (cancelled) return;
+        setInventory(inv);
+        if (outfits.length) setCatalog(outfits);
+        if (petList.length) setPets(petList);
+      } catch {
+        if (cancelled) return;
+        // Offline: derive what we can from /me.
+        const equipped = (me?.activePet?.equipped ?? []).map((e) => ({
+          id: e.inventoryId,
+          outfitId: e.outfitId,
+          name: e.name,
+          category: e.slot,
+          slot: e.slot,
+          rarity: e.rarity,
+          quantity: 1,
+          equipped: true,
+          targetKind: 'pet',
+          targetId: me?.activePet?.id ?? null
+        } satisfies InventoryItem));
+        setInventory([
+          ...equipped,
+          ...(me?.avatarEquipped ?? []).map((e) => ({
+            id: e.inventoryId,
+            outfitId: e.outfitId,
+            name: e.name,
+            category: e.slot,
+            slot: e.slot,
+            rarity: e.rarity,
+            quantity: 1,
+            equipped: true,
+            targetKind: 'avatar',
+            targetId: me?.user.id ?? null
+          } satisfies InventoryItem))
+        ]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [me?.user.id]);
+
+  const targetId = target === 'avatar' ? me?.user.id ?? '' : activePet?.id ?? '';
+
+  const equippedForTarget = useMemo(
+    () =>
+      inventory.filter((i) => {
+        if (!i.equipped) return false;
+        if (target === 'avatar') return i.targetKind === 'avatar' || me?.avatarEquipped.some((a) => a.inventoryId === i.id);
+        if (target === 'room') return i.slot === 'room' && (i.targetId === activePet?.id || i.targetKind === 'pet');
+        return i.targetKind === 'pet' || i.targetId === activePet?.id;
+      }),
+    [inventory, target, activePet?.id, me?.avatarEquipped]
+  );
+
+  const ownedOutfits = useMemo(() => {
+    const byOutfit = new Map<string, InventoryItem>();
+    inventory.forEach((i) => {
+      if (!byOutfit.has(i.outfitId)) byOutfit.set(i.outfitId, i);
+    });
+    return byOutfit;
+  }, [inventory]);
+
+  const items = useMemo(() => {
+    return catalog
+      .filter((o) => category === 'all' || o.category === category || (category === 'room' && o.slot === 'room'))
+      .filter((o) => (target === 'room' ? o.slot === 'room' : target === 'avatar' ? o.appliesTo !== 'pet' : true));
+  }, [catalog, category, target]);
+
+  const selected = items.find((o) => o.id === selectedId) ?? null;
+  const selectedInv = selected ? ownedOutfits.get(selected.id) ?? inventory.find((i) => i.outfitId === selected.id) ?? null : null;
+  const selectedEquipped = Boolean(
+    selectedInv?.equipped ||
+    (selected && equippedForTarget.some((e) => e.outfitId === selected.id))
+  );
+
+  const previewEquipped = useMemo(() => {
+    if (!activePet) return [];
+    const base = activePet.equipped.filter((e) => !selected || e.slot !== selected.slot);
+    if (selected && selectedInv && selected.slot !== 'room') {
+      base.push({
+        inventoryId: selectedInv.id,
+        outfitId: selectedInv.outfitId,
+        slug: selected.slug,
+        name: selected.name,
+        slot: selected.slot,
+        svgKey: selectedInv.svgKey ?? '',
+        colorHex: null,
+        rarity: selected.rarity
+      });
+    }
+    return base;
+  }, [activePet, selected, selectedInv]);
+
+  const wear = async (outfit: OutfitItem) => {
+    const inv = ownedOutfits.get(outfit.id);
+    if (!inv) {
+      push('Not in your closet yet — grab it in the store.', 'info');
+      props.onOpenStore?.();
+      return;
+    }
+    if (!online) {
+      push('Dressing up needs the internet. Try again when you have signal.', 'warn');
+      return;
+    }
+    const kind = target === 'avatar' ? 'avatar' : 'pet';
+    setBusy(inv.id);
+    primeAudio();
+    try {
+      if (selectedEquipped) {
+        await api.unequip(inv.id);
+        setInventory((prev) => prev.map((i) => (i.id === inv.id ? { ...i, equipped: false } : i)));
+        playSound('step');
+      } else {
+        await api.equip(inv.id, kind, targetId);
+        setInventory((prev) =>
+          prev.map((i) => {
+            if (i.id === inv.id) return { ...i, equipped: true, targetKind: kind, targetId };
+            const sameSlot = i.slot === inv.slot && (i.targetKind === kind || i.targetId === targetId);
+            return sameSlot ? { ...i, equipped: false } : i;
+          })
+        );
+        playSound('coin');
+      }
+      hook.setMe({ ...me!, activePet: activePet ? { ...activePet, equipped: previewEquipped } : null });
+    } catch (err) {
+      push(isOffline(err) ? 'No signal — try again in a bit.' : kidCopy(errorMessage(err), "Couldn't change that."), 'warn');
+      playSound('error');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const switchPet = async (pet: PetSummary) => {
+    if (pet.isActive) {
+      setSelectedId(null);
+      return;
+    }
+    if (!multiUnlocked) {
+      push(`One pet until ${activePet?.name ?? 'your pet'} reaches Adult. Keep growing!`, 'info');
+      return;
+    }
+    if (!online) {
+      push('Switching pets needs the internet.', 'warn');
+      return;
+    }
+    setBusy(pet.id);
+    try {
+      await api.activatePet(pet.id);
+      setPets((prev) => prev.map((p) => ({ ...p, isActive: p.id === pet.id })));
+      playSound('step');
+      push(`${pet.name} is now your buddy.`, 'success');
+      void hook.refresh();
+    } catch (err) {
+      push(kidCopy(errorMessage(err), "Couldn't switch pets."), 'warn');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  if (!activePet && !pets.length) {
+    return (
+      <div class={cn('kc-screen', props.class)}>
+        <div class="kc-screen__inner">
+          <SimpleTop title="Closet" onBack={props.onBack} />
+          <div class="kc-content">
+            <EmptyState emoji="🥚" title="No pet yet" body="Pick a starter first — then the closet fills up." action={<Button onClick={props.onAdopt}>Pick my pet</Button>} />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div class={cn('kc-screen', props.class)}>
+      <div class="kc-screen__inner">
+        <header class="kc-topbar">
+          {props.onBack && (
+            <button type="button" class="kc-icon-btn" aria-label="Back" onClick={props.onBack}>
+              <Glyph name="back" />
+            </button>
+          )}
+          <div class="kc-topbar__title">
+            <h1>{target === 'avatar' ? 'Your wardrobe' : `${activePet?.name ?? 'Pet'}'s closet`}</h1>
+            <p>{items.filter((i) => ownedOutfits.has(i.id)).length} of {catalog.length} pieces owned</p>
+          </div>
+          <div class="kc-topbar__right">
+            <OfflineChip online={online} />
+            <span class="kc-stat kc-stat--sc">
+              <span class="kc-stat__emoji" aria-hidden="true">🪙</span>
+              <span class="kc-num">{formatNumber(me?.balances.scBalance ?? 0)}</span>
+            </span>
+          </div>
+        </header>
+
+        <div class="kc-content">
+          <Segmented<Target>
+            value={target}
+            onChange={(v) => {
+              primeAudio();
+              playSound('tap');
+              setTarget(v);
+              setSelectedId(null);
+            }}
+            options={[
+              { value: 'pet', label: 'Pet', emoji: '🐾' },
+              { value: 'avatar', label: 'Me', emoji: '🧍' },
+              { value: 'room', label: 'Room', emoji: '🏠' }
+            ]}
+          />
+
+          {/* Preview */}
+          <div class="kc-closet-preview">
+            {target === 'avatar' ? (
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', padding: '10px 0' }}>
+                <div
+                  style={{
+                    width: '150px',
+                    height: '150px',
+                    borderRadius: '50%',
+                    background: `radial-gradient(circle at 50% 40%, ${me?.user.accentColor ?? '#6C5CE7'}33, var(--kc-surface))`,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: '64px',
+                    border: '3px solid var(--kc-border)'
+                  }}
+                  aria-hidden="true"
+                >
+                  🧍
+                </div>
+                <strong style={{ fontFamily: 'var(--kc-font-ui)' }}>{me?.user.displayName ?? 'You'}</strong>
+                <span style={{ fontSize: 'var(--kc-text-micro)', color: 'var(--kc-text-subtle)' }}>Wobbly avatar · dress-up</span>
+              </div>
+            ) : (
+              <PetView pet={activePet ? { ...activePet, equipped: previewEquipped } : null} size={190} />
+            )}
+
+            <div class="kc-slot-chips" aria-label="Equipped slots">
+              {['head', 'face', 'body', 'back', 'feet', target === 'room' ? 'room' : '']
+                .filter(Boolean)
+                .slice(0, 5)
+                .map((slot) => {
+                  const worn = equippedForTarget.find((e) => e.slot === slot);
+                  return (
+                    <button
+                      key={slot}
+                      type="button"
+                      class={cn('kc-slot-chip', worn ? 'is-active' : 'is-empty')}
+                      onClick={() => {
+                        const cat = slot === 'head' ? 'hat' : slot === 'face' ? 'face' : slot === 'room' ? 'room' : slot === 'back' ? 'back' : 'outfit';
+                        setCategory(cat as Category);
+                      }}
+                    >
+                      {worn ? worn.name : `+ ${slot}`}
+                    </button>
+                  );
+                })}
+            </div>
+          </div>
+
+          {/* Category tabs */}
+          <div class="kc-room-chips" role="tablist" aria-label="Closet categories">
+            {CATEGORIES.map((c) => (
+              <button
+                key={c.value}
+                type="button"
+                role="tab"
+                aria-selected={category === c.value}
+                class={cn('kc-chip', category === c.value && 'is-active')}
+                onClick={() => setCategory(c.value)}
+              >
+                <span aria-hidden="true">{c.emoji}</span> {c.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Grid */}
+          <div class="kc-item-grid">
+            {items.map((outfit) => {
+              const owned = ownedOutfits.get(outfit.id);
+              const equipped = Boolean(owned?.equipped) || equippedForTarget.some((e) => e.outfitId === outfit.id);
+              const affordable = (me?.balances.scBalance ?? 0) >= (outfit.priceSc ?? 0);
+              return (
+                <button
+                  key={outfit.id}
+                  type="button"
+                  class={cn('kc-item', selectedId === outfit.id && 'is-selected', equipped && 'is-equipped', !owned && 'is-locked')}
+                  onClick={() => {
+                    primeAudio();
+                    playSound('tap');
+                    setSelectedId(outfit.id);
+                  }}
+                  aria-label={`${outfit.name}${equipped ? ', wearing' : owned ? ', owned' : `, ${outfit.priceSc ?? 0} coins in store`}`}
+                >
+                  <span class={`kc-item__rarity kc-item__rarity--${outfit.rarity}`} aria-hidden="true" />
+                  <span class="kc-item__emoji" aria-hidden="true">{outfit.emoji ?? fallbackEmoji(outfit.category)}</span>
+                  <span class="kc-item__name">{outfit.name}</span>
+                  {equipped && <span class="kc-item__badge" aria-hidden="true">✓</span>}
+                  {!owned && (
+                    <span style={{ fontSize: '10px', fontWeight: 700, color: affordable ? 'var(--kc-sc-text)' : 'var(--kc-text-subtle)' }}>
+                      {outfit.priceSc ? `${formatNumber(outfit.priceSc)} 🪙` : 'Store'}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {!items.length && (
+            <EmptyState
+              emoji="🧺"
+              title="Nothing here yet"
+              body="Earn coins on the Job Board, then check the store for this category."
+              action={props.onOpenStore ? <Button variant="secondary" size="md" onClick={props.onOpenStore}>Open store</Button> : undefined}
+            />
+          )}
+
+          {/* Action bar */}
+          <div style={{ position: 'sticky', bottom: '12px', marginTop: '4px' }}>
+            {selected ? (
+              <Button
+                full
+                size="lg"
+                onClick={() => void wear(selected)}
+                loading={busy === selectedInv?.id}
+                variant={selectedEquipped ? 'secondary' : 'primary'}
+              >
+                {selectedEquipped ? `Unequip ${selected.name}` : ownedOutfits.has(selected.id) ? `Wear ${selected.name}` : `Get ${selected.name} · ${formatNumber(selected.priceSc ?? 0)} 🪙`}
+              </Button>
+            ) : (
+              <p style={{ margin: 0, textAlign: 'center', fontSize: 'var(--kc-text-caption)', color: 'var(--kc-text-subtle)' }}>
+                Tap an item to try it on — nothing is worn until you tap Wear.
+              </p>
+            )}
+          </div>
+
+          {/* Pets collection */}
+          <section aria-label="Your pets" style={{ marginTop: '10px' }}>
+            <div class="kc-section-title">
+              <h2>Your creatures</h2>
+              <Pill tone={multiUnlocked ? 'mint' : 'pending'}>
+                {multiUnlocked ? 'Multi-pet unlocked' : '1 pet until Adult'}
+              </Pill>
+            </div>
+            <div class="kc-pet-collection">
+              {pets.map((pet) => (
+                <button
+                  key={pet.id}
+                  type="button"
+                  class={cn('kc-pet-card', pet.isActive && 'is-active')}
+                  onClick={() => void switchPet(pet)}
+                  aria-label={`${pet.name}, ${speciesName(pet.speciesSlug)}, ${pet.stage}${pet.isActive ? ', active' : ''}`}
+                >
+                  <PetThumb pet={pet} size={64} />
+                  <span class="kc-pet-card__name">{pet.name}</span>
+                  <span class="kc-pet-card__meta">{speciesName(pet.speciesSlug)} · {pet.stage}</span>
+                  {pet.isActive ? <Pill tone="brand">Active</Pill> : <Pill tone={multiUnlocked ? 'sky' : 'pending'}>{multiUnlocked ? 'Tap to switch' : 'Locked'}</Pill>}
+                  <div style={{ width: '100%', marginTop: '4px' }}>
+                    <ProgressBar
+                      value={pet.growthEp}
+                      max={Math.max(1, pet.growthEp + (pet.epToNextStage ?? 0))}
+                      tone="ep"
+                      height={6}
+                      label={`${pet.name} growth`}
+                    />
+                  </div>
+                </button>
+              ))}
+              {props.onAdopt && (
+                <button type="button" class="kc-pet-card" onClick={props.onAdopt} aria-label="Adopt another pet">
+                  <span style={{ fontSize: '40px' }} aria-hidden="true">🥚</span>
+                  <span class="kc-pet-card__name">Adopt</span>
+                  <span class="kc-pet-card__meta">Another creature</span>
+                </button>
+              )}
+            </div>
+            {!multiUnlocked && (
+              <p style={{ margin: '10px 0 0', fontSize: 'var(--kc-text-caption)', color: 'var(--kc-text-subtle)' }}>
+                Reach <strong>Adult</strong> to keep more than one pet. Duplicates become real pets after that.
+              </p>
+            )}
+          </section>
+
+          {props.onOpenStore && (
+            <Card tone="grape" onClick={props.onOpenStore} class="kc-card--tap">
+              <div class="kc-row" style={{ gap: '10px' }}>
+                <span style={{ fontSize: '26px' }} aria-hidden="true">🛍️</span>
+                <div style={{ flex: 1 }}>
+                  <strong style={{ fontFamily: 'var(--kc-font-ui)' }}>Need more fits?</strong>
+                  <p style={{ margin: 0, fontSize: 'var(--kc-text-caption)', color: 'var(--kc-text-muted)' }}>
+                    Hats, houses, and the Wobbly Giant Starter Pack live in the store.
+                  </p>
+                </div>
+                <Glyph name="chevron" />
+              </div>
+            </Card>
+          )}
+        </div>
+      </div>
+
+      <ToastStack toasts={toasts} onDismiss={dismiss} />
+    </div>
+  );
+}
+
+function SimpleTop(props: { title: string; onBack?: () => void }) {
+  return (
+    <header class="kc-topbar">
+      {props.onBack && (
+        <button type="button" class="kc-icon-btn" aria-label="Back" onClick={props.onBack}>
+          <Glyph name="back" />
+        </button>
+      )}
+      <div class="kc-topbar__title"><h1>{props.title}</h1></div>
+    </header>
+  );
+}
+
+function fallbackEmoji(category: string): string {
+  switch (category) {
+    case 'hat': return '🎩';
+    case 'face': return '🕶️';
+    case 'outfit': return '🧥';
+    case 'back': return '🎒';
+    case 'room': return '🏰';
+    default: return '✨';
+  }
+}
+
+export default ClosetAndPetsScreen;

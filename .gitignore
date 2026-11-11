@@ -1,0 +1,13 @@
+data/
+backups/
+node_modules/
+client/node_modules/
+client/dist/
+dist/
+.env
+.env.*
+*.db
+*.db-wal
+*.db-shm
+FIRST-RUN-PINS.txt
+*.log

@@ -1,0 +1,12 @@
+{
+  "name": "wobbly-chores",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev:server": "bun --watch server/src/index.ts",
+    "start": "bun server/src/index.ts",
+    "build": "cd client && bun run build",
+    "test": "bun test server && cd client && bun test src",
+    "typecheck": "cd client && bunx tsc --noEmit"
+  }
+}

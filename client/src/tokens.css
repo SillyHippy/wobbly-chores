@@ -1,0 +1,423 @@
+/* ==========================================================================
+   Wobbly Chores — Design Tokens (source of truth)
+   Generated 2026-11-11 · Implements design/UI-DESIGN-SYSTEM.md
+   Layer order: 1 primitives → 2 semantic → 3 component
+   Rule: components may ONLY reference layer 3, or layer 2 if no component
+   token exists. Never reference layer 1 from a component.
+   ========================================================================== */
+
+/* ---------------------------------------------------------------- 1. PRIMITIVES */
+:root {
+  /* Ink & paper (light) */
+  --kc-ink-900: #241533;
+  --kc-ink-800: #33224A;
+  --kc-ink-700: #4A3A5E;
+  --kc-ink-500: #6E5C85;
+  --kc-ink-300: #A796BC;
+  --kc-ink-100: #E6DDF2;
+
+  --kc-paper-000: #FFFFFF;
+  --kc-paper-050: #FFF7F0;
+  --kc-paper-100: #FFEDE0;
+  --kc-paper-200: #FBE0CE;
+
+  /* Night (dark) */
+  --kc-night-900: #0B0812;
+  --kc-night-800: #100C18;
+  --kc-night-700: #14101E;
+  --kc-night-600: #1F1830;
+  --kc-night-500: #2A2140;
+  --kc-night-400: #3A2E55;
+
+  /* Candy primitives: 400 = dark-mode text, 500 = fill, 700 = light-mode text */
+  --kc-citrus-400: #FF9A73;  --kc-citrus-500: #FF6B3D;  --kc-citrus-700: #B23A0B;
+  --kc-grape-400:  #A293FF;  --kc-grape-500:  #6C5CE7;  --kc-grape-700:  #4B3BC7;
+  --kc-mint-400:   #5FE8CE;  --kc-mint-500:   #2FD3B4;  --kc-mint-700:   #087F6B;
+  --kc-sky-400:    #7CC0FF;  --kc-sky-500:    #49A6FF;  --kc-sky-700:    #1565C0;
+  --kc-lemon-400:  #FFD97A;  --kc-lemon-500:  #FFC93C;  --kc-lemon-700:  #8A5A00;
+  --kc-bubble-400: #FF9CC4;  --kc-bubble-500: #FF7BB0;  --kc-bubble-700: #B8265F;
+  --kc-success-400:#6EE39C;  --kc-success-500:#35C26B;  --kc-success-700:#0B7A43;
+  --kc-danger-400: #FF8FA3;  --kc-danger-500: #FF4D6D;  --kc-danger-700: #C4123A;
+  --kc-ep-400:     #B79BFF;  --kc-ep-500:     #8B5CF6;  --kc-ep-700:     #6D28D9;
+  --kc-mythic-400: #D08CFF;  --kc-mythic-500: #C04BFF;  --kc-mythic-700: #8A2BE2;
+  --kc-coin-400:   #FFD666;  --kc-coin-500:   #FFC53D;  --kc-coin-700:   #7A5200;
+
+  /* Rarity ladder (identical in both themes; surfaces change, hue does not) */
+  --kc-rarity-white:  #E9E4F5;
+  --kc-rarity-blue:   #4EA8FF;
+  --kc-rarity-gold:   #FFC53D;
+  --kc-rarity-purple: #C04BFF;
+
+  /* Tier metals — badge fill (bright end of gradient) + text-on-light variant */
+  --kc-tier-bronze:      #D9A066;  --kc-tier-bronze-text:  #7A4A22;  --kc-tier-bronze-lo:  #B4703C;
+  --kc-tier-silver:      #DCE4F0;  --kc-tier-silver-text:  #47536B;  --kc-tier-silver-lo:  #9AA9BF;
+  --kc-tier-gold:        #FFC53D;  --kc-tier-gold-text:    #6B4A00;  --kc-tier-gold-lo:    #D9A000;
+  --kc-tier-platinum:    #B7F0F5;  --kc-tier-platinum-text:#0B6472;  --kc-tier-platinum-lo:#74CBD6;
+  --kc-tier-diamond:     #A9D8FF;  --kc-tier-diamond-text: #14539E;  --kc-tier-diamond-lo: #6FB5F0;
+
+  /* Fonts */
+  --kc-font-display: "Baloo 2", "Fredoka", ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+  --kc-font-ui: "Fredoka", "Baloo 2", ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+  --kc-font-body: "Nunito", ui-rounded, -apple-system, "Segoe UI", system-ui, sans-serif;
+  --kc-font-data: ui-sans-serif, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* ---------------------------------------------------------------- 2. SEMANTIC — LIGHT */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* surfaces */
+  --kc-bg: #FFF7F0;
+  --kc-bg-sunken: #FFEDE0;
+  --kc-surface: #FFFFFF;
+  --kc-surface-2: #FFF3E9;
+  --kc-surface-3: #FBE0CE;
+  --kc-surface-glass: rgba(255, 255, 255, 0.72);
+  --kc-scrim: rgba(36, 21, 51, 0.48);
+
+  /* lines */
+  --kc-border: #F0DFCF;
+  --kc-border-strong: #E2C9B4;
+  --kc-border-inverse: rgba(255, 255, 255, 0.16);
+
+  /* text */
+  --kc-text: #241533;
+  --kc-text-muted: #4A3A5E;
+  --kc-text-subtle: #6E5C85;
+  --kc-text-disabled: #A796BC;
+  --kc-text-inverse: #FFFFFF;
+  --kc-text-on-candy: #241533;
+
+  /* brand */
+  --kc-brand: #FF6B3D;
+  --kc-brand-fill: #FF6B3D;
+  --kc-brand-text: #B23A0B;
+  --kc-brand-soft: #FFE4D8;
+  --kc-brand-contrast: #241533;
+  --kc-text-on-deep: #FFFFFF;
+
+  /* accents */
+  --kc-accent-grape: #6C5CE7;        /* icon/text on light = brand purple */
+  --kc-accent-grape-fill: #6C5CE7;   /* solid fill → white text */
+  --kc-accent-grape-text: #4B3BC7;
+  --kc-accent-grape-soft: #E7E3FF;
+  --kc-accent-mint: #2FD3B4;
+  --kc-accent-mint-text: #087F6B;
+  --kc-accent-mint-soft: #D8FBF3;
+  --kc-accent-sky: #49A6FF;
+  --kc-accent-sky-text: #1565C0;
+  --kc-accent-sky-soft: #DFEFFF;
+  --kc-accent-bubble: #FF7BB0;
+  --kc-accent-bubble-text: #B8265F;
+  --kc-accent-bubble-soft: #FFE3EE;
+  --kc-accent-lemon: #FFC93C;
+  --kc-accent-lemon-text: #8A5A00;
+  --kc-accent-lemon-soft: #FFF3CE;
+  --kc-accent-mythic: #C04BFF;
+  --kc-accent-mythic-text: #8A2BE2;
+  --kc-accent-mythic-soft: #F4E3FF;
+
+  /* state */
+  --kc-success: #35C26B;
+  --kc-success-fill: #35C26B;
+  --kc-success-text: #0B7A43;
+  --kc-success-soft: #DCF7E6;
+  --kc-danger: #FF4D6D;
+  --kc-danger-fill: #FF4D6D;
+  --kc-danger-text: #C4123A;
+  --kc-danger-soft: #FFE0E6;
+  --kc-warning: #FFC93C;
+  --kc-warning-text: #8A5A00;
+  --kc-info: #49A6FF;
+  --kc-info-text: #1565C0;
+
+  /* currencies */
+  --kc-ep: #8B5CF6;          /* graphics/progress only — never a text fill */
+  --kc-ep-fill: #6D28D9;     /* solid badge fill → white text */
+  --kc-ep-text: #6D28D9;
+  --kc-sc: #FFC53D;
+  --kc-sc-text: #7A5200;
+  --kc-streak: #FF6B3D;
+  --kc-pending: #6E5C85;
+
+  /* focus */
+  --kc-focus-ring: 0 0 0 3px #FFFFFF, 0 0 0 6px #6C5CE7;
+  --kc-focus-ring-inset: inset 0 0 0 3px #6C5CE7;
+
+  /* elevation — soft plum-tinted, never pure black */
+  --kc-shadow-0: none;
+  --kc-shadow-1: 0 1px 2px rgba(36, 21, 51, 0.06), 0 2px 6px rgba(36, 21, 51, 0.05);
+  --kc-shadow-2: 0 2px 4px rgba(36, 21, 51, 0.06), 0 8px 20px rgba(36, 21, 51, 0.08);
+  --kc-shadow-3: 0 4px 10px rgba(36, 21, 51, 0.07), 0 16px 36px rgba(36, 21, 51, 0.10);
+  --kc-shadow-4: 0 8px 18px rgba(36, 21, 51, 0.10), 0 28px 64px rgba(36, 21, 51, 0.14);
+  --kc-shadow-candy: 0 6px 0 #B23A0B, 0 10px 20px rgba(178, 58, 11, 0.28);
+  --kc-glow-brand: 0 0 0 rgba(0, 0, 0, 0);
+}
+
+/* ---------------------------------------------------------------- 2. SEMANTIC — DARK */
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --kc-bg: #14101E;
+  --kc-bg-sunken: #0B0812;
+  --kc-surface: #1F1830;
+  --kc-surface-2: #2A2140;
+  --kc-surface-3: #3A2E55;
+  --kc-surface-glass: rgba(31, 24, 48, 0.72);
+  --kc-scrim: rgba(11, 8, 18, 0.68);
+
+  --kc-border: #2E2545;
+  --kc-border-strong: #42355F;
+  --kc-border-inverse: rgba(255, 255, 255, 0.10);
+
+  --kc-text: #F7F1FF;
+  --kc-text-muted: #B9A9D0;
+  --kc-text-subtle: #8E7DA6;
+  --kc-text-disabled: #5B4C72;
+  --kc-text-inverse: #14101E;
+  --kc-text-on-candy: #241533;
+
+  --kc-brand: #FF9A73;
+  --kc-brand-fill: #FF6B3D;
+  --kc-brand-text: #FF9A73;
+  --kc-brand-soft: #3A2118;
+  --kc-brand-contrast: #241533;
+  --kc-text-on-deep: #FFFFFF;
+
+  --kc-accent-grape: #A293FF;
+  --kc-accent-grape-fill: #6C5CE7;
+  --kc-accent-grape-text: #A293FF;
+  --kc-accent-grape-soft: #241F4A;
+  --kc-accent-mint: #5FE8CE;
+  --kc-accent-mint-text: #5FE8CE;
+  --kc-accent-mint-soft: #10322C;
+  --kc-accent-sky: #7CC0FF;
+  --kc-accent-sky-text: #7CC0FF;
+  --kc-accent-sky-soft: #10283F;
+  --kc-accent-bubble: #FF9CC4;
+  --kc-accent-bubble-text: #FF9CC4;
+  --kc-accent-bubble-soft: #3A1626;
+  --kc-accent-lemon: #FFD97A;
+  --kc-accent-lemon-text: #FFD97A;
+  --kc-accent-lemon-soft: #3A2C10;
+  --kc-accent-mythic: #D08CFF;
+  --kc-accent-mythic-text: #D08CFF;
+  --kc-accent-mythic-soft: #2E1338;
+
+  --kc-success: #6EE39C;
+  --kc-success-fill: #35C26B;
+  --kc-success-text: #6EE39C;
+  --kc-success-soft: #102E1D;
+  --kc-danger: #FF8FA3;
+  --kc-danger-fill: #FF4D6D;
+  --kc-danger-text: #FF8FA3;
+  --kc-danger-soft: #35141C;
+  --kc-warning: #FFD97A;
+  --kc-warning-text: #FFD97A;
+  --kc-info: #7CC0FF;
+  --kc-info-text: #7CC0FF;
+
+  --kc-ep: #B79BFF;
+  --kc-ep-fill: #7C3AED;
+  --kc-ep-text: #B79BFF;
+  --kc-sc: #FFD666;
+  --kc-sc-text: #FFD666;
+  --kc-streak: #FF9A73;
+  --kc-pending: #B9A9D0;
+
+  --kc-focus-ring: 0 0 0 3px #14101E, 0 0 0 6px #B79BFF;
+  --kc-focus-ring-inset: inset 0 0 0 3px #B79BFF;
+
+  /* dark elevation = deep shadow + top hairline; glow does the lifting */
+  --kc-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.40);
+  --kc-shadow-2: 0 4px 14px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --kc-shadow-3: 0 10px 30px rgba(0, 0, 0, 0.50), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --kc-shadow-4: 0 20px 56px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --kc-shadow-candy: 0 6px 0 #A83A0A, 0 12px 28px rgba(255, 107, 61, 0.35);
+  --kc-glow-brand: 0 0 20px rgba(255, 107, 61, 0.45);
+}
+
+/* ---------------------------------------------------------------- 3. COMPONENT / STRUCTURE */
+:root {
+  /* spacing — 4px base */
+  --kc-space-0: 0;
+  --kc-space-1: 4px;
+  --kc-space-2: 8px;
+  --kc-space-3: 12px;
+  --kc-space-4: 16px;
+  --kc-space-5: 20px;
+  --kc-space-6: 24px;
+  --kc-space-7: 32px;
+  --kc-space-8: 40px;
+  --kc-space-9: 48px;
+  --kc-space-10: 64px;
+  --kc-space-11: 80px;
+
+  /* radii */
+  --kc-radius-xs: 8px;
+  --kc-radius-sm: 12px;
+  --kc-radius-md: 16px;
+  --kc-radius-lg: 20px;
+  --kc-radius-card: 24px;   /* THE card radius — do not override per-screen */
+  --kc-radius-xl: 28px;
+  --kc-radius-sheet: 32px;
+  --kc-radius-pill: 999px;
+  --kc-radius-circle: 50%;
+  --kc-border-width: 2px;
+  --kc-border-width-bold: 3px;
+
+  /* type scale (rem @ 16px root; child-facing never below 14px) */
+  --kc-text-display-xl: 3.5rem;   /* 56 */
+  --kc-text-display-l: 2.75rem;   /* 44 */
+  --kc-text-display-m: 2.25rem;   /* 36 */
+  --kc-text-h1: 1.875rem;         /* 30 */
+  --kc-text-h2: 1.5rem;           /* 24 */
+  --kc-text-h3: 1.25rem;          /* 20 */
+  --kc-text-body-l: 1.125rem;     /* 18 */
+  --kc-text-body: 1rem;           /* 16 */
+  --kc-text-label: 0.9375rem;     /* 15 */
+  --kc-text-caption: 0.875rem;    /* 14 */
+  --kc-text-micro: 0.75rem;       /* 12 — admin-only, never kid-facing */
+
+  --kc-leading-display: 1.02;
+  --kc-leading-heading: 1.15;
+  --kc-leading-body: 1.55;
+  --kc-leading-tight: 1.25;
+  --kc-tracking-display: -0.02em;
+  --kc-tracking-body: 0;
+  --kc-tracking-caps: 0.08em;
+
+  /* touch */
+  --kc-hit-min: 44px;        /* WCAG/Apple absolute floor, every tappable thing */
+  --kc-hit-kid: 56px;        /* default primary control height for kids */
+  --kc-hit-kid-xl: 72px;     /* the one big action on a screen (Claim, Check in) */
+  --kc-hit-admin: 44px;
+  --kc-icon-sm: 20px;
+  --kc-icon-md: 24px;
+  --kc-icon-lg: 32px;
+  --kc-icon-xl: 48px;
+
+  /* layout */
+  --kc-screen-max: 480px;         /* phone-first; content column cap */
+  --kc-screen-max-tablet: 720px;
+  --kc-gutter: 20px;
+  --kc-gutter-tight: 16px;
+  --kc-nav-height: 72px;
+  --kc-header-height: 64px;
+  --kc-safe-top: env(safe-area-inset-top, 0px);
+  --kc-safe-bottom: env(safe-area-inset-bottom, 0px);
+
+
+  /* tier badge gradients — always paired with ink text, never white */
+  --kc-tier-bronze-grad: linear-gradient(160deg, #F0C08A 0%, #D9A066 45%, #B4703C 100%);
+  --kc-tier-silver-grad: linear-gradient(160deg, #F4F8FF 0%, #DCE4F0 45%, #9AA9BF 100%);
+  --kc-tier-gold-grad: linear-gradient(160deg, #FFE9A8 0%, #FFC53D 45%, #D9A000 100%);
+  --kc-tier-platinum-grad: linear-gradient(160deg, #E4FCFF 0%, #B7F0F5 45%, #74CBD6 100%);
+  --kc-tier-diamond-grad: linear-gradient(160deg, #E3F4FF 0%, #A9D8FF 45%, #6FB5F0 100%);
+
+  /* motion — CSS fallbacks mirror the JS springs in the design system doc */
+  --kc-ease-spring: cubic-bezier(0.22, 1.35, 0.36, 1);      /* bouncy, slight overshoot */
+  --kc-ease-spring-soft: cubic-bezier(0.25, 1.08, 0.4, 1);  /* calm spring, no visible overshoot */
+  --kc-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --kc-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --kc-ease-linear: linear;
+
+  --kc-dur-instant: 90ms;
+  --kc-dur-fast: 140ms;
+  --kc-dur-base: 200ms;
+  --kc-dur-slow: 320ms;
+  --kc-dur-sheet: 380ms;
+  --kc-dur-celebration: 700ms;
+  --kc-dur-confetti: 1600ms;
+  --kc-motion-scale: 1;   /* density presets: kid-young 1 · kid-mid .85 · teen .5 */
+
+  /* stacking */
+  --kc-z-base: 0;
+  --kc-z-sticky: 100;
+  --kc-z-nav: 200;
+  --kc-z-header: 300;
+  --kc-z-scrim: 400;
+  --kc-z-sheet: 500;
+  --kc-z-modal: 600;
+  --kc-z-toast: 700;
+  --kc-z-confetti: 900;
+  --kc-z-debug: 1000;
+
+  /* component tokens */
+  --kc-btn-height: var(--kc-hit-kid);
+  --kc-btn-height-sm: var(--kc-hit-min);
+  --kc-btn-radius: var(--kc-radius-pill);
+  --kc-btn-pad-x: var(--kc-space-6);
+  --kc-card-pad: var(--kc-space-5);
+  --kc-card-radius: var(--kc-radius-card);
+  --kc-card-border: var(--kc-border-width) solid var(--kc-border);
+  --kc-sheet-radius: var(--kc-radius-sheet);
+  --kc-input-height: var(--kc-hit-kid);
+  --kc-chip-height: 40px;
+  --kc-chip-radius: var(--kc-radius-pill);
+  --kc-avatar-ring: 3px;
+  --kc-progress-height: 14px;
+  --kc-toast-radius: var(--kc-radius-md);
+}
+
+/* ---------------------------------------------------------------- GLOBAL REDUCED MOTION */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --kc-dur-instant: 1ms;
+    --kc-dur-fast: 1ms;
+    --kc-dur-base: 1ms;
+    --kc-dur-slow: 1ms;
+    --kc-dur-sheet: 1ms;
+    --kc-dur-celebration: 1ms;
+    --kc-dur-confetti: 1ms;
+    --kc-ease-spring: linear;
+    --kc-ease-spring-soft: linear;
+  }
+}
+
+/* ---------------------------------------------------------------- BASE RESET (app scope) */
+.kc-app {
+  font-family: var(--kc-font-body);
+  font-size: var(--kc-text-body);
+  line-height: var(--kc-leading-body);
+  color: var(--kc-text);
+  background: var(--kc-bg);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.kc-app *,
+.kc-app *::before,
+.kc-app *::after { box-sizing: border-box; }
+
+.kc-app :focus-visible {
+  outline: none;
+  box-shadow: var(--kc-focus-ring);
+  border-radius: var(--kc-radius-sm);
+}
+
+.kc-app h1, .kc-app h2, .kc-app h3, .kc-app .kc-display {
+  font-family: var(--kc-font-display);
+  font-weight: 700;
+  letter-spacing: var(--kc-tracking-display);
+  line-height: var(--kc-leading-heading);
+  margin: 0;
+}
+
+.kc-app button { font-family: var(--kc-font-ui); font-weight: 600; }
+
+.kc-num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+
+/* squash & stretch press primitive — pairs with the spring tokens above */
+.kc-pressable {
+  transition: transform var(--kc-dur-fast) var(--kc-ease-spring),
+              box-shadow var(--kc-dur-fast) var(--kc-ease-out);
+  will-change: transform;
+}
+.kc-pressable:active { transform: scale(0.94, 0.90); }
+@media (prefers-reduced-motion: reduce) {
+  .kc-pressable:active { transform: none; }
+}

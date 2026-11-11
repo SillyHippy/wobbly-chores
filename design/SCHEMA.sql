@@ -251,7 +251,7 @@ CREATE TABLE pets (
   is_skeleton       INTEGER NOT NULL DEFAULT 0 CHECK (is_skeleton IN (0,1)),
   skeleton_since    TEXT,
   -- Activity clock drives skeleton mode: max(last_care_at, last_chore_at).
-  -- Skeleton = chore AND pet inactivity >= config.skeleton_after_hours (default 96h).
+  -- Skeleton = chore AND pet inactivity >= config.skeleton_after_hours (default 72h / 3 days).
   last_care_at      TEXT,
   last_chore_at     TEXT,
   last_fed_at       TEXT,
@@ -1448,7 +1448,7 @@ INSERT INTO config (key, value, value_type, is_secret, description) VALUES
   ('draw.purchase_price_sc',           '25',              'int',    0, 'SC cost of one purchased draw'),
   ('draw.pity_threshold',              '10',              'int',    0, 'Guarantee blue-or-better within this many draws'),
   ('draw.bonus_five_small_threshold',  '5',               'int',    0, 'Small chores in one day that earn a bonus ticket'),
-  ('pet.skeleton_after_hours',         '96',              'int',    0, 'Chore AND pet inactivity hours before skeleton mode (goofy, reversible)'),
+  ('pet.skeleton_after_hours',         '72',              'int',    0, 'Chore AND pet inactivity hours before skeleton mode (goofy, reversible)'),
   ('pet.hunger_decay_per_hour',        '1',               'int',    0, 'Hunger points lost per hour since last care'),
   ('pet.free_snack_per_day',           '1',               'int',    0, 'Free pet snacks per local day'),
   ('checkin.base_cp',                  '5',               'int',    0, 'Check-in chore points'),

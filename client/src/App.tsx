@@ -1,0 +1,340 @@
+// App shell: splash → login / unlock → first-run pet picker → kid tabs / admin.
+//
+// The kid screens are self-contained; this file owns only what spans them:
+// route selection (hash-synced), the bottom tab bar, the admin hand-off, and
+// the session lifecycle (hydrate, auto-lock guards, lock / sign-out).
+
+import { useCallback, useEffect, useMemo, useState } from 'preact/hooks';
+import type { ComponentChildren } from 'preact';
+import type { LoginResult } from './lib/api';
+import { getToken } from './lib/api';
+import { hydrateSession, installSessionGuards, lockSession, markPetSetup } from './lib/session';
+import { flushOutbox, startOfflineSync } from './lib/db-offline';
+import { useMe, useSession } from './lib/use-kid-data';
+import {
+  ClosetAndPetsScreen,
+  HomeScreen,
+  JobBoardScreen,
+  LoginScreen,
+  StarterPickerModal,
+  StoreAndGachaScreen
+} from './screens/kid';
+import { AdminDashboard, createAdminApi } from './screens/admin';
+import { ForcePinChange } from './screens/kid/ForcePinChange';
+import type { AdminUser } from './screens/admin';
+
+type Tab = 'home' | 'jobs' | 'store' | 'closet' | 'admin';
+
+interface TabDef {
+  key: Tab;
+  label: string;
+  emoji: string;
+  /** Only admins / co-admins see this tab. */
+  adminOnly?: boolean;
+}
+
+const TABS: TabDef[] = [
+  { key: 'home', label: 'Home', emoji: '🏠' },
+  { key: 'jobs', label: 'Jobs', emoji: '🧹' },
+  { key: 'store', label: 'Store', emoji: '🎁' },
+  { key: 'closet', label: 'Closet', emoji: '🎒' },
+  { key: 'admin', label: 'Grown-ups', emoji: '🛠️', adminOnly: true }
+];
+
+const HASH_TO_TAB: Record<string, Tab> = {
+  '': 'home',
+  home: 'home',
+  jobs: 'jobs',
+  store: 'store',
+  closet: 'closet',
+  admin: 'admin'
+};
+
+function tabFromHash(): Tab {
+  const raw = (window.location.hash || '').replace(/^#\/?/, '').split('?')[0].toLowerCase();
+  return HASH_TO_TAB[raw] ?? 'home';
+}
+
+function writeHash(tab: Tab): void {
+  const next = `#/${tab}`;
+  if (window.location.hash !== next) window.history.replaceState(null, '', next);
+}
+
+const SHELL_CSS = `
+.kc-app { min-height: 100dvh; background: var(--kc-bg); }
+.kc-app .kc-screen { padding-bottom: calc(var(--kc-nav-height) + var(--kc-safe-bottom) + var(--kc-space-6)); }
+.kc-appnav {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--kc-safe-bottom) + 10px);
+  transform: translateX(-50%);
+  z-index: var(--kc-z-header);
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  width: min(calc(100vw - 20px), 460px);
+  padding: 6px;
+  border-radius: var(--kc-radius-pill);
+  border: 1px solid var(--kc-border);
+  background: var(--kc-surface-glass);
+  -webkit-backdrop-filter: blur(18px) saturate(1.35);
+  backdrop-filter: blur(18px) saturate(1.35);
+  box-shadow: var(--kc-shadow-3);
+}
+.kc-appnav__btn {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 50px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 2px;
+  border: 0;
+  border-radius: var(--kc-radius-pill);
+  background: transparent;
+  color: var(--kc-text);
+  font: 700 10.5px/1.1 var(--kc-font-body, system-ui, sans-serif);
+  opacity: 0.55;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity 140ms ease, background 140ms ease;
+}
+.kc-appnav__btn:hover { opacity: 0.85; }
+.kc-appnav__btn[aria-current='page'] { opacity: 1; background: var(--kc-brand-soft); }
+.kc-appnav__emoji { font-size: 19px; line-height: 1; }
+.kc-appnav__label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.kc-appnav__lock {
+  flex: 0 0 42px;
+  min-height: 50px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--kc-radius-pill);
+  background: transparent;
+  font-size: 17px;
+  cursor: pointer;
+  opacity: 0.6;
+}
+.kc-appnav__lock:hover { opacity: 1; background: var(--kc-surface-sunk, rgba(0, 0, 0, 0.05)); }
+.kc-splash {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  gap: var(--kc-space-3);
+  text-align: center;
+  background: radial-gradient(120% 60% at 50% -10%, var(--kc-brand-soft) 0%, transparent 62%), var(--kc-bg);
+  color: var(--kc-text);
+  font: 700 15px/1.4 var(--kc-font-body, system-ui, sans-serif);
+}
+.kc-splash__emoji { font-size: 56px; animation: kc-bob 1.4s ease-in-out infinite; }
+@keyframes kc-bob { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-10px) rotate(4deg); } }
+@media (prefers-reduced-motion: reduce) { .kc-splash__emoji { animation: none; } }
+`;
+
+function Splash() {
+  return (
+    <div class="kc-splash" role="status" aria-live="polite">
+      <div>
+        <div class="kc-splash__emoji" aria-hidden="true">🐣</div>
+        <p>Waking up your creatures…</p>
+      </div>
+    </div>
+  );
+}
+
+export default function App() {
+  const session = useSession();
+  const [tab, setTab] = useState<Tab>(tabFromHash);
+  const [onboarding, setOnboarding] = useState(false);
+  const [booted, setBooted] = useState(false);
+
+  const signedIn = Boolean(session.token) && Boolean(session.user);
+  const me = useMe({ enabled: signedIn && !session.locked });
+  const adminApi = useMemo(() => createAdminApi({ token: () => getToken() }), []);
+
+  /* session hydrate + background auto-lock guards (once) */
+  useEffect(() => {
+    hydrateSession();
+    installSessionGuards();
+    setBooted(true);
+  }, []);
+
+  /* Offline outbox replay was defined but never started. Run it whenever someone is
+     signed in, unlocked and past the first-run PIN gate; replays are owner-scoped. */
+  const outboxReady = signedIn && !session.locked && !session.user?.mustChangePin;
+  const outboxUser = session.user?.id ?? null;
+  useEffect(() => {
+    if (!outboxReady) return;
+    startOfflineSync();
+    void flushOutbox();
+  }, [outboxReady, outboxUser]);
+
+  /* keep the URL hash and the visible tab in step */
+  useEffect(() => {
+    writeHash(tab);
+  }, [tab]);
+
+  useEffect(() => {
+    const onHash = () => setTab(tabFromHash());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
+  const isAdmin = session.user?.role === 'admin' || session.user?.role === 'coadmin';
+
+  /* An admin hash without the role (or after signing out) falls back home. */
+  useEffect(() => {
+    if (tab === 'admin' && !isAdmin) setTab('home');
+  }, [tab, isAdmin]);
+
+  const navigate = useCallback((next: Tab) => {
+    setTab(next);
+    writeHash(next);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const handleLogin = useCallback((result: LoginResult) => {
+    setOnboarding(Boolean(result.requiresPetSetup));
+    navigate('home');
+  }, [navigate]);
+
+  const handleUnlocked = useCallback(() => {
+    void me.refresh();
+  }, [me]);
+
+  const handleAdopted = useCallback(() => {
+    markPetSetup(true);
+    setOnboarding(false);
+    void me.refresh();
+  }, [me]);
+
+  const handleLock = useCallback(() => {
+    lockSession('manual');
+  }, []);
+
+  /* ------------------------------------------------------------- gates */
+
+  if (!booted || !session.ready) return <Splash />;
+
+  if (!signedIn) {
+    return (
+      <>
+        <style>{SHELL_CSS}</style>
+        <LoginScreen onSuccess={handleLogin} />
+      </>
+    );
+  }
+
+  if (session.locked) {
+    return (
+      <>
+        <style>{SHELL_CSS}</style>
+        <LoginScreen onUnlocked={handleUnlocked} forceUnlock />
+      </>
+    );
+  }
+
+  if (session.user?.mustChangePin) {
+    return (
+      <>
+        <style>{SHELL_CSS}</style>
+        <ForcePinChange user={session.user} />
+      </>
+    );
+  }
+
+  const adminUser: AdminUser = {
+    id: session.user!.id,
+    username: session.user!.username,
+    displayName: session.user!.displayName,
+    role: session.user!.role,
+    accentColor: session.user!.accentColor,
+    avatarKey: session.user!.avatarKey
+  };
+
+  /* ------------------------------------------------------------- screens */
+
+  let screen: ComponentChildren = null;
+  if (tab === 'admin' && isAdmin) {
+    screen = (
+      <AdminDashboard
+        api={adminApi}
+        user={adminUser}
+        onExit={() => navigate('home')}
+        pendingCount={me.me?.pendingReviewCount}
+      />
+    );
+  } else if (tab === 'jobs') {
+    screen = (
+      <JobBoardScreen
+        me={me.me}
+        onBack={() => navigate('home')}
+        onClaimed={() => {
+          void me.refresh();
+        }}
+      />
+    );
+  } else if (tab === 'store') {
+    screen = <StoreAndGachaScreen me={me.me} onBack={() => navigate('home')} onOpenCloset={() => navigate('closet')} />;
+  } else if (tab === 'closet') {
+    screen = (
+      <ClosetAndPetsScreen
+        me={me.me}
+        onBack={() => navigate('home')}
+        onOpenStore={() => navigate('store')}
+        onAdopt={() => setOnboarding(true)}
+      />
+    );
+  } else {
+    screen = (
+      <HomeScreen
+        me={me.me}
+        onMeChange={me.setMe}
+        onOpenJobBoard={() => navigate('jobs')}
+        onOpenChores={() => navigate('jobs')}
+        onOpenStore={() => navigate('store')}
+        onOpenCloset={() => navigate('closet')}
+        onNeedsOnboarding={() => setOnboarding(true)}
+        onLock={handleLock}
+      />
+    );
+  }
+
+  return (
+    <>
+      <style>{SHELL_CSS}</style>
+      <div class="kc-app">
+        <main>{screen}</main>
+
+        {tab !== 'admin' && (
+          <nav class="kc-appnav" aria-label="Main">
+            {TABS.filter((t) => !t.adminOnly || isAdmin).map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                class="kc-appnav__btn"
+                aria-current={tab === t.key ? 'page' : undefined}
+                onClick={() => navigate(t.key)}
+              >
+                <span class="kc-appnav__emoji" aria-hidden="true">{t.emoji}</span>
+                <span class="kc-appnav__label">{t.label}</span>
+              </button>
+            ))}
+            <button type="button" class="kc-appnav__lock" aria-label="Lock the app" title="Lock the app" onClick={handleLock}>
+              🔒
+            </button>
+          </nav>
+        )}
+
+        <StarterPickerModal
+          open={onboarding}
+          onClose={() => setOnboarding(false)}
+          onAdopted={handleAdopted}
+          user={session.user}
+        />
+      </div>
+    </>
+  );
+}
