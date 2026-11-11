@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Rig proof — 6 slots x 3 body archetypes</title>
+<style>
+  body{background:#12131a;color:#e8e8f0;font:13px/1.4 ui-sans-serif,system-ui,sans-serif;margin:0;padding:20px}
+  h2{font-size:14px;font-weight:600;margin:0 0 4px;color:#fff}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .card{background:#1b1d27;border-radius:16px;padding:8px;text-align:center}
+  .card svg{width:100%;height:auto;display:block}
+  .tag{font-size:11px;color:#8b8fa8;margin-top:2px}
+  .ok{color:#57d9a3}
+</style></head><body>
+<h2>Rig proof — same accessory SVGs, 3 body archetypes, 6 slots</h2>
+<div class="tag">viewBox 0 0 200 200 · ground y=178 · all transforms derived from per-creature anchors</div>
+<div class="grid" id="grid"></div>
+<script>
+const NS="http://www.w3.org/2000/svg";
+
+/* ---------- creatures: authored once, at 200x200, facing viewer ---------- */
+const CREATURES = {
+  capybara:{
+    name:"Capybara (blob)", h:150, bodyW:104,
+    head:{cx:100,cy:96,r:46}, eyes:[84,94,116,94],
+    torso:{top:[100,124], topW:80, bottom:[100,174], bottomW:100},
+    handL:[56,158], handR:[144,158],
+    back:[100,124], aura:[100,130],
+    body:`<ellipse cx="100" cy="146" rx="52" ry="34" fill="#c99a6b"/>
+          <ellipse cx="100" cy="96" rx="46" ry="42" fill="#d3a878"/>
+          <circle cx="63" cy="62" r="9" fill="#b98a5d"/><circle cx="137" cy="62" r="9" fill="#b98a5d"/>
+          <ellipse cx="100" cy="114" rx="17" ry="12" fill="#b98a5d"/>
+          <circle cx="84" cy="94" r="5.5" fill="#241f1c"/><circle cx="116" cy="94" r="5.5" fill="#241f1c"/>
+          <circle cx="86" cy="92" r="1.8" fill="#fff"/><circle cx="118" cy="92" r="1.8" fill="#fff"/>
+          <path d="M94 120 q6 5 12 0" stroke="#241f1c" stroke-width="2.4" fill="none" stroke-linecap="round"/>`,
+    legs:`<rect x="80" y="172" width="14" height="10" rx="5" fill="#b98a5d"/><rect x="106" y="172" width="14" height="10" rx="5" fill="#b98a5d"/>`
+  },
+  trex:{
+    name:"T-Rex (biped)", h:180, bodyW:60,
+    head:{cx:104,cy:60,r:30}, eyes:[112,50,124,50],
+    torso:{top:[104,92], topW:54, bottom:[104,156], bottomW:58},
+    handL:[70,132], handR:[138,132],
+    back:[104,100], aura:[104,120],
+    body:`<path d="M104 96 q-26 6 -26 34 q0 26 26 26 q26 0 26 -26 q0 -28 -26 -34" fill="#5fb36a"/>
+          <path d="M80 148 q-26 10 -34 26 q18 2 34 -8" fill="#54a25f"/>
+          <path d="M130 148 q26 10 34 24 q-18 2 -34 -6" fill="#54a25f"/>
+          <ellipse cx="104" cy="60" rx="30" ry="26" fill="#5fb36a"/>
+          <path d="M128 56 q22 2 22 12 q-6 6 -22 4" fill="#54a25f"/>
+          <circle cx="118" cy="50" r="5" fill="#14210f"/><circle cx="119" cy="48.5" r="1.6" fill="#fff"/>
+          <path d="M120 66 q10 3 14 0" stroke="#14210f" stroke-width="2" fill="none"/>
+          <path d="M112 34 l4 -8 l4 8" fill="#54a25f"/><path d="M96 34 l4 -8 l4 8" fill="#54a25f"/>`,
+    legs:`<rect x="88" y="158" width="16" height="20" rx="7" fill="#54a25f"/><rect x="104" y="158" width="16" height="20" rx="7" fill="#54a25f"/>
+          <rect x="82" y="174" width="24" height="8" rx="4" fill="#3f7d49"/><rect x="102" y="174" width="24" height="8" rx="4" fill="#3f7d49"/>`
+  },
+  dragon:{
+    name:"Dragon (quadruped)", h:140, bodyW:92,
+    head:{cx:148,cy:92,r:26}, eyes:[150,86,160,86],
+    torso:{top:[100,120], topW:50, bottom:[100,156], bottomW:56},
+    handL:[150,152], handR:[56,152],
+    back:[100,118], aura:[100,132],
+    body:`<ellipse cx="98" cy="132" rx="46" ry="26" fill="#6c6ce0"/>
+          <path d="M56 132 q-24 4 -34 18 q20 2 34 -6" fill="#5b5bc9"/>
+          <path d="M120 116 q14 -18 26 -22 q2 16 -10 26" fill="#6c6ce0"/>
+          <ellipse cx="148" cy="92" rx="26" ry="22" fill="#7a7ae8"/>
+          <path d="M166 84 q16 2 18 8 q-10 6 -18 2" fill="#6c6ce0"/>
+          <circle cx="156" cy="86" r="4.6" fill="#1b1b2e"/><circle cx="157.4" cy="84.6" r="1.4" fill="#fff"/>
+          <path d="M158 102 q8 2 12 -1" stroke="#1b1b2e" stroke-width="2" fill="none"/>
+          <path d="M140 72 q6 -16 14 -18 q0 14 -6 20" fill="#9b9bf2"/>
+          <path d="M120 116 q22 -30 40 -26 q-2 16 -18 22" fill="#8f8ff0" opacity=".85"/>`,
+    legs:`<rect x="66" y="150" width="12" height="26" rx="5" fill="#5b5bc9"/><rect x="96" y="152" width="12" height="24" rx="5" fill="#5b5bc9"/>
+          <rect x="116" y="150" width="12" height="26" rx="5" fill="#5b5bc9"/>`
+  }
+};
+
+/* ---------- accessories: each authored in a 100-unit slot space ---------- */
+/* grip conventions:  hat (50,70)=brim line · eyewear (50,50)=inter-pupil · body (50,0)=collar (50,100)=hem
+                      held (50,50)=hand grip · back (50,50)=spine mount · aura (50,50)=centre */
+const ART = {
+  hat:{grip:[50,70], svg:`
+    <ellipse cx="50" cy="62" rx="46" ry="10" fill="#d94f4f"/>
+    <path d="M22 62 q2 -40 28 -40 q26 0 28 40 z" fill="#e35d5d"/>
+    <ellipse cx="50" cy="62" rx="46" ry="10" fill="none" stroke="#a83a3a" stroke-width="2"/>
+    <rect x="22" y="52" width="56" height="9" rx="4" fill="#f2c14e"/>`},
+  eyewear:{grip:[50,50], svg:`
+    <rect x="12" y="38" width="76" height="24" rx="12" fill="#1b1d27" opacity=".92"/>
+    <circle cx="33" cy="50" r="13" fill="#2b6cf6" opacity=".75"/>
+    <circle cx="67" cy="50" r="13" fill="#2b6cf6" opacity=".75"/>
+    <path d="M46 50 h8" stroke="#1b1d27" stroke-width="4"/>`},
+  body:{grip:[50,0], svg:`
+    <path d="M18 0 q32 10 64 0 l8 74 q-8 8 -12 26 q-26 8 -56 0 q-4 -18 -12 -26 z" fill="#3ec6a0"/>
+    <path d="M18 0 q32 10 64 0 l2 18 q-34 12 -68 0 z" fill="#33b08c"/>
+    <circle cx="50" cy="46" r="9" fill="#f2f7f5" opacity=".9"/>`},
+  held:{grip:[50,50], svg:`
+    <rect x="45" y="10" width="10" height="62" rx="4" fill="#c9ccd8"/>
+    <rect x="26" y="8" width="48" height="9" rx="4" fill="#e8c15a"/>
+    <rect x="45" y="66" width="10" height="14" rx="4" fill="#8a5a2b"/>
+    <circle cx="50" cy="86" r="6" fill="#e8c15a"/>`},
+  back:{grip:[50,50], svg:`
+    <path d="M50 8 q34 18 30 62 q-6 26 -30 30 q-24 -4 -30 -30 q-4 -44 30 -62" fill="#8b5cf6" opacity=".9"/>
+    <path d="M50 14 q26 16 22 52 q-4 20 -22 24 q-18 -4 -22 -24 q-4 -36 22 -52" fill="#a78bfa" opacity=".55"/>`},
+  aura:{grip:[50,50], svg:`
+    <ellipse cx="50" cy="50" rx="46" ry="46" fill="none" stroke="#7ef0ff" stroke-width="2" stroke-dasharray="6 7" opacity=".8"/>
+    <circle cx="14" cy="30" r="3" fill="#7ef0ff"/><circle cx="84" cy="62" r="2.4" fill="#7ef0ff"/>
+    <circle cx="64" cy="14" r="2" fill="#7ef0ff"/><circle cx="30" cy="80" r="2.6" fill="#7ef0ff"/>`}
+};
+
+/* ---------- the placement engine: the whole coordinate system in ~30 lines ---------- */
+const norm = a => { const dx=a[0], dy=a[1], L=Math.hypot(dx,dy)||1; return [dx/L, dy/L, L]; };
+
+function place(c, slot, art, z){
+  const head=c.head, r=head.r;
+  const T = s => `<g transform="${s}">${art.svg}</g>`;
+  const g=art.grip;
+  if(slot==="hat"){
+    const k=(2*r/100)*1.02;                       // 100 unit hat = head width
+    return T(`translate(${head.cx},${(head.cy-r*0.80).toFixed(2)}) scale(${k.toFixed(4)}) translate(${-g[0]},${-g[1]})`);
+  }
+  if(slot==="eyewear"){
+    const k=(2*r/100)*1.00;
+    const ey=(c.eyes[1]+c.eyes[3])/2, ex=(c.eyes[0]+c.eyes[2])/2;
+    return T(`translate(${ex},${ey}) scale(${k.toFixed(4)}) translate(${-g[0]},${-g[1]})`);
+  }
+  if(slot==="body"){
+    const t=c.torso;
+    const len=t.bottom[1]-t.top[1];
+    const sx=t.topW/100, sy=len/100;
+    return T(`translate(${t.top[0]},${t.top[1]}) scale(${sx.toFixed(4)},${sy.toFixed(4)}) translate(${-g[0]},${-g[1]})`);
+  }
+  if(slot==="held"){
+    const k=(c.h/100)*0.55;
+    return T(`translate(${c.handR[0]},${c.handR[1]}) scale(${k.toFixed(4)}) translate(${-g[0]},${-g[1]})`);
+  }
+  if(slot==="back"){
+    const sx=(c.bodyW/100)*1.25, sy=(c.h/100)*0.62;   // must exceed body silhouette
+    return T(`translate(${c.back[0]},${c.back[1]}) scale(${sx.toFixed(4)},${sy.toFixed(4)}) translate(${-g[0]},${-g[1]})`);
+  }
+  if(slot==="aura"){
+    const k=(c.h/100)*0.92;
+    return T(`translate(${c.aura[0]},${c.aura[1]}) scale(${k.toFixed(4)}) translate(${-g[0]},${-g[1]})`);
+  }
+  return "";
+}
+
+/* ---------- z-order: fixed painter's list, slots interleaved with body parts ---------- */
+function render(key, opts){
+  const c=CREATURES[key]; const sk=opts.skeleton;
+  const parts=[];
+  parts.push([5, `<ellipse cx="100" cy="182" rx="46" ry="7" fill="#000" opacity=".25"/>`]);
+  if(opts.all) parts.push([20, place(c,"aura",ART.aura)]);
+  if(opts.all) parts.push([30, place(c,"back",ART.back)]);
+  if(!sk){ parts.push([40, c.body]); }
+  else {
+    parts.push([40, `<g fill="none" stroke="#EFE7D4" stroke-width="6" stroke-linecap="round">
+        <path d="M${c.head.cx} ${c.head.cy+c.head.r*0.55} v38"/>
+        <path d="M${c.head.cx} ${c.head.cy+c.head.r*0.75} h-22 M${c.head.cx} ${c.head.cy+c.head.r*0.75} h22"/>
+        <path d="M${c.head.cx} ${c.head.cy+c.head.r*0.95} h-20 M${c.head.cx} ${c.head.cy+c.head.r*0.95} h20"/>
+        <path d="M${c.head.cx} ${c.head.cy+c.head.r*1.15} h-17 M${c.head.cx} ${c.head.cy+c.head.r*1.15} h17"/>
+        <path d="M${c.head.cx-18} ${c.head.cy+c.head.r*1.45} q18 -8 36 0"/></g>`]);
+    parts.push([41, `<g fill="none" stroke="#C9BFA6" stroke-width="2.5" opacity=".9">
+        <path d="M${c.head.cx} ${c.head.cy+c.head.r*0.55} v44"/>
+        <path d="M${c.head.cx-8} ${c.head.cy+c.head.r*1.5} v10 M${c.head.cx+8} ${c.head.cy+c.head.r*1.5} v10"/></g>`]);
+  }
+  if(opts.all) parts.push([58, place(c,"body",ART.body)]);
+  parts.push([65, c.legs]);
+  if(opts.all) parts.push([86, place(c,"held",ART.held)]);
+  if(opts.all) parts.push([84, place(c,"hat",ART.hat)]);
+  if(opts.all) parts.push([80, place(c,"eyewear",ART.eyewear)]);
+  if(sk) parts.push([82, `<g stroke="#1b1d27" stroke-width="3" stroke-linecap="round">
+      <path d="M${c.head.cx-16} ${c.head.cy-8} l12 12 M${c.head.cx-4} ${c.head.cy-8} l-12 12"/>
+      <path d="M${c.head.cx+6} ${c.head.cy-8} l12 12 M${c.head.cx+18} ${c.head.cy-8} l-12 12"/></g>`]);
+  parts.sort((a,b)=>a[0]-b[0]);
+  return `<svg viewBox="0 0 200 200" xmlns="${NS}">
+     <defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+       <stop offset="0" stop-color="#232637"/><stop offset="1" stop-color="#171926"/></linearGradient></defs>
+     <rect width="200" height="200" rx="14" fill="url(#bg)" opacity=".6"/>
+     ${parts.map(p=>p[1]).join("\n")}</svg>`;
+}
+
+const panes=[
+  ["capybara",{all:false,skeleton:false},"Capybara · bare (blob)"],
+  ["capybara",{all:true,skeleton:false},"Capybara · 6 slots fitted"],
+  ["trex",{all:false,skeleton:false},"T-Rex · bare (biped)"],
+  ["trex",{all:true,skeleton:false},"T-Rex · 6 slots fitted"],
+  ["dragon",{all:false,skeleton:false},"Dragon · bare (quadruped)"],
+  ["dragon",{all:true,skeleton:false},"Dragon · 6 slots fitted"],
+  ["trex",{all:true,skeleton:true},"T-Rex · skeleton mode (bones + gear stays)"],
+  ["capybara",{all:true,skeleton:true},"Capybara · skeleton mode"]
+];
+document.getElementById("grid").innerHTML = panes.map(([k,o,label])=>
+  `<div class="card">${render(k,o)}<div class="tag">${label}</div></div>`).join("");
+
+/* dump the derived transforms so the doc can cite real numbers */
+const out=[];
+for(const k of Object.keys(CREATURES)){
+  const c=CREATURES[k];
+  out.push(`${k}: hat ${((2*c.head.r/100)*1.02).toFixed(3)} eyewear ${(2*c.head.r/100).toFixed(3)} body sx ${(c.torso.topW/100).toFixed(2)} sy ${((c.torso.bottom[1]-c.torso.top[1])/100).toFixed(2)}`);
+}
+console.log(out.join("\n"));
+</script></body></html>
