@@ -531,9 +531,9 @@ function SecuritySection({
             rows={[
               { key: 'Signed in as', value: `${role === 'admin' ? 'Joseph (admin)' : 'Kimberly (co-admin)'}` },
               { key: 'Step-up TTL', value: '15 minutes' },
-              { key: 'Idle lock', value: '90 seconds after backgrounding' },
+              { key: 'Background lock', value: 'none — stays signed in; manual lock button only' },
               { key: 'Audit', value: 'append-only' },
-              { key: 'Device binding', value: 'none — sessions lock instead' }
+              { key: 'Lost device', value: 'People tab → Lost device (revoke + replacement invite)' }
             ]}
             dense
           />

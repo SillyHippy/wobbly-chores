@@ -1,8 +1,9 @@
-// App shell: splash → login / unlock → first-run pet picker → kid tabs / admin.
+// App shell: splash → signed-out (invite / owner / login) or manual unlock → first-run pet picker → kid tabs / admin.
 //
 // The kid screens are self-contained; this file owns only what spans them:
 // route selection (hash-synced), the bottom tab bar, the admin hand-off, and
-// the session lifecycle (hydrate, auto-lock guards, lock / sign-out).
+// the session lifecycle (hydrate, persistent session, manual lock / sign-out). There is no
+// routine background lock: a valid session opens the person's own dashboard on return.
 
 import { useCallback, useEffect, useMemo, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
@@ -20,6 +21,8 @@ import {
   StoreAndGachaScreen
 } from './screens/kid';
 import { AdminDashboard, createAdminApi } from './screens/admin';
+import { SignedOutScreen } from './screens/auth/SignedOutScreen';
+import { canSeeAdmin, resolveTab, visibleTabs } from './lib/roles';
 import { ForcePinChange } from './screens/kid/ForcePinChange';
 import type { AdminUser } from './screens/admin';
 
@@ -154,7 +157,7 @@ export default function App() {
   const me = useMe({ enabled: signedIn && !session.locked });
   const adminApi = useMemo(() => createAdminApi({ token: () => getToken() }), []);
 
-  /* session hydrate + background auto-lock guards (once) */
+  /* session hydrate + guards (once). Guards adopt a server 423 / clear a revoked session; they never auto-lock. */
   useEffect(() => {
     hydrateSession();
     installSessionGuards();
@@ -182,12 +185,12 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
 
-  const isAdmin = session.user?.role === 'admin' || session.user?.role === 'coadmin';
+  const isAdmin = canSeeAdmin(session.user?.role);
 
   /* An admin hash without the role (or after signing out) falls back home. */
   useEffect(() => {
-    if (tab === 'admin' && !isAdmin) setTab('home');
-  }, [tab, isAdmin]);
+    if (resolveTab(tab, session.user?.role) !== tab) setTab('home');
+  }, [tab, session.user?.role]);
 
   const navigate = useCallback((next: Tab) => {
     setTab(next);
@@ -196,8 +199,10 @@ export default function App() {
   }, []);
 
   const handleLogin = useCallback((result: LoginResult) => {
-    setOnboarding(Boolean(result.requiresPetSetup));
-    navigate('home');
+    const parent = canSeeAdmin(result.user.role);
+    // Kids pick a starter pet on first sign-in; parents land on their own (grown-up) home.
+    setOnboarding(!parent && Boolean(result.requiresPetSetup));
+    navigate(parent ? 'admin' : 'home');
   }, [navigate]);
 
   const handleUnlocked = useCallback(() => {
@@ -222,7 +227,7 @@ export default function App() {
     return (
       <>
         <style>{SHELL_CSS}</style>
-        <LoginScreen onSuccess={handleLogin} />
+        <SignedOutScreen onSuccess={handleLogin} />
       </>
     );
   }
@@ -257,6 +262,8 @@ export default function App() {
   /* ------------------------------------------------------------- screens */
 
   let screen: ComponentChildren = null;
+  // Children never get admin screens: the server refuses every parent route, and the
+  // client never even mounts the dashboard for a non-parent role.
   if (tab === 'admin' && isAdmin) {
     screen = (
       <AdminDashboard
@@ -310,7 +317,7 @@ export default function App() {
 
         {tab !== 'admin' && (
           <nav class="kc-appnav" aria-label="Main">
-            {TABS.filter((t) => !t.adminOnly || isAdmin).map((t) => (
+            {TABS.filter((t) => visibleTabs(session.user?.role).includes(t.key)).map((t) => (
               <button
                 key={t.key}
                 type="button"
@@ -322,7 +329,7 @@ export default function App() {
                 <span class="kc-appnav__label">{t.label}</span>
               </button>
             ))}
-            <button type="button" class="kc-appnav__lock" aria-label="Lock the app" title="Lock the app" onClick={handleLock}>
+            <button type="button" class="kc-appnav__lock" aria-label="Lock the screen" title="Lock the screen (hide it from others)" onClick={handleLock}>
               🔒
             </button>
           </nav>

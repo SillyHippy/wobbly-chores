@@ -249,10 +249,47 @@ export interface RosterUser {
 export interface LoginResult {
   token: string;
   expiresAt: string | null;
+  /** 0 = no routine background lock (login-simplification.md §6.4). */
   idleLockSeconds: number;
   user: UserSummary;
   requiresPetSetup: boolean;
   requiresPinChange: boolean;
+  /** Owner claim only: one-time recovery codes, shown once and never stored by the app. */
+  recoveryCodes?: string[];
+  recoveryCodesLeft?: number;
+}
+
+export interface InviteInfo {
+  valid: boolean;
+  role: 'member' | 'coadmin';
+  purpose: 'join' | 'replace';
+  suggestedName: string | null;
+  avatarKey: string | null;
+  expiresAt: string | null;
+}
+
+/** Shared by login / claim / invite accept / recover so every sign-in lands the same way. */
+export function toLoginResult(raw: Raw, fallbackName = ''): LoginResult {
+  return {
+    token: str(raw.token),
+    expiresAt: raw.expiresAt ? str(raw.expiresAt) : null,
+    idleLockSeconds: num(raw.idleLockSeconds, 0),
+    user: {
+      id: str(raw.user?.id),
+      username: str(raw.user?.username, raw.username ?? fallbackName),
+      displayName: str(raw.user?.displayName, fallbackName),
+      role: (raw.user?.role as UserSummary['role']) ?? 'member',
+      avatarKey: raw.user?.avatarKey ?? null,
+      accentColor: str(raw.user?.accentColor, '#6C5CE7'),
+      mustChangePin: Boolean(raw.user?.mustChangePin ?? raw.requiresPinChange),
+      multiPetUnlocked: Boolean(raw.user?.multiPetUnlocked),
+      chatOptIn: raw.user?.chatOptIn !== false
+    },
+    requiresPetSetup: raw.requiresPetSetup !== false,
+    requiresPinChange: Boolean(raw.requiresPinChange ?? raw.user?.mustChangePin),
+    recoveryCodes: Array.isArray(raw.recoveryCodes) ? (raw.recoveryCodes as unknown[]).map((c) => str(c)) : undefined,
+    recoveryCodesLeft: typeof raw.recoveryCodesLeft === 'number' ? raw.recoveryCodesLeft : undefined
+  };
 }
 
 export interface CodeRedeemResult {
@@ -866,25 +903,42 @@ export const api = {
         deviceLabel: deviceLabel()
       }
     });
-    const idle = num(raw.idleLockSeconds, 90);
+    return toLoginResult(raw, username);
+  },
+
+  /** Owner claim: the private one-time setup code from the server, then the owner's OWN name + PIN. */
+  async claim(input: { setupCode: string; displayName: string; pin: string; avatarKey?: string | null }): Promise<LoginResult> {
+    const raw = await request<Raw>('POST', '/auth/claim', {
+      body: { ...input, deviceId: getDeviceId(), deviceLabel: deviceLabel() }
+    });
+    return toLoginResult(raw, input.displayName);
+  },
+
+  async checkInvite(code: string): Promise<InviteInfo> {
+    const raw = await request<Raw>('POST', '/auth/invite/check', { body: { code } });
     return {
-      token: str(raw.token),
-      expiresAt: raw.expiresAt ? str(raw.expiresAt) : null,
-      idleLockSeconds: idle,
-      user: {
-        id: str(raw.user?.id),
-        username: str(raw.user?.username, username),
-        displayName: str(raw.user?.displayName, username),
-        role: (raw.user?.role as UserSummary['role']) ?? 'member',
-        avatarKey: raw.user?.avatarKey ?? null,
-        accentColor: str(raw.user?.accentColor, '#6C5CE7'),
-        mustChangePin: Boolean(raw.user?.mustChangePin ?? raw.requiresPinChange),
-        multiPetUnlocked: Boolean(raw.user?.multiPetUnlocked),
-        chatOptIn: raw.user?.chatOptIn !== false
-      },
-      requiresPetSetup: raw.requiresPetSetup !== false,
-      requiresPinChange: Boolean(raw.requiresPinChange ?? raw.user?.mustChangePin)
+      valid: raw.valid !== false,
+      role: raw.role === 'coadmin' ? 'coadmin' : 'member',
+      purpose: raw.purpose === 'replace' ? 'replace' : 'join',
+      suggestedName: raw.suggestedName ? str(raw.suggestedName) : null,
+      avatarKey: raw.avatarKey ? str(raw.avatarKey) : null,
+      expiresAt: raw.expiresAt ? str(raw.expiresAt) : null
     };
+  },
+
+  /** One-use invite on the person's own device. The role is decided by the server, never sent. */
+  async acceptInvite(input: { code: string; displayName: string; avatarKey: string | null; pin: string }): Promise<LoginResult> {
+    const raw = await request<Raw>('POST', '/auth/invite/accept', {
+      body: { code: input.code, displayName: input.displayName, avatarKey: input.avatarKey, pin: input.pin, deviceId: getDeviceId(), deviceLabel: deviceLabel() }
+    });
+    return toLoginResult(raw, input.displayName);
+  },
+
+  async recover(input: { recoveryCode: string; pin: string }): Promise<LoginResult> {
+    const raw = await request<Raw>('POST', '/auth/recover', {
+      body: { ...input, deviceId: getDeviceId(), deviceLabel: deviceLabel() }
+    });
+    return toLoginResult(raw);
   },
 
   async unlock(pin: string): Promise<{ token: string; expiresAt: string | null }> {

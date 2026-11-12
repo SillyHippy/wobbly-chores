@@ -1,8 +1,9 @@
-// Session state + background auto-lock.
+// Session state.
 //
-// Rules (SPEC §2): one signed session per user on any device, no device binding,
-// and the session auto-locks when the app is backgrounded past a grace window
-// (default 90s) so a sibling can't ride someone else's session.
+// Rules (login-simplification.md §6.4, Joe-approved): each person signs in once on
+// their own device and stays signed in; reopening the app goes straight to their own
+// dashboard. There is NO routine background lock (the old 90s grace timer is gone).
+// The explicit manual lock button stays, and a server 423 is still honoured.
 
 import {
   api,
@@ -23,7 +24,19 @@ const IDLE_KEY = 'kc.idleLockSeconds';
 const STATE_EVENT = 'kc:session';
 
 export const PIN_LENGTH = 6;
-export const DEFAULT_GRACE_SECONDS = 90;
+/** Kept for API compatibility; 0 means "never lock in the background". */
+export const DEFAULT_GRACE_SECONDS = 0;
+const PIN_LEN_KEY = 'kc.pinLen';
+
+/** Length of this person's own PIN, so the manual-unlock keypad fits it (never the PIN itself). */
+export function getPinLength(): number {
+  const n = Number(read(PIN_LEN_KEY));
+  return Number.isInteger(n) && n >= 6 && n <= 12 ? n : PIN_LENGTH;
+}
+
+export function rememberPinLength(len: number): void {
+  if (Number.isInteger(len) && len >= 6 && len <= 12) write(PIN_LEN_KEY, String(len));
+}
 
 export interface SessionState {
   token: string | null;
@@ -64,7 +77,7 @@ function initial(): SessionState {
     token,
     user: getCachedUser(),
     expiresAt: read('kc.expiresAt'),
-    idleLockSeconds: readNum(IDLE_KEY, DEFAULT_GRACE_SECONDS),
+    idleLockSeconds: 0,
     locked: Boolean(token) && read(LOCKED_KEY) === '1',
     ready: false
   };
@@ -110,13 +123,13 @@ export function setSession(result: LoginResult): SessionState {
   setCachedUser(result.user);
   write('kc.expiresAt', result.expiresAt);
   write(LOCKED_KEY, '0');
-  write(IDLE_KEY, String(result.idleLockSeconds || DEFAULT_GRACE_SECONDS));
+  write(IDLE_KEY, '0');
   write(HIDDEN_KEY, null);
   state = {
     token: result.token,
     user: result.user,
     expiresAt: result.expiresAt,
-    idleLockSeconds: result.idleLockSeconds || DEFAULT_GRACE_SECONDS,
+    idleLockSeconds: 0,
     locked: false,
     ready: true
   };
@@ -137,12 +150,13 @@ export function clearSession(options: { revoke?: boolean } = {}): void {
   write('kc.expiresAt', null);
   write(LOCKED_KEY, null);
   write(HIDDEN_KEY, null);
+  write(PIN_LEN_KEY, null);
   state = { token: null, user: null, expiresAt: null, idleLockSeconds: state.idleLockSeconds, locked: false, ready: true };
   emit();
 }
 
-/** Lock locally (immediately) and tell the server when we can. */
-export function lockSession(reason: 'idle' | 'manual' | 'expired' = 'idle'): void {
+/** Explicit "hide my screen" lock: locally at once, and on the server when we can. */
+export function lockSession(reason: 'manual' | 'expired' = 'manual'): void {
   if (!state.token || state.locked) return;
   state = { ...state, locked: true };
   write(LOCKED_KEY, '1');
@@ -173,44 +187,23 @@ export function markPetSetup(hasPet: boolean): void {
   write('kc.hasPet', hasPet ? '1' : '0');
 }
 
-/* --------------------------------------------------------- background guards */
+/* ---------------------------------------------------------- session guards */
 
 let guardsInstalled = false;
 
 /**
- * Wire the auto-lock clock. Returns a cleanup function (mostly for tests).
- * The grace window is deliberately generous: 90s covers "switched to Music".
+ * Wire session-wide listeners. There is deliberately NO visibilitychange timer:
+ * backgrounding the app never locks it (login-simplification.md T13). We only adopt
+ * a server-side 423 (manual lock from another tab) and clear an expired/revoked
+ * session so a revoked device falls back to the signed-out screen (T14).
  */
 export function installSessionGuards(): () => void {
   if (guardsInstalled) return () => undefined;
   guardsInstalled = true;
-
-  const onVisibility = () => {
-    if (document.visibilityState === 'hidden') {
-      write(HIDDEN_KEY, String(Date.now()));
-      return;
-    }
-    const hiddenAt = Number(read(HIDDEN_KEY) ?? 0);
-    write(HIDDEN_KEY, null);
-    if (!state.token || state.locked) return;
-    const grace = (state.idleLockSeconds || DEFAULT_GRACE_SECONDS) * 1000;
-    if (hiddenAt && Date.now() - hiddenAt >= grace) {
-      lockSession('idle');
-    }
-  };
-
-  const onGesture = () => {
-    // A gesture means someone is present; it never unlocks, it only stops the
-    // "was hidden" clock from firing after a quick app switch.
-    const hiddenAt = Number(read(HIDDEN_KEY) ?? 0);
-    if (hiddenAt && Date.now() - hiddenAt < (state.idleLockSeconds || DEFAULT_GRACE_SECONDS) * 1000) {
-      write(HIDDEN_KEY, null);
-    }
-  };
+  write(HIDDEN_KEY, null);
 
   const offLocked = onSessionLocked(() => {
-    // Server said 423 — adopt the lock, keep the token for unlock.
-    if (!state.locked) {
+    if (!state.locked && state.token) {
       state = { ...state, locked: true };
       write(LOCKED_KEY, '1');
       emit();
@@ -221,15 +214,8 @@ export function installSessionGuards(): () => void {
     clearSession();
   });
 
-  document.addEventListener('visibilitychange', onVisibility);
-  window.addEventListener('pointerdown', onGesture, { passive: true });
-  window.addEventListener('keydown', onGesture);
-
   return () => {
     guardsInstalled = false;
-    document.removeEventListener('visibilitychange', onVisibility);
-    window.removeEventListener('pointerdown', onGesture);
-    window.removeEventListener('keydown', onGesture);
     offLocked();
     offExpired();
   };
