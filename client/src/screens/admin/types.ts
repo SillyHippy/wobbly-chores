@@ -10,7 +10,7 @@ import type { Role, TierKey } from '../../lib/types';
 
 export type { Role, TierKey };
 
-export type AdminTabKey = 'review' | 'chores' | 'codes' | 'prizes' | 'settings';
+export type AdminTabKey = 'review' | 'chores' | 'codes' | 'prizes' | 'people' | 'settings';
 
 export interface AdminUser {
   id: string;

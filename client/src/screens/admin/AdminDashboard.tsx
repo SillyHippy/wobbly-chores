@@ -11,7 +11,8 @@ import {
   Settings,
   Store,
   Sun,
-  WifiOff
+  WifiOff,
+  Users
 } from 'lucide-preact';
 import { adminApi } from './api';
 import type { AdminApi } from './api';
@@ -23,6 +24,7 @@ import { PrizesAndNudgesTab } from './PrizesAndNudgesTab';
 import { ReviewQueueTab } from './ReviewQueueTab';
 import { SecretCodesTab } from './SecretCodesTab';
 import { SettingsAndAuditTab } from './SettingsAndAuditTab';
+import { PeopleTab } from './PeopleTab';
 import { StepUpSheet } from './StepUpSheet';
 import type {
   AdminConfig,
@@ -53,6 +55,7 @@ const TABS: Array<{ key: AdminTabKey; label: string; short: string; icon: Compon
   { key: 'chores', label: 'Chores', short: 'Chores', icon: <ListChecks size={19} /> },
   { key: 'codes', label: 'Secret codes', short: 'Codes', icon: <Gift size={19} /> },
   { key: 'prizes', label: 'Prizes & nudges', short: 'Prizes', icon: <Store size={19} /> },
+  { key: 'people', label: 'People & devices', short: 'People', icon: <Users size={19} /> },
   { key: 'settings', label: 'Settings & audit', short: 'Settings', icon: <Settings size={19} /> }
 ];
 
@@ -377,6 +380,7 @@ function AdminShell(props: AdminDashboardProps) {
             {tab === 'codes' ? <SecretCodesTab query={query} /> : null}
             {tab === 'prizes' ? <PrizesAndNudgesTab query={query} /> : null}
             {tab === 'settings' ? <SettingsAndAuditTab query={query} /> : null}
+            {tab === 'people' ? <PeopleTab /> : null}
           </main>
         </div>
       </div>
