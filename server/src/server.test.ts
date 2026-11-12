@@ -96,14 +96,27 @@ afterAll(() => {
 })
 
 describe('boot, roster and auth', () => {
-  test('health + public roster expose the family login picker', async () => {
+  // Requirement change (login-simplification.md §6.7, T5, Joe-approved): the roster used to be
+  // public for the face picker. It is now parent-only; every original shape assertion is kept
+  // for the authorised call, and the anonymous and child calls must leak no names.
+  test('health is public; the family roster is NOT public (no face picker) but parents still get it', async () => {
     const health = await api('/api/v1/health')
     expect(health.status).toBe(200)
     expect(health.json.data.ok).toBe(true)
     expect(health.json.data.version).toBe('1.0.0')
     expect(health.json.data.localDay).toMatch(/^\d{4}-\d{2}-\d{2}$/)
 
-    const roster = await api('/api/v1/users/roster')
+    const anon = await api('/api/v1/users/roster')
+    expect(anon.status).toBe(401)
+    expect(anon.json.data).toBeNull()
+    expect(JSON.stringify(anon.json)).not.toContain('tristan')
+    const kid = await api('/api/v1/auth/login', { method: 'POST', body: { username: 'tristan', pin: '730333' } })
+    const kidRoster = await api('/api/v1/users/roster', { token: kid.json.data.token })
+    expect(kidRoster.status).toBe(403)
+    expect(kidRoster.json.data).toBeNull()
+    await login('joseph', '730111')
+
+    const roster = await api('/api/v1/users/roster', { token: tokens.joseph })
     expect(roster.status).toBe(200)
     expect(roster.json.data).toHaveLength(5)
     expect(roster.json.data.map((u: any) => u.username)).toEqual([
@@ -1208,14 +1221,20 @@ describe('recovery: step-up, PIN lockout, owner isolation, draw atomicity, seed,
     expect(me.status).toBe(200)
   })
 
-  test('production seeding is randomized: documented defaults never work, even with SEED_FIXED_PINS set; PINs are never printed', async () => {
-    const { mkdtempSync, readFileSync, statSync, rmSync: rm } = require('node:fs')
+  // Requirement change (login-simplification.md §6.1/§7, Joe-approved): there are no preassigned
+  // PINs any more, so the old FIRST-RUN-PINS.txt is gone. Every original guarantee is kept and
+  // tightened: documented defaults never verify (even with SEED_FIXED_PINS set), must_change_pin=1,
+  // the one-time file is 0600, and no secret reaches stdout/stderr. New: seeded people are
+  // `pending` (cannot sign in at all) and the one-time file now holds the owner setup code,
+  // which verifies against the stored hash.
+  test('production seeding is randomized: documented defaults never work, even with SEED_FIXED_PINS set; secrets are never printed', async () => {
+    const { mkdtempSync, readFileSync, statSync, existsSync: exists, rmSync: rm } = require('node:fs')
     const { tmpdir } = require('node:os')
     const dir = mkdtempSync(join(tmpdir(), 'wch-seed-'))
     const dbPath = join(dir, 'seed.db')
     try {
       const proc = Bun.spawnSync(
-        ['bun', '-e', "const m = await import('./server/src/db'); const d = m.getDb(); const rows = d.query('SELECT username, pin_hash, must_change_pin FROM users').all(); console.log(JSON.stringify(rows.map((r) => ({ u: r.username, h: r.pin_hash, m: r.must_change_pin })))); m.closeDb()"],
+        ['bun', '-e', "const m = await import('./server/src/db'); const d = m.getDb(); const rows = d.query('SELECT username, pin_hash, must_change_pin, login_state FROM users').all(); const hh = d.query('SELECT bootstrap_hash, claimed_at FROM household').get(); console.log(JSON.stringify({ users: rows.map((r) => ({ u: r.username, h: r.pin_hash, m: r.must_change_pin, s: r.login_state })), hh })); m.closeDb()"],
         {
           cwd: join(import.meta.dir, '..', '..'),
           env: { PATH: process.env.PATH || '', HOME: process.env.HOME || '', DB_PATH: dbPath, SEED_FIXED_PINS: '1', NODE_ENV: 'production' },
@@ -1224,25 +1243,28 @@ describe('recovery: step-up, PIN lockout, owner isolation, draw atomicity, seed,
       const out = proc.stdout.toString()
       const err = proc.stderr.toString()
       expect(proc.exitCode).toBe(0)
-      const jsonLine = out.split('\n').find((l: string) => l.startsWith('[{')) as string
-      const users = JSON.parse(jsonLine) as Array<{ u: string; h: string; m: number }>
+      const jsonLine = out.split('\n').find((l: string) => l.startsWith('{"users"')) as string
+      const parsed = JSON.parse(jsonLine) as { users: Array<{ u: string; h: string; m: number; s: string }>; hh: { bootstrap_hash: string; claimed_at: string | null } }
+      const users = parsed.users
       expect(users).toHaveLength(5)
       for (const u of users) {
         expect(u.m).toBe(1)
-        for (const weak of ['111111', '222222', '333333', '444444', '555555']) {
+        expect(u.s).toBe('pending')
+        for (const weak of ['111111', '222222', '333333', '444444', '555555', '730111', '730222', '730333', '730444', '730555']) {
           expect(Bun.password.verifySync(weak, u.h)).toBe(false)
         }
       }
-      // The one-time file exists, is owner-only, and its PINs verify; but no PIN reached stdout/stderr.
-      const file = join(dir, 'FIRST-RUN-PINS.txt')
+      expect(exists(join(dir, 'FIRST-RUN-PINS.txt'))).toBe(false)
+      // The one-time owner setup file exists, is owner-only, and its code matches the stored hash; it was never printed.
+      const file = join(dir, 'HOUSEHOLD-BOOTSTRAP.txt')
       expect(statSync(file).mode & 0o777).toBe(0o600)
-      const pins = readFileSync(file, 'utf8').split('\n').filter((l: string) => /\s\d{6}$/.test(l)).map((l: string) => l.trim().split(/\s+/))
-      expect(pins).toHaveLength(5)
-      for (const [name, pin] of pins) {
-        const u = users.find((x) => x.u === name)!
-        expect(Bun.password.verifySync(pin, u.h)).toBe(true)
-        expect(out.includes(pin) || err.includes(pin)).toBe(false)
-      }
+      const code = readFileSync(file, 'utf8').split('\n').find((l: string) => /^[A-Z0-9]{5}(-[A-Z0-9]{5}){4}$/.test(l.trim()))!.trim()
+      expect(code).toBeTruthy()
+      const { hashCode } = require('./household')
+      expect(parsed.hh.bootstrap_hash).toBe(hashCode(code))
+      expect(parsed.hh.claimed_at).toBeNull()
+      expect(out.includes(code) || err.includes(code)).toBe(false)
+      expect(out.includes(code.replace(/-/g, '')) || err.includes(code.replace(/-/g, ''))).toBe(false)
     } finally {
       rm(dir, { recursive: true, force: true })
     }
