@@ -6,8 +6,7 @@
  * (tiers, config, rooms, species, starter outfits) is inserted by SCHEMA.sql.
  */
 import type { Database } from 'bun:sqlite'
-import { mkdirSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { markFixtureHouseholdClaimed } from './household'
 
 const nowIso = () => new Date().toISOString()
 const newId = (prefix: string) => `${prefix}_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`
@@ -33,19 +32,19 @@ const USERS: SeedUser[] = [
 ]
 
 /**
- * First-run PINs.
+ * Seeded credentials.
  *
- * A public deployment must never ship the 111111/222222/… defaults: anyone who
- * reads the repo could sign in as the admin before the family does. Unless
- * SEED_FIXED_PINS=1 (tests and CI need determinism), every household member gets
- * a random 6-digit PIN that is written once to `data/FIRST-RUN-PINS.txt` (0600)
- * and only its PATH is logged (PINs are never printed). Parents change them from the app afterwards.
+ * There are no preassigned PINs any more (login-simplification.md): outside the test
+ * runner, every seeded person gets an unusable random hash (the secret is discarded,
+ * never written anywhere), `must_change_pin=1`, and the login-model migration marks
+ * them `pending`. The owner claims the household with the one-time bootstrap code in
+ * `HOUSEHOLD-BOOTSTRAP.txt` (0600, beside the DB) and everyone else joins by invite.
+ * Fixed PINs exist only for the deterministic test fixture.
  */
 function makePin(): string {
-  // 6 digits from a CSPRNG, rejecting runs like 000000 / 123456 is unnecessary;
-  // what matters is that the value is unguessable and not a documented default.
-  const bytes = crypto.getRandomValues(new Uint8Array(6))
-  return Array.from(bytes, (b) => String(b % 10)).join('')
+  // Not a PIN anyone can type: 32 random bytes, hashed, then thrown away.
+  const bytes = crypto.getRandomValues(new Uint8Array(32))
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
 }
 
 // Fixed PINs are honoured ONLY under the test runner (bun sets NODE_ENV=test), so a stray env var can never ship 111111.. in production.
@@ -479,7 +478,7 @@ export function seedDatabase(db: Database): void {
       insertUser.run(u.id, u.username, u.displayName, u.role, hash, ts, FIXED_PINS ? 0 : 1, u.avatar, u.accent, u.birthYear, ts, ts)
       insertStreak.run(u.id, ts)
     }
-    writeFirstRunPins()
+    if (FIXED_PINS) markFixtureHouseholdClaimed(db, 'u_joseph')
 
     // Extra admin-editable config (base keys come from SCHEMA.sql).
     const cfg = db.query('INSERT OR IGNORE INTO config (key, value, value_type, is_secret, description, updated_at) VALUES (?, ?, ?, 0, ?, ?)')
@@ -624,29 +623,6 @@ export function seedDatabase(db: Database): void {
   })
 
   tx()
-}
-
-/**
- * Leave the operator a way to read the random first-run PINs exactly once.
- * Written beside the SQLite file, mode 0600, and never committed.
- */
-function writeFirstRunPins(): void {
-  if (FIXED_PINS) return
-  try {
-    const dbPath = process.env.DB_PATH || 'data/chores.db'
-    const dir = dirname(dbPath)
-    mkdirSync(dir, { recursive: true })
-    const file = join(dir, 'FIRST-RUN-PINS.txt')
-    const body = [
-      '# One-time household PINs generated at first boot. Delete after everyone signs in.',
-      ...USERS.map((u) => `${u.username.padEnd(10)} ${PINS[u.username]}`),
-      '',
-    ].join('\n')
-    writeFileSync(file, body, { mode: 0o600 })
-    console.log(`[seed] first-run PINs written to ${file} (mode 0600) — delete after first sign-in`)
-  } catch (err) {
-    console.error('[seed] could not write FIRST-RUN-PINS.txt:', err)
-  }
 }
 
 export const SEEDED_PINS = USERS.map((u) => ({ username: u.username, pin: PINS[u.username] }))

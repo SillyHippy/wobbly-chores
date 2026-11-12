@@ -47,6 +47,7 @@ import {
   safeJson,
   intField,
 } from './http'
+import { clientIp, rateLimit } from './household'
 import {
   activePet,
   advancePetStage,
@@ -443,7 +444,9 @@ export const coreRoutes: Route[] = [
     return jsonResponse({ ok: true, localDay: ctx.localDay, version: '1.0.0' }, ctx.requestId)
   }, { public: true }),
 
+  // No longer public (login-simplification.md §6.7 / T5): a public roster is a face picker in API form.
   route('GET', '/api/v1/users/roster', (ctx) => {
+    requireRole(ctx, ['admin', 'coadmin'])
     const rows = ctx.db
       .query(
         `SELECT id, username, display_name, role, avatar_key, accent_color
@@ -462,12 +465,20 @@ export const coreRoutes: Route[] = [
       })),
       ctx.requestId,
     )
-  }, { public: true }),
+  }),
 
   route('POST', '/api/v1/auth/login', (ctx) => {
     const username = requireString(ctx.body, 'username', { min: 2, max: 32 }).toLowerCase()
     const pin = requireString(ctx.body, 'pin', { min: 4, max: 32 })
+    const loginIp = clientIp(ctx.req)
+    if (loginIp) rateLimit(`login:ip:${loginIp}`, 30, 15 * 60_000)
     const user = ctx.db.query('SELECT * FROM users WHERE username = ? COLLATE NOCASE').get(username) as UserRow | null
+
+    // Not yet claimed / joined, or a lost device that needs a replacement invite: the
+    // seeded or old PIN must not work. Same generic answer as a wrong PIN.
+    if (user && user.login_state && user.login_state !== 'active') {
+      throw new ApiError(401, 'INVALID_CREDENTIALS', 'That username or PIN is not right.')
+    }
 
     const maxFailures = getConfigInt(ctx.db, 'auth.pin_max_failures', 5)
     const lockMinutes = getConfigInt(ctx.db, 'auth.pin_lockout_minutes', 15)
@@ -522,7 +533,8 @@ export const coreRoutes: Route[] = [
       {
         token,
         expiresAt: session.expires_at,
-        idleLockSeconds: getConfigInt(ctx.db, 'session.idle_lock_seconds', 90),
+        // No routine background lock (login-simplification.md §6.4). 0 = never; the manual lock stays.
+        idleLockSeconds: 0,
         user: userSummary(user),
         requiresPetSetup: !hasPet,
         requiresPinChange: user.must_change_pin === 1,

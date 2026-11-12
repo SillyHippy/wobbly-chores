@@ -11,3 +11,6 @@ dist/
 *.db-shm
 FIRST-RUN-PINS.txt
 *.log
+HOUSEHOLD-BOOTSTRAP.txt
+INVITE-*.txt
+client/dist-*/

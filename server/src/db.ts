@@ -8,6 +8,7 @@
 import { Database } from 'bun:sqlite'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
+import { ensureLoginTables, migrateLoginModel } from './household'
 import { seedDatabase } from './seed'
 import { runMonthlyResetIfNeeded } from './tz'
 
@@ -38,7 +39,10 @@ export function getDb(): Database {
 
   loadSchemaIfNeeded(conn)
   ensureRuntimeTables(conn)
+  ensureLoginTables(conn)
   seedIfEmpty(conn)
+  // Non-destructive, once: existing installs move to the invite login model (see household.ts).
+  migrateLoginModel(conn)
   applyConfigFixes(conn)
   runMonthlyResetIfNeeded(conn)
 

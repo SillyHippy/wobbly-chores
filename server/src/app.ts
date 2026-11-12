@@ -2,7 +2,7 @@
  * Request dispatcher: auth resolution, envelope errors, Idempotency-Key replay,
  * route matching, and SPA fallback.
  */
-import { resolveAuth } from './auth'
+import { isParentRole, resolveAuth } from './auth'
 import { getDb } from './db'
 import {
   ApiError,
@@ -17,11 +17,42 @@ import {
 import { adminRoutes } from './admin.routes'
 import { claimRoutes } from './claims.routes'
 import { coreRoutes } from './routes'
+import { peopleRoutes } from './people.routes'
 import { rewardRoutes } from './rewards.routes'
 import { getFamilyTimezone, getLocalDay } from './tz'
 import type { Ctx, Route } from './router'
 
-const ALL_ROUTES: Route[] = [...coreRoutes, ...claimRoutes, ...rewardRoutes, ...adminRoutes]
+const ALL_ROUTES: Route[] = [...coreRoutes, ...claimRoutes, ...rewardRoutes, ...adminRoutes, ...peopleRoutes]
+
+/**
+ * Parent-only routes declared in the older route files (they also call requireRole
+ * inside the handler). Marked here so app.ts refuses a child BEFORE the handler runs.
+ * server/src/login.test.ts fails if any `/admin/` route, or any handler that calls
+ * requireRole(ctx, ['admin', 'coadmin']), is missing the flag.
+ */
+export const PARENT_ROUTE_KEYS = new Set<string>([
+  'POST /api/v1/admin/nudges',
+  'POST /api/v1/admin/points-adjust',
+  'GET /api/v1/admin/audit',
+  'GET /api/v1/admin/config',
+  'PUT /api/v1/admin/config',
+  'POST /api/v1/admin/step-up',
+  'GET /api/v1/admin/chat-logs',
+  'GET /api/v1/claims/queue',
+  'POST /api/v1/claims/:id/approve',
+  'POST /api/v1/claims/:id/sendback',
+  'GET /api/v1/admin/codes',
+  'POST /api/v1/admin/codes',
+  'POST /api/v1/admin/redemptions/:id/fulfill',
+  'POST /api/v1/chores',
+  'PATCH /api/v1/chores/:id',
+  'POST /api/v1/chores:batch',
+  'POST /api/v1/chores/batch',
+  'GET /api/v1/users/roster',
+])
+for (const r of ALL_ROUTES) {
+  if (PARENT_ROUTE_KEYS.has(`${r.method} ${r.path}`)) r.parent = true
+}
 
 /** While must_change_pin is set, only these routes work (change the PIN, sign out, look at the session). */
 const PIN_CHANGE_ALLOWED = new Set([
@@ -39,7 +70,6 @@ const LOCK_ALLOWED = new Set([
   '/api/v1/auth/pin',
   '/api/v1/auth/session',
   '/api/v1/health',
-  '/api/v1/users/roster',
   '/api/v1/auth/login',
 ])
 
@@ -100,6 +130,10 @@ export async function handleRequest(req: Request): Promise<Response> {
     const auth = resolveAuth(db, req)
     if (!matched.route.public) {
       if (!auth) throw new ApiError(401, 'AUTH_REQUIRED', 'Please sign in first.')
+      // Children never reach parent routes: refused centrally, no handler, no data (T10).
+      if (matched.route.parent && !isParentRole(auth.user.role)) {
+        throw new ApiError(403, 'INSUFFICIENT_ROLE', 'Only a parent can do that.')
+      }
       if (auth.session.idle_lock_at && !LOCK_ALLOWED.has(url.pathname)) {
         throw new ApiError(423, 'SESSION_LOCKED', 'Enter your PIN to unlock the app again.')
       }

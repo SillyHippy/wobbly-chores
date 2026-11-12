@@ -23,9 +23,16 @@ export type Handler = (ctx: Ctx) => Response | Promise<Response>
 
 export interface Route {
   method: string
+  /** The declared path template, e.g. `/api/v1/claims/:id/approve`. */
+  path: string
   pattern: RegExp
   keys: string[]
   public?: boolean
+  /**
+   * Parent-only (admin / co-admin). Enforced centrally in app.ts BEFORE the handler
+   * runs, so a child session is refused even if a handler forgets requireRole.
+   */
+  parent?: boolean
   handler: Handler
 }
 
@@ -33,7 +40,7 @@ export function route(
   method: string,
   path: string,
   handler: Handler,
-  opts: { public?: boolean } = {},
+  opts: { public?: boolean; parent?: boolean } = {},
 ): Route {
   const keys: string[] = []
   const src = path
@@ -46,5 +53,5 @@ export function route(
       return part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     })
     .join('/')
-  return { method, pattern: new RegExp(`^${src}/?$`), keys, public: opts.public, handler }
+  return { method, path, pattern: new RegExp(`^${src}/?$`), keys, public: opts.public, parent: opts.parent, handler }
 }

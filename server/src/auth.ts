@@ -13,6 +13,7 @@ export interface SessionRow {
   user_id: string
   device_id: string | null
   issued_at: string
+  last_seen_at?: string
   expires_at: string
   idle_lock_at: string | null
   admin_step_up_until: string | null
@@ -43,6 +44,8 @@ export interface UserRow {
   grandfathered_store_until: string | null
   last_login_at: string | null
   created_at: string
+  /** active | pending (not yet claimed / joined) | invite_only (lost device: needs a replacement invite). */
+  login_state?: string
 }
 
 export interface AuthContext {
@@ -113,6 +116,12 @@ export function createSession(
   }
 }
 
+export const SESSION_ABSOLUTE_CAP_DAYS = 90
+
+export function isParentRole(role: string | null | undefined): boolean {
+  return role === 'admin' || role === 'coadmin'
+}
+
 /** Resolve `Authorization: Bearer wch_…` to a live session + user. */
 export function resolveAuth(db: Database, req: Request): AuthContext | null {
   const header = req.headers.get('authorization') || ''
@@ -130,11 +139,26 @@ export function resolveAuth(db: Database, req: Request): AuthContext | null {
 
   const user = db.query('SELECT * FROM users WHERE id = ?').get(session.user_id) as UserRow | null
   if (!user || !user.is_active) return null
+  // A person who has not claimed/joined yet, or whose device was reported lost, has no
+  // usable session even if an old token survived somewhere.
+  if (user.login_state && user.login_state !== 'active') return null
 
-  // Touch last_seen_at at most once a minute to keep writes cheap.
-  const seenAge = Date.now() - new Date(session.issued_at).getTime()
-  if (Number.isFinite(seenAge) && seenAge > 60_000) {
-    db.query('UPDATE sessions SET last_seen_at = ? WHERE id = ?').run(isoNow(), session.id)
+  // Touch last_seen_at at most once a minute (compare against last_seen_at, not issued_at).
+  const nowMs = Date.now()
+  const lastSeen = new Date(session.last_seen_at || session.issued_at).getTime()
+  if (!Number.isFinite(lastSeen) || nowMs - lastSeen > 60_000) {
+    // Sliding expiry: "sign in once, stay signed in". When less than half the TTL is left,
+    // extend to now + TTL, capped at an absolute 90 days from issue.
+    const ttlMs = cfgInt(db, 'session.ttl_days', 30) * 86_400_000
+    const capMs = new Date(session.issued_at).getTime() + SESSION_ABSOLUTE_CAP_DAYS * 86_400_000
+    const expMs = new Date(session.expires_at).getTime()
+    let expires = session.expires_at
+    if (expMs - nowMs < ttlMs / 2) {
+      const next = Math.min(nowMs + ttlMs, capMs)
+      if (next > expMs) expires = new Date(next).toISOString()
+    }
+    db.query('UPDATE sessions SET last_seen_at = ?, expires_at = ? WHERE id = ?').run(isoNow(), expires, session.id)
+    session.expires_at = expires
   }
 
   return { session, user }
