@@ -228,3 +228,10 @@ describe('invite links and PIN rules', () => {
     expect(roles.pinProblem('2703189911')).toBeNull();
   });
 });
+
+describe('join links survive the first render (E2E regression)', () => {
+  test('App never rewrites a signed-out #/join hash to #/home before SignedOutScreen reads it', () => {
+    const app = readFileSync(join(import.meta.dir, '..', 'App.tsx'), 'utf8');
+    expect(app).toMatch(/if \(!session\.user && isJoinHash\(window\.location\.hash\)\) return;\s*writeHash\(tab\);/);
+  });
+});

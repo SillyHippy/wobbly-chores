@@ -22,7 +22,7 @@ import {
 } from './screens/kid';
 import { AdminDashboard, createAdminApi } from './screens/admin';
 import { SignedOutScreen } from './screens/auth/SignedOutScreen';
-import { canSeeAdmin, resolveTab, visibleTabs } from './lib/roles';
+import { canSeeAdmin, isJoinHash, resolveTab, visibleTabs } from './lib/roles';
 import { ForcePinChange } from './screens/kid/ForcePinChange';
 import type { AdminUser } from './screens/admin';
 
@@ -176,8 +176,10 @@ export default function App() {
 
   /* keep the URL hash and the visible tab in step */
   useEffect(() => {
+    // A signed-out join link (#/join?code=...) belongs to SignedOutScreen; never overwrite it.
+    if (!session.user && isJoinHash(window.location.hash)) return;
     writeHash(tab);
-  }, [tab]);
+  }, [tab, session.user]);
 
   useEffect(() => {
     const onHash = () => setTab(tabFromHash());

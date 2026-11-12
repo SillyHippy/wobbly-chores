@@ -205,7 +205,8 @@ export const safeJson = <T>(raw: string | null | undefined, fallback: T): T => {
 // Static SPA serving
 // ---------------------------------------------------------------------------
 
-const DIST_DIR = resolve(import.meta.dir, '..', '..', 'client', 'dist')
+// CLIENT_DIST_DIR lets an isolated QA instance serve a candidate build without touching client/dist.
+const DIST_DIR = process.env.CLIENT_DIST_DIR ? resolve(process.env.CLIENT_DIST_DIR) : resolve(import.meta.dir, '..', '..', 'client', 'dist')
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
