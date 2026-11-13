@@ -218,9 +218,10 @@ export default function App() {
     void me.refresh();
   }, [me]);
 
+  // L1: keep the modal open after adoption so its "Welcome home!" panel actually shows; the kid
+  // closes it with "Let's go see ..." (onClose). Closing here made the success panel dead code.
   const handleAdopted = useCallback(() => {
     markPetSetup(true);
-    setOnboarding(false);
     void me.refresh();
   }, [me]);
 

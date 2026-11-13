@@ -8,7 +8,13 @@ import { api, errorMessage, type InviteInfo, type LoginResult } from '../../lib/
 import { rememberPinLength, setSession } from '../../lib/session';
 import { AVATARS, isJoinHash, parseInviteCode, pinProblem } from '../../lib/roles';
 
-type Mode = 'home' | 'invite' | 'owner' | 'login' | 'recover' | 'codes';
+type Mode = 'home' | 'invite' | 'owner' | 'login' | 'recover' | 'codes' | 'welcome';
+
+/** D4: the server picks the login name; show it once at the end of claim / invite so nobody is locked out later. */
+export function loginNameLine(result: { user?: { username?: string } } | null): string | null {
+  const u = result?.user?.username?.trim();
+  return u ? `Your login name is ${u}` : null;
+}
 
 export interface SignedOutScreenProps {
   onSuccess: (result: LoginResult) => void;
@@ -148,7 +154,9 @@ export function SignedOutScreen(props: SignedOutScreenProps) {
       const problem = !name.trim() ? 'Type the name you want in the app.' : pinProblem(pin, confirm);
       if (problem) throw new Error(problem);
       const result = await api.acceptInvite({ code: code.trim(), displayName: name.trim(), avatarKey: avatar, pin });
-      finish(result, pin.length);
+      rememberPinLength(pin.length);
+      setPending(result);
+      setMode('welcome');
     });
 
   const claim = () =>
@@ -268,12 +276,27 @@ export function SignedOutScreen(props: SignedOutScreenProps) {
     body = (
       <div class="au__panel">
         <h2>Save your recovery codes</h2>
+        {loginNameLine(pending) ? (
+          <p class="au__loginname" data-testid="login-name"><strong>{loginNameLine(pending)}</strong>. You need it with your PIN to sign in on another phone.</p>
+        ) : null}
         <p>If you lose this phone, one of these lets you back in. Each works once. Write them down or print this screen now; they are not shown again.</p>
         <ul class="au__codes" aria-label="Recovery codes">
           {(pending.recoveryCodes ?? []).map((c) => <li key={c}>{c}</li>)}
         </ul>
         <button type="button" class="au__btn" onClick={() => { const r = { ...pending, recoveryCodes: undefined }; setPending(null); finish(r, pin.length || 6); }}>
           I saved them
+        </button>
+      </div>
+    );
+  } else if (mode === 'welcome' && pending) {
+    body = (
+      <div class="au__panel">
+        <h2>You're in, {pending.user.displayName}!</h2>
+        {loginNameLine(pending) ? (
+          <p class="au__loginname" data-testid="login-name"><strong>{loginNameLine(pending)}</strong>. Remember it: you need it with your PIN to sign in on another phone.</p>
+        ) : null}
+        <button type="button" class="au__btn" onClick={() => { const r = pending; setPending(null); finish(r, pin.length || 6); }}>
+          Got it
         </button>
       </div>
     );

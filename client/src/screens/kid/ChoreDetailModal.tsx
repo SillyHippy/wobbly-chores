@@ -276,8 +276,13 @@ export function ChoreDetailModal(props: ChoreDetailModalProps) {
                   </ul>
                   {!locked && (
                     <label class="kc-row" style={{ marginTop: '8px', gap: '8px', cursor: 'pointer' }}>
+                      {/* L2: its own role so tests / screen readers never confuse it with the checklist rows (role=checkbox). */}
                       <input
                         type="checkbox"
+                        role="switch"
+                        aria-checked={deepClean}
+                        aria-label="I did the deep-clean extras too"
+                        data-testid="deep-clean-toggle"
                         checked={deepClean}
                         onChange={(e) => setDeepClean((e.target as HTMLInputElement).checked)}
                         style={{ width: '22px', height: '22px', accentColor: 'var(--kc-accent-bubble)' }}
