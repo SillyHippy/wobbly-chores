@@ -1,7 +1,7 @@
 // K9 — Closet: dress the pet, the Wobbly avatar, and the room.
 // Trying on is free and instant; only WEAR / UNEQUIP mutates state.
 
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import './kid.css';
 import {
   api,
@@ -11,6 +11,8 @@ import {
   type OutfitItem
 } from '../../lib/api';
 import { cn, formatNumber, kidCopy } from '../../lib/format';
+import { prefersReducedMotion } from '../../pet/interaction';
+import { whoaParticles, whoaPlan, type WhoaPlan } from '../../pet/whoa';
 import { speciesName } from '../../lib/species';
 import { playSound, primeAudio } from '../../lib/sound';
 import type { MePayload, PetSummary } from '../../lib/types';
@@ -42,6 +44,15 @@ const CATEGORIES: { value: Category; label: string; emoji: string }[] = [
   { value: 'skin', label: 'Skins', emoji: '🎨' }
 ];
 
+/** Outfit slots vs the preview's chip slots: a hat is worn on `head`, glasses on `face`. */
+function slotMatchesWhoa(chipSlot: string, outfitSlot: string): boolean {
+  if (chipSlot === outfitSlot) return true;
+  if (chipSlot === 'head') return outfitSlot === 'hat';
+  if (chipSlot === 'face') return outfitSlot === 'eyewear' || outfitSlot === 'face';
+  if (chipSlot === 'body') return outfitSlot === 'outfit' || outfitSlot === 'body';
+  return false;
+}
+
 export interface ClosetAndPetsScreenProps {
   me?: MePayload | null;
   onBack?: () => void;
@@ -64,6 +75,28 @@ export function ClosetAndPetsScreen(props: ClosetAndPetsScreenProps) {
   const [pets, setPets] = useState<PetSummary[]>(me?.pets ?? []);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  /* Item 13: the 420ms "whoa" beat. Fires on every successful equip (blueprint §5.5). */
+  const [whoa, setWhoa] = useState<{ slug: string; slot: string; plan: WhoaPlan; key: number } | null>(null);
+  const whoaTimer = useRef(0);
+  const whoaChime = useRef(0);
+
+  const fireWhoa = (slug: string, slot: string) => {
+    const plan = whoaPlan(slot, prefersReducedMotion());
+    window.clearTimeout(whoaTimer.current);
+    window.clearTimeout(whoaChime.current);
+    setWhoa({ slug, slot, plan, key: Date.now() });
+    // coin fires at 0 (with the equip); approve is the "you look great" half.
+    whoaChime.current = window.setTimeout(() => playSound('approve'), plan.sounds[1]?.at ?? 300);
+    whoaTimer.current = window.setTimeout(() => setWhoa(null), plan.totalMs + 40);
+  };
+
+  useEffect(
+    () => () => {
+      window.clearTimeout(whoaTimer.current);
+      window.clearTimeout(whoaChime.current);
+    },
+    []
+  );
 
   const activePet = pets.find((p) => p.isActive) ?? me?.activePet ?? null;
   const multiUnlocked = me?.user.multiPetUnlocked ?? false;
@@ -188,6 +221,9 @@ export function ClosetAndPetsScreen(props: ClosetAndPetsScreenProps) {
       if (selectedEquipped) {
         await api.unequip(inv.id);
         setInventory((prev) => prev.map((i) => (i.id === inv.id ? { ...i, equipped: false } : i)));
+        // Drop the try-on so the pet visibly loses the item — leaving it selected kept the
+        // preview wearing a hat the server had just taken off (item 13: the render must change).
+        setSelectedId(null);
         playSound('step');
       } else {
         await api.equip(inv.id, kind, targetId);
@@ -199,6 +235,8 @@ export function ClosetAndPetsScreen(props: ClosetAndPetsScreenProps) {
           })
         );
         playSound('coin');
+        // Blueprint §5.5: the item lands with a 420ms beat (coin at 0, approve at 300).
+        fireWhoa(outfit.slug, outfit.slot);
       }
       hook.setMe({ ...me!, activePet: activePet ? { ...activePet, equipped: previewEquipped } : null });
     } catch (err) {
@@ -288,7 +326,7 @@ export function ClosetAndPetsScreen(props: ClosetAndPetsScreenProps) {
           />
 
           {/* Preview */}
-          <div class="kc-closet-preview">
+          <div class={cn('kc-closet-preview', whoa && 'is-whoa')} data-whoa-slot={whoa?.slot ?? undefined} data-testid="closet-preview">
             {target === 'avatar' ? (
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', padding: '10px 0' }}>
                 <div
@@ -311,7 +349,44 @@ export function ClosetAndPetsScreen(props: ClosetAndPetsScreenProps) {
                 <span style={{ fontSize: 'var(--kc-text-micro)', color: 'var(--kc-text-subtle)' }}>Wobbly avatar · dress-up</span>
               </div>
             ) : (
-              <PetView pet={activePet ? { ...activePet, equipped: previewEquipped } : null} size={190} />
+              <div class="kc-preview-stage" style={{ position: 'relative' }}>
+                <PetView pet={activePet ? { ...activePet, equipped: previewEquipped } : null} size={190} />
+                {/* Item 13 — the beat. Sparkles come from the slot's own anchor (§5.5), never
+                    screen centre; the item itself drops/flashes via the scoped rule below. */}
+                {whoa && whoa.plan.particles > 0 && (
+                  <div
+                    class="kc-whoa-burst"
+                    key={`burst-${whoa.key}`}
+                    aria-hidden="true"
+                    data-testid="whoa-burst"
+                    style={{ left: `${whoa.plan.anchor.x}%`, top: `${whoa.plan.anchor.y}%` }}
+                  >
+                    {whoaParticles(whoa.plan.anchor, whoa.plan.particles).map((p, i) => (
+                      <span
+                        key={i}
+                        class="kc-whoa-spark"
+                        style={{
+                          '--kc-wx': `${p.dx}px`,
+                          '--kc-wy': `${p.dy}px`,
+                          '--kc-wd': `${p.delay}ms`,
+                          '--kc-ws': `${p.scale}`
+                        }}
+                      />
+                    ))}
+                  </div>
+                )}
+                {whoa && (
+                  <>
+                    <span class="kc-whoa-ping" aria-hidden="true" key={`ping-${whoa.key}`} />
+                    <style
+                      key={`rule-${whoa.key}`}
+                      dangerouslySetInnerHTML={{
+                        __html: `.kc-closet-preview.is-whoa [data-item="${whoa.slug}"]{animation:kc-whoa-land ${whoa.plan.durationMs}ms cubic-bezier(.2,1.4,.4,1) both;}`
+                      }}
+                    />
+                  </>
+                )}
+              </div>
             )}
 
             <div class="kc-slot-chips" aria-label="Equipped slots">
@@ -324,7 +399,7 @@ export function ClosetAndPetsScreen(props: ClosetAndPetsScreenProps) {
                     <button
                       key={slot}
                       type="button"
-                      class={cn('kc-slot-chip', worn ? 'is-active' : 'is-empty')}
+                      class={cn('kc-slot-chip', worn ? 'is-active' : 'is-empty', whoa && slotMatchesWhoa(slot, whoa.slot) && 'is-whoa')}
                       onClick={() => {
                         const cat = slot === 'head' ? 'hat' : slot === 'face' ? 'face' : slot === 'room' ? 'room' : slot === 'back' ? 'back' : 'outfit';
                         setCategory(cat as Category);

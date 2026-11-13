@@ -2251,6 +2251,99 @@
 .kc-slot-chip.is-empty { border-style: dashed; color: var(--kc-text-disabled); }
 .kc-slot-chip.is-active { border-color: var(--kc-brand); color: var(--kc-brand-text); background: var(--kc-brand-soft); }
 
+/* ---------------------------------------------------------------- whoa beat
+   Item 13 / blueprint §5.5 — the 420ms "whoa" when an outfit lands.
+   Composed by pet/whoa.ts (whoaPlan / whoaParticles); this file only paints it.
+   Sparkles burst from the SLOT'S OWN ANCHOR (left/top set inline), never screen
+   centre, so a wide body does not sparkle off in the corner.
+   ------------------------------------------------------------------------- */
+
+.kc-whoa-burst {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.kc-whoa-spark {
+  position: absolute;
+  left: -3px;
+  top: -3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #fff 0 32%, var(--kc-rarity-gold) 66%, transparent 70%);
+  opacity: 0;
+  animation: kc-whoa-sparkfly 420ms var(--kc-ease-out) both;
+  animation-delay: var(--kc-wd, 0ms);
+}
+
+.kc-whoa-ping {
+  position: absolute;
+  inset: 4px;
+  border-radius: var(--kc-radius-xl);
+  border: 2px solid var(--kc-rarity-gold);
+  opacity: 0;
+  pointer-events: none;
+  animation: kc-whoa-ping 420ms var(--kc-ease-out) both;
+}
+
+/* One pulse on the slot chip that just changed (beat 240ms = 57% of the run). */
+.kc-slot-chip.is-whoa {
+  border-color: var(--kc-rarity-gold);
+  animation: kc-whoa-chip 420ms var(--kc-ease-spring) both;
+}
+
+/* The item itself lands: a 28px drop + a brightness flash, both scoped to the
+   item's own <g> (never a full-screen flash). Only the `translate`/`filter`
+   properties are animated — the SVG `transform` attribute owns the item's
+   placement and must not be touched, or every cosmetic jumps to the origin. */
+@keyframes kc-whoa-land {
+  0% { translate: 0 -28px; opacity: 0.35; filter: brightness(1.55); }
+  45% { translate: 0 2px; opacity: 1; filter: brightness(1.32); }
+  62% { translate: 0 0; filter: brightness(1.6); }
+  100% { translate: 0 0; opacity: 1; filter: brightness(1); }
+}
+
+@keyframes kc-whoa-sparkfly {
+  0% { translate: 0 0; opacity: 0; scale: calc(var(--kc-ws, 1) * 0.6); }
+  18% { opacity: 1; }
+  100% { translate: var(--kc-wx, 0) var(--kc-wy, 0); opacity: 0; scale: var(--kc-ws, 1); }
+}
+
+@keyframes kc-whoa-ping {
+  0% { opacity: 0; scale: 0.97; }
+  35% { opacity: 0.7; }
+  100% { opacity: 0; scale: 1.04; }
+}
+
+@keyframes kc-whoa-chip {
+  0%, 100% { scale: 1; }
+  57% { scale: 1.06; }
+}
+
+/* Reduced motion (blueprint §5.5): the item cross-fades in 140ms, zero
+   particles, no drop, and the chip gets a static ring instead of a pulse.
+   Both sound bites still play — mute is a separate control. */
+@media (prefers-reduced-motion: reduce) {
+  .kc-whoa-burst { display: none; }
+  .kc-whoa-ping { animation: kc-whoa-fade 140ms linear both; scale: 1; }
+  .kc-slot-chip.is-whoa {
+    animation: none;
+    border-color: var(--kc-rarity-gold);
+    box-shadow: 0 0 0 2px var(--kc-rarity-gold);
+  }
+  .kc-closet-preview.is-whoa [data-item] {
+    animation: kc-whoa-fade 140ms linear both !important;
+    translate: none !important;
+    filter: none !important;
+  }
+}
+
+@keyframes kc-whoa-fade { from { opacity: 0; } to { opacity: 1; } }
+
 .kc-item-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--kc-space-2); }
 
 @media (min-width: 560px) { .kc-item-grid { grid-template-columns: repeat(4, 1fr); } }
