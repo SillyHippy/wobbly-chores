@@ -102,6 +102,7 @@ afterAll(() => {
 
 const NEW_ROUTES: Array<[string, string, unknown]> = [
   ['GET', '/api/v1/admin/ai/config', undefined],
+  ['GET', '/api/v1/admin/ai/models?baseUrl=https://x.example.com/v1', undefined],
   ['PUT', '/api/v1/admin/ai/config', { enabled: true }],
   ['GET', '/api/v1/admin/approvals', undefined],
   ['GET', '/api/v1/admin/approvals/x', undefined],
@@ -118,7 +119,7 @@ const NEW_ROUTES: Array<[string, string, unknown]> = [
 describe('every new route is parent-only', () => {
   test('all new routes are flagged parent', () => {
     for (const [m, p] of NEW_ROUTES) {
-      const tpl = p.replace(/\/x(\/|$)/, '/:id$1')
+      const tpl = p.split('?')[0].replace(/\/x(\/|$)/, '/:id$1')
       const r = ALL_ROUTES.find((r) => r.method === m && r.path === tpl)
       expect(r?.parent, `${m} ${tpl}`).toBe(true)
     }
@@ -474,5 +475,65 @@ describe('prize shelf CRUD (/admin/prizes)', () => {
     expect(d2.json.data.mode).toBe('deleted')
     expect(db.query('SELECT 1 FROM store_prizes WHERE id = ?').get(c.json.data.id)).toBeNull()
     expect(count("SELECT COUNT(*) AS c FROM audit_log WHERE action IN ('prize.create','prize.update','prize.delete')")).toBeGreaterThanOrEqual(6)
+  })
+})
+
+describe('contract: every admin-client API call has a server route', () => {
+  test('no admin client call points at a missing route', async () => {
+    const { readdirSync, readFileSync } = await import('node:fs')
+    const dir = join(import.meta.dir, '..', '..', 'client', 'src', 'screens', 'admin')
+    const ALIAS = new Set(['GET /admin/queue']) // friendly alias handled in app.ts
+    const KNOWN_GAPS = new Set(['POST /admin/codes/x/deactivate', 'PATCH /admin/codes/x', 'DELETE /chores/x']) // action-only gaps (not tab loads) outside this task; listed as open items in the parity report
+    const call = /\b(?:api|adminApi|this)\.(get|post|put|patch|del)\s*(?:<[^>]*>)?\(\s*([`'"])(\/[^`'"]*)\2/g
+    const missing: string[] = []
+    let seen = 0
+    for (const f of readdirSync(dir).filter((n) => /\.(ts|tsx)$/.test(n) && !n.startsWith('demo'))) {
+      const src = readFileSync(join(dir, f), 'utf8')
+      for (const m of src.matchAll(call)) {
+        const method = m[1] === 'del' ? 'DELETE' : m[1].toUpperCase()
+        const path = m[3].replace(/\$\{[^}]*\}/g, 'x').split('?')[0]
+        const key = `${method} ${path}`
+        seen++
+        if (ALIAS.has(key) || KNOWN_GAPS.has(key)) continue
+        const hit = ALL_ROUTES.some((r) => r.method === method && r.pattern.test(`/api/v1${path}`))
+        if (!hit) missing.push(`${f}: ${key}`)
+      }
+    }
+    expect(seen).toBeGreaterThan(15)
+    expect(missing).toEqual([])
+  })
+})
+
+describe('AI provider model lookup (GET /admin/ai/models)', () => {
+  test('refuses private/loopback/non-https targets by default (SSRF guard)', async () => {
+    for (const u of ['http://example.com/v1', 'https://localhost/v1', 'https://127.0.0.1/v1', 'https://10.0.0.5/v1', 'https://169.254.169.254/v1', 'https://[::1]/v1', 'ftp://x.example.com']) {
+      const r = await api(`/api/v1/admin/ai/models?baseUrl=${encodeURIComponent(u)}`, { token: tok.joseph })
+      expect(r.status, u).toBe(422)
+    }
+  })
+
+  test('proxies /models server-side with the stored key (never returned) when private targets are allowed for testing', async () => {
+    let seenAuth = ''
+    const srv = Bun.serve({
+      port: 0,
+      hostname: '127.0.0.1',
+      fetch(req) {
+        seenAuth = req.headers.get('authorization') || ''
+        return Response.json({ data: [{ id: 'qa-small' }, { id: 'qa-large' }] })
+      },
+    })
+    process.env.AI_MODELS_ALLOW_PRIVATE = '1'
+    try {
+      const t = await su('joseph', 'ai.config', 'ai')
+      await api('/api/v1/admin/ai/config', { method: 'PUT', token: tok.joseph, key: 'ai-models-key', headers: { 'x-step-up': t }, body: { apiKey: RAW_KEY, enabled: false } })
+      const r = await api(`/api/v1/admin/ai/models?baseUrl=${encodeURIComponent(`http://127.0.0.1:${srv.port}/v1`)}`, { token: tok.joseph })
+      expect(r.status).toBe(200)
+      expect(r.json.data.models).toEqual(['qa-small', 'qa-large'])
+      expect(seenAuth).toBe(`Bearer ${RAW_KEY}`)
+      expect(r.text).not.toContain(RAW_KEY)
+    } finally {
+      delete process.env.AI_MODELS_ALLOW_PRIVATE
+      srv.stop(true)
+    }
   })
 })

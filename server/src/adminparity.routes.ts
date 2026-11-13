@@ -14,6 +14,8 @@
  * Idempotency-Key replay is handled centrally in app.ts for all mutating routes.
  */
 import type { Database } from 'bun:sqlite'
+import { lookup } from 'node:dns/promises'
+import { isIP } from 'node:net'
 import { requireRole, requireStepUp } from './auth'
 import { audit, computeBalances, getConfig, grantDrawTicket, notify, postLedger } from './economy'
 import { ApiError, intField, isoNow, jsonResponse, newId, requireString, sha256Hex } from './http'
@@ -83,6 +85,61 @@ function setCfg(db: Database, key: string, value: string, actorId: string): void
   if (res.changes === 0) {
     throw new ApiError(500, 'CONFIG_MISSING', `Config key ${key} is not defined.`)
   }
+}
+
+
+/* ------------------------------------------------------------ provider /models */
+
+function isPrivateAddress(ip: string): boolean {
+  const v = ip.toLowerCase()
+  if (v === '::1' || v === '::' || v.startsWith('fe80:') || v.startsWith('fc') || v.startsWith('fd')) return true
+  const m = v.startsWith('::ffff:') ? v.slice(7) : v
+  const p = m.split('.').map(Number)
+  if (p.length !== 4 || p.some((n) => !Number.isInteger(n))) return v.includes(':') ? false : true
+  return (
+    p[0] === 10 || p[0] === 127 || p[0] === 0 || (p[0] === 169 && p[1] === 254) ||
+    (p[0] === 172 && p[1] >= 16 && p[1] <= 31) || (p[0] === 192 && p[1] === 168) || (p[0] === 100 && p[1] >= 64 && p[1] <= 127)
+  )
+}
+
+/** Server-side provider lookup. The key never leaves the server; private/loopback targets are refused (SSRF). */
+async function fetchProviderModels(db: Database, rawBase: string): Promise<string[]> {
+  const base = validBaseUrl(rawBase.trim())
+  if (!base) throw new ApiError(422, 'VALIDATION_FAILED', 'Enter a base URL first.', { fields: { baseUrl: 'required' } })
+  const u = new URL(base)
+  const allowPrivate = process.env.AI_MODELS_ALLOW_PRIVATE === '1'
+  if (!allowPrivate) {
+    if (u.protocol !== 'https:') throw new ApiError(422, 'VALIDATION_FAILED', 'The provider address must start with https://', { fields: { baseUrl: 'https' } })
+    const host = u.hostname.replace(/^\[|\]$/g, '')
+    if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) {
+      throw new ApiError(422, 'VALIDATION_FAILED', 'That address is not allowed.', { fields: { baseUrl: 'private' } })
+    }
+    const addrs = isIP(host) ? [host] : (await lookup(host, { all: true }).catch(() => [])).map((a) => a.address)
+    if (addrs.length === 0 || addrs.some(isPrivateAddress)) {
+      throw new ApiError(422, 'VALIDATION_FAILED', 'That address is not allowed.', { fields: { baseUrl: 'private' } })
+    }
+  }
+  const key = resolveAiKey(db)
+  let res: Response
+  try {
+    res = await fetch(`${base}/models`, {
+      headers: { accept: 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) },
+      redirect: 'error',
+      signal: AbortSignal.timeout(8000),
+    })
+  } catch {
+    throw new ApiError(502, 'PROVIDER_UNREACHABLE', 'Could not reach that provider.')
+  }
+  if (!res.ok) throw new ApiError(502, 'PROVIDER_ERROR', `The provider answered ${res.status}.`)
+  const text = (await res.text()).slice(0, 2_000_000)
+  let json: any = null
+  try {
+    json = JSON.parse(text)
+  } catch {
+    throw new ApiError(502, 'PROVIDER_ERROR', 'The provider did not return JSON.')
+  }
+  const rows: any[] = Array.isArray(json?.data) ? json.data : Array.isArray(json) ? json : []
+  return rows.map((r) => (typeof r === 'string' ? r : r?.id)).filter((id) => typeof id === 'string' && id.length <= 160).slice(0, 500)
 }
 
 /* ----------------------------------------------------------------- redemptions */
@@ -356,6 +413,18 @@ export const adminParityRoutes: Route[] = [
         localDay: ctx.localDay,
       })
       return jsonResponse(after, ctx.requestId)
+    },
+    PARENT,
+  ),
+
+  route(
+    'GET',
+    '/api/v1/admin/ai/models',
+    async (ctx) => {
+      requireRole(ctx, ['admin', 'coadmin'])
+      const baseUrl = ctx.url.searchParams.get('baseUrl') || getConfig(ctx.db, 'ai.base_url', '')
+      const models = await fetchProviderModels(ctx.db, baseUrl)
+      return jsonResponse({ models }, ctx.requestId)
     },
     PARENT,
   ),
