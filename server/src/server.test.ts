@@ -862,7 +862,8 @@ describe('store: outfits, equip, prizes and cashout tier gate', () => {
       body: { inventoryId: buy.json.data.inventory.id, targetKind: 'pet', targetId: tristanPetId },
     })
     expect(equip.status).toBe(200)
-    expect(equip.json.data.slot).toBe('house')
+    // Item 12: a house lives in the closet's `room` slot (it was `house`, which the closet cannot wear).
+    expect(equip.json.data.slot).toBe('room')
 
     const pet = await api(`/api/v1/pets/${tristanPetId}`, { token: tokens.tristan })
     expect(pet.json.data.houseSlug).toBe('castle')

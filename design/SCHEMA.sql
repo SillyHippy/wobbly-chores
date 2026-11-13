@@ -735,7 +735,7 @@ CREATE TABLE outfits (
   category      TEXT    NOT NULL CHECK (category IN
                    ('hat','face','outfit','back','skin','aura','sticker','house','consumable','title')),
   layer_slot    TEXT    NOT NULL CHECK (layer_slot IN
-                   ('head','face','body','back','skin','aura','sticker','house','none')),
+                   ('head','face','body','back','skin','aura','sticker','house','room','none')),
   applies_to    TEXT    NOT NULL DEFAULT 'both'
                 CHECK (applies_to IN ('pet','avatar','both','house')),
   rarity        TEXT    NOT NULL DEFAULT 'white'
@@ -764,7 +764,7 @@ CREATE TABLE inventory (
   outfit_id     TEXT    NOT NULL REFERENCES outfits(id) ON DELETE RESTRICT,
   quantity      INTEGER NOT NULL DEFAULT 1 CHECK (quantity >= 0),
   slot          TEXT    CHECK (slot IS NULL OR slot IN
-                   ('head','face','body','back','skin','aura','sticker','house','none')),
+                   ('head','face','body','back','skin','aura','sticker','house','room','none')),
   target_kind   TEXT    CHECK (target_kind IS NULL OR target_kind IN ('avatar','pet')),
   target_id     TEXT,
   equipped      INTEGER NOT NULL DEFAULT 0 CHECK (equipped IN (0,1)),
@@ -1535,7 +1535,7 @@ INSERT INTO outfits (id, slug, name, category, layer_slot, applies_to, rarity, p
   ('of_hat_cap',      'cap',        'Backwards Cap', 'hat',   'head', 'both',  'white', 0,  0, 'acc_cap',       '#4C6EF5', 0, 1, 10),
   ('of_face_blush',   'blush',      'Blush',         'face',  'face', 'both',  'white', 0,  0, 'acc_blush',     '#FF9AA2', 0, 1, 11),
   ('of_aura_sparkle', 'sparkles',   'Sparkles',      'aura',  'aura', 'both',  'blue',  0,  0, 'fx_sparkle',    '#FFD43B', 0, 1, 12),
-  ('of_house_castle', 'castle',     'Castle House',  'house', 'house','house', 'gold',  120,0, 'house_castle',  '#C8A2FF', 1, 0, 13),
+  ('of_house_castle', 'castle',     'Castle House',  'house', 'room', 'house', 'gold',  150,0, 'house_castle',  '#C8A2FF', 1, 0, 13),
   ('of_food_kibble',  'kibble',     'Pet Kibble',    'consumable','none','pet','white',5, 1, 'item_kibble',  '#B08968', 1, 0, 14);
 
 PRAGMA user_version = 1;

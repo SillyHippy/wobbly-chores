@@ -20,6 +20,7 @@ import { activePet, getSpecies, hydratePet } from './pets'
 import { route, type Ctx, type Route } from './router'
 import { effectiveTier, tierByKey } from './tz'
 import { assertCashLimits, assertSkuLimit, attachToBatch } from './cash'
+import { autoEquipHouse } from './houses'
 import { audienceIndex, isExternalPrize, prizeGate, shelfVisible, rewardModeFor, type GateSubject } from './rewardMode'
 
 /** Who is looking at the shelf, for the dual-reward gate (audience -> mode -> tier). */
@@ -571,6 +572,7 @@ export const rewardRoutes: Route[] = [
 
     const price = discountedPrice(tier.store_discount_pct, outfit.price_sc)
     let inventoryRow: any
+    let houseEquippedOn: string | null = null
 
     const tx = ctx.db.transaction(() => {
       postLedger(ctx.db, {
@@ -584,6 +586,9 @@ export const rewardRoutes: Route[] = [
         createdBy: auth.user.id,
       })
       inventoryRow = grantOutfitToUser(ctx.db, auth.user.id, outfit.id, 'store')
+      // A house you buy and do not stand in looks broken. Put it on the active pet in the same
+      // transaction, so the response and the Home hero agree the moment the kid taps Buy.
+      houseEquippedOn = autoEquipHouse(ctx.db, auth.user.id, outfit.id, isoNow())?.petId ?? null
       audit(ctx.db, {
         actorId: auth.user.id,
         actorRole: auth.user.role,
@@ -618,6 +623,8 @@ export const rewardRoutes: Route[] = [
           outfitId: outfit.id,
         },
         pricePaid: price,
+        /** Set when the bought item was a house: the active pet it was auto-worn on. */
+        equippedPetId: houseEquippedOn,
         balances: computeBalances(ctx.db, auth.user.id, ctx.localDay),
       },
       ctx.requestId,
@@ -748,6 +755,7 @@ export const rewardRoutes: Route[] = [
     const id = newId('sr')
     let granted: any = null
     const grantList: any[] = []
+    let houseEquippedOn: string | null = null
 
     const tx = ctx.db.transaction(() => {
       const debitId = postLedger(ctx.db, {
@@ -794,6 +802,9 @@ export const rewardRoutes: Route[] = [
         for (const outfitId of ids) {
           const row = grantOutfitToUser(ctx.db, auth.user.id, outfitId, 'store')
           grantList.push(row)
+          // Same rule as /store/buy-outfit: a redeemed house is worn immediately.
+          const petId = autoEquipHouse(ctx.db, auth.user.id, outfitId, isoNow())?.petId ?? null
+          if (petId) houseEquippedOn = petId
         }
         granted = grantList[0] ?? null
       }
@@ -849,6 +860,8 @@ export const rewardRoutes: Route[] = [
               items: grantList.map((g) => ({ inventoryId: g.id, outfitId: g.outfit_id })),
             }
           : null,
+        /** House redemptions are worn immediately, same as a purchase. */
+        equippedPetId: houseEquippedOn,
       },
       ctx.requestId,
       201,

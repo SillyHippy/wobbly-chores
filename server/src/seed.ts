@@ -383,10 +383,13 @@ const OUTFITS: SeedOutfit[] = [
   { id: 'of_aura_fire', slug: 'fire-aura', name: 'Fire Aura', category: 'aura', slot: 'aura', applies: 'both', rarity: 'gold', price: 160, svg: 'fx_fire_aura', color: '#FF6B3D', sort: 39 },
   { id: 'of_aura_galaxy', slug: 'galaxy-aura', name: 'Galaxy Aura', category: 'aura', slot: 'aura', applies: 'both', rarity: 'purple', price: 220, svg: 'fx_galaxy_aura', color: '#8B5CF6', sort: 40 },
 
-  // Houses
-  { id: 'of_house_spaceship', slug: 'spaceship', name: 'Spaceship House', category: 'house', slot: 'house', applies: 'house', rarity: 'gold', price: 150, svg: 'house_spaceship', color: '#7FD1DE', sort: 50 },
-  { id: 'of_house_treehouse', slug: 'treehouse', name: 'Treehouse', category: 'house', slot: 'house', applies: 'house', rarity: 'blue', price: 140, svg: 'house_treehouse', color: '#7BC47F', sort: 51 },
-  { id: 'of_house_gamer', slug: 'gamer-setup', name: 'Gamer Setup House', category: 'house', slot: 'house', applies: 'house', rarity: 'gold', price: 160, svg: 'house_gamer', color: '#6C5CE7', sort: 52 },
+  // Houses — `layer_slot 'room'`: the closet's Room slot wears these, and the Home hero renders
+  // the room behind the pet (composePet). Buying one auto-equips it (routes.ts autoEquipHouse).
+  { id: 'of_house_castle', slug: 'castle', name: 'Castle House', category: 'house', slot: 'room', applies: 'house', rarity: 'gold', price: 150, svg: 'house_castle', color: '#D9C7A8', sort: 49 },
+  { id: 'of_house_spaceship', slug: 'spaceship', name: 'Spaceship House', category: 'house', slot: 'room', applies: 'house', rarity: 'gold', price: 150, svg: 'house_spaceship', color: '#7FD1DE', sort: 50 },
+  { id: 'of_house_treehouse', slug: 'treehouse', name: 'Treehouse', category: 'house', slot: 'room', applies: 'house', rarity: 'blue', price: 140, svg: 'house_treehouse', color: '#7BC47F', sort: 51 },
+  { id: 'of_house_gamer', slug: 'gamer-setup', name: 'Gamer Setup House', category: 'house', slot: 'room', applies: 'house', rarity: 'gold', price: 160, svg: 'house_gamer', color: '#6C5CE7', sort: 52 },
+  { id: 'of_house_dome', slug: 'dome-house', name: 'Underwater Dome', category: 'house', slot: 'room', applies: 'house', rarity: 'gold', price: 165, svg: 'house_dome', color: '#7FD1DE', sort: 53 },
 
   // Consumables
   { id: 'of_food_gourmet', slug: 'gourmet-treat', name: 'Gourmet Treat', category: 'consumable', slot: 'none', applies: 'pet', rarity: 'white', price: 15, svg: 'item_gourmet', color: '#FFD43B', consumable: true, sort: 60 },
@@ -545,8 +548,11 @@ export function seedDatabase(db: Database): void {
     }
 
     // Cosmetic catalog ----------------------------------------------------
+    // OR IGNORE: SCHEMA.sql seeds a handful of cosmetics itself (it owns `of_house_castle`), and a
+    // plain INSERT doubled that id on a fresh database and aborted the whole seed. Ids are the
+    // identity; whichever file wrote the row first keeps it.
     const insertOutfit = db.query(
-      `INSERT INTO outfits (id, slug, name, category, layer_slot, applies_to, rarity, price_sc,
+      `INSERT OR IGNORE INTO outfits (id, slug, name, category, layer_slot, applies_to, rarity, price_sc,
                             min_tier, is_consumable, effect_json, svg_key, color_hex, store_visible,
                             drawable, is_active, sort_order, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '{}', ?, ?, ?, ?, 1, ?, ?)`,

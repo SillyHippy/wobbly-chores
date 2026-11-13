@@ -57,6 +57,11 @@ export function ensureCodeFreedom(db: Database): { applied: boolean } {
   const before = (db.query('SELECT COUNT(*) AS c FROM secret_codes').get() as { c: number }).c
 
   db.exec('PRAGMA foreign_keys = OFF')
+  // `legacy_alter_table` must be ON for the rename: `trg_code_redeem_guard` (and anything else
+  // referencing `secret_codes`) is re-parsed by ALTER TABLE ... RENAME on modern SQLite, and the
+  // old table has just been dropped, so the rename dies with "no such table: main.secret_codes".
+  // Legacy mode leaves trigger bodies untouched, which is exactly what a table swap needs.
+  db.exec('PRAGMA legacy_alter_table = ON')
   try {
     db.transaction(() => {
       db.exec('DROP TABLE IF EXISTS secret_codes_relaxed')
@@ -72,6 +77,7 @@ export function ensureCodeFreedom(db: Database): { applied: boolean } {
       ).run(CODE_FREEDOM_MIGRATION, new Date().toISOString())
     })()
   } finally {
+    db.exec('PRAGMA legacy_alter_table = OFF')
     db.exec('PRAGMA foreign_keys = ON')
   }
   return { applied: true }

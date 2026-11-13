@@ -893,8 +893,27 @@ export function getOutfit(key: string | null | undefined): OutfitArt | undefined
   return OUTFITS_BY_SLUG[key] ?? OUTFITS_BY_SLUG[`acc_${key}`] ?? OUTFITS_BY_SLUG[`fx_${key}`];
 }
 
+/**
+ * DB `outfits.slug` -> art key. `pets.house_outfit_id` points at a row whose slug is a *store* slug
+ * (`spaceship`, `dome-house`), while the art is keyed `house_spaceship` / `house_dome`. Without this
+ * map `getHouse('spaceship')` silently fell through to the Cozy Room — so even a correctly-equipped
+ * house rendered the default room. Enumerated (not guessed from the art key) because the slugs do
+ * not follow one pattern: `gamer-setup` -> `house_gamer`, `castle-night` reuses the castle art.
+ */
+export const HOUSE_SLUG_ALIAS: Record<string, string> = {
+  spaceship: 'house_spaceship',
+  'dome-house': 'house_dome',
+  castle: 'house_castle',
+  'castle-night': 'house_castle',
+  treehouse: 'house_treehouse',
+  'gamer-setup': 'house_gamer',
+  'cozy-room': 'house_default',
+  default: 'house_default',
+};
+
 export function getHouse(key: string | null | undefined): HouseArt {
-  return (key && HOUSES[key]) || HOUSES.house_default;
+  if (!key) return HOUSES.house_default;
+  return HOUSES[key] ?? HOUSES[HOUSE_SLUG_ALIAS[key]] ?? HOUSES.house_default;
 }
 
 /** Slot a loadout item reports, falling back to the catalogue. */
