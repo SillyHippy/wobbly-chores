@@ -567,6 +567,10 @@ export function normalizeChore(raw: Raw): Chore {
     myReviewNote: raw.myReviewNote ? str(raw.myReviewNote) : raw.reviewNote ? str(raw.reviewNote) : null,
     myReasonChips: asArray<string>(raw.myReasonChips ?? raw.reasonChips),
     hasUnsettledPenalty: Boolean(raw.hasUnsettledPenalty ?? raw.blockedPenalty ?? claimState === 'blocked_penalty'),
+    takenBy: raw.takenBy && typeof raw.takenBy === 'object' && raw.takenBy.displayName
+      ? { userId: str(raw.takenBy.userId), displayName: str(raw.takenBy.displayName), status: raw.takenBy.status === 'approved' ? 'approved' : raw.takenBy.status === 'sent_back' ? 'sent_back' : 'pending' }
+      : null,
+    shared: raw.shared === true,
     claimState,
     version: raw.version == null ? undefined : num(raw.version),
     available: raw.available !== false,

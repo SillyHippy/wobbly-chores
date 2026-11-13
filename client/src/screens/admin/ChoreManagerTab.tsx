@@ -234,6 +234,7 @@ export function ChoreManagerTab({ query }: { query: string }) {
       isDaily: draft.isDaily,
       bigChore: draft.bigChore,
       repeatPolicy: draft.repeatPolicy,
+      shared: draft.shared === true,
       deepCleanEnabled: draft.deepCleanEnabled,
       estimatedMinutes: draft.estimatedMinutes,
       focusHint: draft.focusHint,
@@ -626,6 +627,12 @@ function ChoreEditorSheet({
               onChange={(value) => update('bigChore', value)}
               label="Big chore · bonus card draw"
               hint="Earns one bonus draw ticket when approved (SPEC §5)."
+            />
+            <Toggle
+              checked={draft.shared === true}
+              onChange={(value) => update('shared', value)}
+              label="Shared chore"
+              hint="Off: once one kid takes it, it shows as taken for the others. On: every kid can do it and get paid."
             />
             <Toggle
               checked={draft.deepCleanEnabled}

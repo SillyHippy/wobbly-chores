@@ -116,6 +116,8 @@ export interface AdminChore {
   checklist: string[];
   isDaily: boolean;
   bigChore: boolean;
+  /** H4: several kids may each be paid for this chore on the same day (e.g. yard work). */
+  shared?: boolean;
   repeatPolicy: RepeatPolicy;
   estimatedMinutes: number | null;
   focusHint: string | null;

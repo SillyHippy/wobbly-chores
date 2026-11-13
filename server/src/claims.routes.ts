@@ -130,6 +130,36 @@ function penaltyFor(db: Database, claim: any) {
   )
 }
 
+/** Penalty still owed on a (user, chore, day) row: accrued minus already realized. */
+function outstandingOf(p: { accrued_cp: number; accrued_ep: number; accrued_sc: number; realized_cp: number; realized_ep: number; realized_sc: number }) {
+  return {
+    cp: Math.max(0, p.accrued_cp - p.realized_cp),
+    ep: Math.max(0, p.accrued_ep - p.realized_ep),
+    sc: Math.max(0, p.accrued_sc - p.realized_sc),
+  }
+}
+
+/** The bucket two siblings would both be paid in: the pay period, or the day for 'always' chores. */
+function siblingBucketSql(repeatPolicy: string): string {
+  return repeatPolicy === 'always' ? 'c.local_day = ?' : 'c.pay_period_key = ?'
+}
+
+/** H4: another child's live (pending / sent back / approved) claim on the same chore in the same bucket. */
+export function siblingClaim(
+  db: Database,
+  chore: { id: string; repeat_policy: string },
+  userId: string,
+  bucket: string,
+): { id: string; user_id: string; status: string; display_name: string } | null {
+  return db
+    .query(
+      `SELECT c.id, c.user_id, c.status, u.display_name FROM claims c JOIN users u ON u.id = c.user_id
+       WHERE c.chore_id = ? AND c.user_id <> ? AND c.status IN ('pending','sent_back','approved') AND ${siblingBucketSql(chore.repeat_policy)}
+       ORDER BY CASE c.status WHEN 'approved' THEN 0 ELSE 1 END, c.created_at LIMIT 1`,
+    )
+    .get(chore.id, userId, bucket) as any | null
+}
+
 function deepCleanInWindow(chore: ChoreRow, localDay: string): boolean {
   if (chore.deep_clean_enabled !== 1) return false
   if (chore.deep_clean_window_start && chore.deep_clean_window_start > localDay) return false
@@ -181,20 +211,42 @@ export const claimRoutes: Route[] = [
     // Unsettled recheck penalty blocks a re-claim.
     const penalty = ctx.db
       .query(
-        'SELECT accrued_cp, accrued_ep, accrued_sc FROM recheck_penalties WHERE user_id = ? AND chore_id = ? AND settled_at IS NULL AND accrued_cp > 0',
+        // H2: a penalty blocks re-claiming TODAY only (never forever), and only while something is still owed.
+        `SELECT id, accrued_cp, accrued_ep, accrued_sc, realized_cp, realized_ep, realized_sc FROM recheck_penalties
+         WHERE user_id = ? AND chore_id = ? AND local_day = ? AND settled_at IS NULL AND accrued_cp > realized_cp`,
       )
-      .get(auth.user.id, chore.id) as { accrued_cp: number; accrued_ep: number; accrued_sc: number } | null
+      .get(auth.user.id, chore.id, ctx.localDay) as any | null
     if (penalty) {
+      const owed = outstandingOf(penalty)
       throw new ApiError(409, 'CLAIM_PENALTY_UNSETTLED', 'Finish the recheck penalty before claiming this chore again.', {
-        penalty: { cp: penalty.accrued_cp, ep: penalty.accrued_ep, sc: penalty.accrued_sc },
+        penalty: owed,
+        penaltyId: penalty.id,
       })
     }
 
+    // H1: a claim the kid withdrew AFTER a send-back still uses up today's slot (cancel-and-reclaim must
+    // not reset the review loop). Withdrawing a fresh claim before any review is free, and a parent
+    // cancelling a claim frees the slot (the parent chose to let them redo it).
+    // H5: an 'always' chore pays at most once a day whatever maxClaimsPerDay says.
     const todayClaims = ctx.db
-      .query("SELECT COUNT(*) AS c FROM claims WHERE user_id = ? AND chore_id = ? AND local_day = ? AND status <> 'cancelled'")
+      .query(
+        "SELECT COUNT(*) AS c FROM claims WHERE user_id = ? AND chore_id = ? AND local_day = ? AND (status <> 'cancelled' OR (sendback_count > 0 AND reviewer_id = user_id))",
+      )
       .get(auth.user.id, chore.id, ctx.localDay) as { c: number }
-    if (todayClaims.c >= chore.max_claims_per_day) {
+    const dailyCap = chore.repeat_policy === 'always' ? 1 : chore.max_claims_per_day
+    if (todayClaims.c >= dailyCap) {
       throw new ApiError(409, 'CONFLICT', 'You already claimed that chore as many times as allowed today.')
+    }
+
+    // H4: one physical chore pays one child per bucket unless the parent marked it shared.
+    if ((chore as any).shared !== 1) {
+      const bucket = chore.repeat_policy === 'always' ? ctx.localDay : periodKey
+      const sib = siblingClaim(ctx.db, chore, auth.user.id, bucket)
+      if (sib) {
+        throw new ApiError(409, 'CHORE_TAKEN', `${sib.display_name} already took that one.`, {
+          takenBy: { userId: sib.user_id, displayName: sib.display_name, status: sib.status },
+        })
+      }
     }
 
     const wantsDeepClean = ctx.body.deepClean === true
@@ -373,7 +425,7 @@ export const claimRoutes: Route[] = [
           accruedEp: penalty.accrued_ep,
           accruedSc: penalty.accrued_sc,
           settled: !!penalty.settled_at,
-          blocksReclaim: !penalty.settled_at && penalty.accrued_cp > 0,
+          blocksReclaim: !penalty.settled_at && penalty.accrued_cp > penalty.realized_cp,
         },
         canResubmit: claim.status === 'sent_back' && claim.user_id === auth.user.id,
         canCancel: ['pending', 'sent_back'].includes(claim.status) && claim.user_id === auth.user.id,
@@ -441,6 +493,26 @@ export const claimRoutes: Route[] = [
     const chore = choreById(ctx.db, claim.chore_id)
     if (!chore) throw new ApiError(404, 'NOT_FOUND', 'That chore is no longer here.')
 
+    // H4: never pay a second child for the same physical chore in the same bucket (unless shared).
+    if ((chore as any).shared !== 1) {
+      const bucket = chore.repeat_policy === 'always' ? claim.local_day : claim.pay_period_key
+      const sib = siblingClaim(ctx.db, chore, claim.user_id, bucket)
+      if (sib && sib.status === 'approved') {
+        throw new ApiError(409, 'CHORE_ALREADY_PAID', `${sib.display_name} was already paid for this chore. Cancel this one, or mark the chore shared.`, {
+          duplicateOf: sib.id,
+        })
+      }
+    }
+
+    // H3: the deep-clean bonus is opt-IN. Unless the parent explicitly ticks it as verified, only the
+    // base points are paid (the frozen snapshot is rewritten so the claim row tells the truth).
+    let deepCleanPaid = claim.deep_clean_claimed === 1 && claim.points_deep_clean > 0
+    if (deepCleanPaid && ctx.body.deepCleanVerified !== true) {
+      deepCleanPaid = false
+      claim.points_deep_clean = 0
+      claim.points_total = claim.points_base
+    }
+
     const beforeBalances = computeBalances(ctx.db, claim.user_id, ctx.localDay)
     const beforeTier = effectiveTier(ctx.db, claim.user_id, ctx.localDay.slice(0, 7))
     const epRate = getConfigInt(ctx.db, 'economy.ep_per_point', 1)
@@ -458,10 +530,11 @@ export const claimRoutes: Route[] = [
     const tx = ctx.db.transaction(() => {
       ctx.db
         .query(
-          `UPDATE claims SET status = 'approved', reviewed_at = ?, reviewer_id = ?, review_note = ?, updated_at = ?
+          `UPDATE claims SET status = 'approved', reviewed_at = ?, reviewer_id = ?, review_note = ?, updated_at = ?,
+                             points_deep_clean = ?, points_total = ?
            WHERE id = ?`,
         )
-        .run(now, auth.user.id, ctx.body.note ?? null, now, claim.id)
+        .run(now, auth.user.id, ctx.body.note ?? null, now, claim.points_deep_clean, claim.points_total, claim.id)
 
       ctx.db.query(
         `INSERT INTO claim_reviews (id, claim_id, reviewer_id, decision, note, reason_chips_json,
@@ -484,10 +557,11 @@ export const claimRoutes: Route[] = [
       })
 
       // Realize any accrued recheck penalty against this approval.
-      if (!penalty.settled_at && penalty.accrued_cp > 0) {
-        const pcp = Math.min(penalty.accrued_cp, cp)
-        const pep = Math.min(penalty.accrued_ep, ep)
-        const psc = Math.min(penalty.accrued_sc, sc)
+      const owedNow = outstandingOf(penalty)
+      if (!penalty.settled_at && owedNow.cp > 0) {
+        const pcp = Math.min(owedNow.cp, cp)
+        const pep = Math.min(owedNow.ep, ep)
+        const psc = Math.min(owedNow.sc, sc)
         if (pcp > 0 || pep > 0 || psc > 0) {
           postLedger(ctx.db, {
             userId: claim.user_id,
@@ -607,7 +681,7 @@ export const claimRoutes: Route[] = [
       entityType: 'claim',
       entityId: claim.id,
       before: { status: claim.status },
-      after: { status: 'approved', cp, ep, sc, penalty: penaltyOut },
+      after: { status: 'approved', cp, ep, sc, penalty: penaltyOut, deepCleanPaid },
       requestId: ctx.requestId,
       localDay: ctx.localDay,
     })
@@ -620,6 +694,7 @@ export const claimRoutes: Route[] = [
           ep,
           sc,
           penalty: penaltyOut,
+          deepCleanPaid,
           balances: afterBalances,
           tier: { before: beforeTier.key, after: afterTier.key, changed: beforeTier.key !== afterTier.key },
           pet: petAfter
@@ -662,6 +737,8 @@ export const claimRoutes: Route[] = [
     if (note.length > 500) throw new ApiError(422, 'VALIDATION_FAILED', 'That note is too long.')
 
     const maxSendbacks = getConfigInt(ctx.db, 'penalty.max_sendbacks', 3)
+    // H1: the grace already spent today survives cancel-and-reclaim (penalty row is per user/chore/day).
+    const priorCount = Math.max(penaltyFor(ctx.db, claim).sendback_count, claim.sendback_count)
     if (claim.sendback_count >= maxSendbacks) {
       throw new ApiError(409, 'CLAIM_MAX_SENDBACKS', 'This claim has hit the send-back limit. Approve or cancel it.', {
         maxSendbacks,
@@ -670,7 +747,7 @@ export const claimRoutes: Route[] = [
 
     const freeSendbacks = getConfigInt(ctx.db, 'penalty.free_sendbacks', 2)
     const pct = getConfigInt(ctx.db, 'penalty.recheck_pct', 10)
-    const newCount = claim.sendback_count + 1
+    const newCount = priorCount + 1
     const amount = newCount > freeSendbacks ? Math.floor((claim.points_total * pct) / 100) : 0
     const now = isoNow()
 
@@ -688,8 +765,9 @@ export const claimRoutes: Route[] = [
          VALUES (?, ?, ?, 'sent_back', ?, ?, 0, 0, 0, ?, ?)`,
       ).run(newId('cr'), claim.id, auth.user.id, note || null, JSON.stringify(chips), ctx.localDay, now)
 
-      if (amount > 0) {
-        // Keyed to (user, chore, local_day) so claim churn cannot reset it.
+      {
+        // Keyed to (user, chore, local_day) so claim churn cannot reset it. Written on EVERY send-back
+        // (also free ones) so the count persists; a new charge re-opens a row that was settled earlier.
         ctx.db
           .query(
             `INSERT INTO recheck_penalties (id, user_id, chore_id, local_day, sendback_count,
@@ -700,6 +778,9 @@ export const claimRoutes: Route[] = [
                accrued_cp = recheck_penalties.accrued_cp + excluded.accrued_cp,
                accrued_ep = recheck_penalties.accrued_ep + excluded.accrued_ep,
                accrued_sc = recheck_penalties.accrued_sc + excluded.accrued_sc,
+               settled_at = CASE WHEN excluded.accrued_cp > 0 THEN NULL ELSE recheck_penalties.settled_at END,
+               settled_by = CASE WHEN excluded.accrued_cp > 0 THEN NULL ELSE recheck_penalties.settled_by END,
+               settled_via = CASE WHEN excluded.accrued_cp > 0 THEN NULL ELSE recheck_penalties.settled_via END,
                updated_at = excluded.updated_at`,
           )
           .run(newId('rp'), claim.user_id, claim.chore_id, claim.local_day, newCount, amount, amount, amount, now, now)
@@ -730,7 +811,7 @@ export const claimRoutes: Route[] = [
           graceRemaining: Math.max(0, freeSendbacks - newCount),
           accrued: { cp: amount, ep: amount, sc: amount },
           accruedTotal: penaltyRow.accrued_cp,
-          blocksReclaim: !penaltyRow.settled_at && penaltyRow.accrued_cp > 0,
+          blocksReclaim: !penaltyRow.settled_at && penaltyRow.accrued_cp > penaltyRow.realized_cp,
           pct,
           message,
         },
@@ -768,20 +849,21 @@ export const claimRoutes: Route[] = [
          VALUES (?, ?, ?, 'cancelled', ?, '[]', 0, 0, 0, ?, ?)`,
       ).run(newId('cr'), claim.id, auth.user.id, ctx.body.reason ?? null, ctx.localDay, isoNow())
 
-      if (!penalty.settled_at && penalty.accrued_cp > 0) {
+      const owed = outstandingOf(penalty)
+      if (!penalty.settled_at && owed.cp > 0) {
         const epBal = sumLedger(ctx.db, claim.user_id, 'ep_delta')
         const scBal = sumLedger(ctx.db, claim.user_id, 'sc_delta')
-        if (epBal >= penalty.accrued_ep && scBal >= penalty.accrued_sc) {
+        if (epBal >= owed.ep && scBal >= owed.sc) {
           postLedger(ctx.db, {
             userId: claim.user_id,
             kind: 'claim_penalty',
-            cp: -penalty.accrued_cp,
-            ep: -penalty.accrued_ep,
-            sc: -penalty.accrued_sc,
+            cp: -owed.cp,
+            ep: -owed.ep,
+            sc: -owed.sc,
             localDay: claim.local_day,
             refType: 'claim',
             refId: claim.id,
-            dedupeKey: `claim:${claim.id}:penalty:cancel`,
+            dedupeKey: `claim:${claim.id}:penalty:cancel:${penalty.sendback_count}`,
             note: 'Recheck penalty (cancelled claim)',
             countsTowardTier: false,
           })
@@ -793,7 +875,7 @@ export const claimRoutes: Route[] = [
                WHERE user_id = ? AND chore_id = ? AND local_day = ?`,
             )
             .run(isoNow(), claim.user_id, isoNow(), claim.user_id, claim.chore_id, claim.local_day)
-          realized = { cp: penalty.accrued_cp, ep: penalty.accrued_ep, sc: penalty.accrued_sc }
+          realized = owed
         } else {
           blocksReclaim = true
         }
@@ -810,4 +892,74 @@ export const claimRoutes: Route[] = [
       ctx.requestId,
     )
   }),
+
+  // --- recheck penalties: list open ones, waive (H2) ------------------------
+  route(
+    'GET',
+    '/api/v1/admin/penalties',
+    (ctx) => {
+      requireRole(ctx, ['admin', 'coadmin'])
+      const all = ctx.url.searchParams.get('status') === 'all'
+      const rows = ctx.db
+        .query(
+          `SELECT rp.*, u.display_name, ch.title AS chore_title FROM recheck_penalties rp
+           JOIN users u ON u.id = rp.user_id JOIN chores ch ON ch.id = rp.chore_id
+           ${all ? '' : 'WHERE rp.settled_at IS NULL AND rp.accrued_cp > rp.realized_cp'}
+           ORDER BY rp.local_day DESC, rp.updated_at DESC LIMIT 200`,
+        )
+        .all() as any[]
+      return jsonResponse(
+        rows.map((r) => ({
+          id: r.id,
+          userId: r.user_id,
+          userName: r.display_name,
+          choreId: r.chore_id,
+          choreTitle: r.chore_title,
+          localDay: r.local_day,
+          sendbackCount: r.sendback_count,
+          outstanding: outstandingOf(r),
+          settledAt: r.settled_at,
+          settledVia: r.settled_via,
+          blocksReclaimToday: !r.settled_at && r.accrued_cp > r.realized_cp && r.local_day === ctx.localDay,
+        })),
+        ctx.requestId,
+      )
+    },
+    { parent: true },
+  ),
+
+  route(
+    'POST',
+    '/api/v1/admin/penalties/:id/waive',
+    (ctx) => {
+      const auth = requireRole(ctx, ['admin', 'coadmin'])
+      const row = ctx.db.query('SELECT * FROM recheck_penalties WHERE id = ?').get(ctx.params.id) as any | null
+      if (!row) throw new ApiError(404, 'NOT_FOUND', 'That penalty is not here.')
+      if (row.user_id === auth.user.id) throw new ApiError(403, 'SELF_APPROVAL_BLOCKED', 'Another parent has to waive your own penalty.')
+      if (row.settled_at) {
+        return jsonResponse({ id: row.id, settledVia: row.settled_via, replay: true }, ctx.requestId)
+      }
+      requireStepUp(ctx.db, auth, ctx.req, 'penalty.waive', row.id)
+      const reason = String(ctx.body.reason ?? '').trim().slice(0, 300)
+      const now = isoNow()
+      const owed = outstandingOf(row)
+      ctx.db
+        .query("UPDATE recheck_penalties SET settled_at = ?, settled_by = ?, settled_via = 'waived', updated_at = ? WHERE id = ? AND settled_at IS NULL")
+        .run(now, auth.user.id, now, row.id)
+      audit(ctx.db, {
+        actorId: auth.user.id,
+        actorRole: auth.user.role,
+        action: 'penalty.waive',
+        entityType: 'recheck_penalty',
+        entityId: row.id,
+        before: { outstanding: owed, settledAt: null },
+        after: { settledVia: 'waived', reason: reason || undefined },
+        requestId: ctx.requestId,
+        localDay: ctx.localDay,
+      })
+      notify(ctx.db, row.user_id, 'claim_sent_back', 'Fresh start \u2728', 'A grown-up cleared that recheck. You can try the chore again.', { penaltyId: row.id })
+      return jsonResponse({ id: row.id, settledVia: 'waived', waived: owed }, ctx.requestId)
+    },
+    { parent: true },
+  ),
 ]

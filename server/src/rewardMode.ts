@@ -15,6 +15,39 @@ import type { Database } from 'bun:sqlite'
 export type RewardMode = 'internal' | 'both' | 'external'
 export const REWARD_MODES: readonly RewardMode[] = ['internal', 'both', 'external'] as const
 export const DUAL_REWARD_MIGRATION = '003-dual-reward'
+export const PENALTY_DAY_SCOPE_MIGRATION = '004-penalty-day-scope'
+
+/**
+ * Red-team H2: the original trigger blocked re-claiming a chore while ANY unsettled penalty existed,
+ * on any day, forever. Replace it with the day-scoped, outstanding-only version (idempotent).
+ */
+export function ensurePenaltyDayScope(db: Database): { applied: boolean } {
+  const trg = db.query("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'trg_claim_blocked_by_penalty'").get() as { sql: string } | null
+  const hasMigrations = db.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'").get()
+  if (!hasMigrations) return { applied: false }
+  if (trg && /local_day\s*=\s*NEW\.local_day/.test(trg.sql)) {
+    db.query("INSERT OR IGNORE INTO schema_migrations (version, applied_at, checksum, note) VALUES (?, ?, NULL, 'penalty block scoped to the day')").run(PENALTY_DAY_SCOPE_MIGRATION, new Date().toISOString())
+    return { applied: false }
+  }
+  db.transaction(() => {
+    db.exec('DROP TRIGGER IF EXISTS trg_claim_blocked_by_penalty')
+    db.exec(`CREATE TRIGGER trg_claim_blocked_by_penalty
+BEFORE INSERT ON claims
+BEGIN
+  SELECT RAISE(ABORT, 'unsettled_recheck_penalty')
+  WHERE EXISTS (
+    SELECT 1 FROM recheck_penalties p
+    WHERE p.user_id   = NEW.user_id
+      AND p.chore_id  = NEW.chore_id
+      AND p.local_day = NEW.local_day
+      AND p.settled_at IS NULL
+      AND p.accrued_cp > p.realized_cp
+  );
+END;`)
+    db.query("INSERT OR IGNORE INTO schema_migrations (version, applied_at, checksum, note) VALUES (?, ?, NULL, 'penalty block scoped to the day')").run(PENALTY_DAY_SCOPE_MIGRATION, new Date().toISOString())
+  })()
+  return { applied: true }
+}
 
 const TIER_ORDER = ['bronze', 'silver', 'gold', 'platinum', 'diamond']
 

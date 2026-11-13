@@ -16,6 +16,7 @@ import { errorMessage, PREVIEW_MODE } from './api';
 import { useAdmin } from './context';
 import { demoClaimDetails, demoQueue } from './demo';
 import { useAsync, useNow } from './hooks';
+import { PenaltiesCard } from './PenaltiesCard';
 import type { ClaimDetail, QueueClaim } from './types';
 import {
   Avatar,
@@ -42,6 +43,17 @@ export const SEND_BACK_CHIPS = [
   '✨ Almost there!'
 ];
 
+/** H3: points the approve button will actually pay (deep-clean bonus only when ticked). */
+export function approvePoints(claim: Pick<QueueClaim, 'claimId' | 'pointsTotal' | 'pointsDeepClean' | 'deepCleanClaimed'>, ok: Record<string, boolean>): number {
+  if (!claim.deepCleanClaimed || !claim.pointsDeepClean) return claim.pointsTotal;
+  return ok[claim.claimId] === true ? claim.pointsTotal : claim.pointsTotal - claim.pointsDeepClean;
+}
+
+/** H3: send deepCleanVerified only when the parent ticked it; omitting it pays base points only. */
+export function deepCleanBody(claim: Pick<QueueClaim, 'claimId' | 'deepCleanClaimed'>, ok: Record<string, boolean>): Record<string, unknown> {
+  return claim.deepCleanClaimed && ok[claim.claimId] === true ? { deepCleanVerified: true } : {};
+}
+
 export function ReviewQueueTab({ query }: { query: string }) {
   const { api, user, role, demo, settings, requestStepUp, refreshCounts } = useAdmin();
   const toast = useToast();
@@ -66,6 +78,8 @@ export function ReviewQueueTab({ query }: { query: string }) {
   const [detailLoading, setDetailLoading] = useState(false);
   const [focusIndex, setFocusIndex] = useState(0);
   const [cancelFor, setCancelFor] = useState<QueueClaim | null>(null);
+  // H3: the deep-clean bonus is opt-in. A parent ticks it after checking; untouched = base points only.
+  const [deepOk, setDeepOk] = useState<Record<string, boolean>>({});
 
   const isDemo = demo || demoMode;
 
@@ -121,7 +135,7 @@ export function ReviewQueueTab({ query }: { query: string }) {
       action: 'claim.approve',
       entityType: 'claim',
       entityId: claim.claimId,
-      summary: `Approve ${claim.userName}’s “${claim.choreTitle}” → +${claim.pointsTotal} points`,
+      summary: `Approve ${claim.userName}’s “${claim.choreTitle}” → +${approvePoints(claim, deepOk)} points`,
       detail: `Points land instantly and ${claim.userName}’s pet celebrates. Held points become spendable.`,
       fast: true
     });
@@ -133,12 +147,12 @@ export function ReviewQueueTab({ query }: { query: string }) {
       if (!isDemo) {
         await api.post(
           `/claims/${claim.claimId}/approve`,
-          { deepCleanVerified: claim.deepCleanClaimed },
+          deepCleanBody(claim, deepOk),
           { stepUp, idempotencyKey: uid() }
         );
       }
       removeClaim(claim.claimId);
-      toast(`Approved · +${claim.pointsTotal} pts`, {
+      toast(`Approved · +${approvePoints(claim, deepOk)} pts`, {
         body: `${claim.userName} · ${claim.choreTitle} — pet celebration sent`,
         tone: 'success'
       });
@@ -148,7 +162,7 @@ export function ReviewQueueTab({ query }: { query: string }) {
     } finally {
       setBusyId(null);
     }
-  }, [api, busyId, isBlocked, isDemo, reload, removeClaim, requestStepUp, toast]);
+  }, [api, busyId, deepOk, isBlocked, isDemo, reload, removeClaim, requestStepUp, toast]);
 
   const openDetail = useCallback(async (claim: QueueClaim) => {
     setDetailFor(claim);
@@ -379,6 +393,8 @@ export function ReviewQueueTab({ query }: { query: string }) {
         />
       ) : null}
 
+      {!isDemo ? <PenaltiesCard /> : null}
+
       <div class="wc-claimlist">
         {filtered.map((claim, index) => {
           const blocked = isBlocked(claim);
@@ -446,6 +462,21 @@ export function ReviewQueueTab({ query }: { query: string }) {
                 </button>
               </div>
 
+              {claim.deepCleanClaimed && claim.pointsDeepClean ? (
+                <label class="wc-claim__deepok" style={{ display: 'flex', alignItems: 'center', gap: '8px', minHeight: '44px', fontSize: '15px' }}>
+                  <input
+                    type="checkbox"
+                    checked={deepOk[claim.claimId] === true}
+                    onChange={(e) => {
+                      const on = (e.target as HTMLInputElement).checked;
+                      setDeepOk((cur) => ({ ...cur, [claim.claimId]: on }));
+                    }}
+                    style={{ width: '22px', height: '22px' }}
+                  />
+                  <span>I checked the deep clean (+{claim.pointsDeepClean})</span>
+                </label>
+              ) : null}
+
               {blocked ? (
                 <div class="wc-claim__blocked">
                   <Lock size={14} aria-hidden="true" />
@@ -466,7 +497,7 @@ export function ReviewQueueTab({ query }: { query: string }) {
                   onClick={() => void approve(claim)}
                   title={blocked ? 'You cannot approve your own claim' : 'Approve and release the points'}
                 >
-                  {blocked ? 'Blocked · self-approval' : `Approve · +${claim.pointsTotal}`}
+                  {blocked ? 'Blocked · self-approval' : `Approve · +${approvePoints(claim, deepOk)}`}
                 </Btn>
                 <div class="wc-claim__secondary">
                   <Btn variant="secondary" size="md" icon={<Undo2 size={16} />} disabled={blocked} onClick={() => setSendBackFor(claim)}>

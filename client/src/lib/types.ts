@@ -116,6 +116,10 @@ export interface ChoreItem {
   myReviewNote: string | null;
   myReasonChips: string[];
   hasUnsettledPenalty: boolean;
+  /** H4: a sibling already has this chore today (pending, sent back or paid). Null when free or shared. */
+  takenBy?: { userId: string; displayName: string; status: 'pending' | 'sent_back' | 'approved' } | null;
+  /** Parent marked the chore as one several kids can each do (e.g. yard work). */
+  shared?: boolean;
 }
 
 export interface MePayload {

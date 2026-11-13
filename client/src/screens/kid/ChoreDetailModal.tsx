@@ -172,6 +172,7 @@ export function ChoreDetailModal(props: ChoreDetailModalProps) {
               {chore.isDaily && <Pill>Daily</Pill>}
               {chore.bigChore && <Pill tone="mythic">🎟️ +1 Draw</Pill>}
               {chore.hasUnsettledPenalty && <Pill tone="danger">Penalty to settle</Pill>}
+              {chore.takenBy && <Pill tone="sky">{`${chore.takenBy.displayName} has this one today`}</Pill>}
             </div>
 
             <div class="kc-detail__hero">

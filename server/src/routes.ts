@@ -245,9 +245,9 @@ function claimInfoFor(db: Database, userId: string, chore: ChoreRow, localDay: s
 
   const penalty = db
     .query(
-      'SELECT accrued_cp FROM recheck_penalties WHERE user_id = ? AND chore_id = ? AND settled_at IS NULL AND accrued_cp > 0 LIMIT 1',
+      'SELECT accrued_cp FROM recheck_penalties WHERE user_id = ? AND chore_id = ? AND local_day = ? AND settled_at IS NULL AND accrued_cp > realized_cp LIMIT 1',
     )
-    .get(userId, chore.id) as { accrued_cp: number } | null
+    .get(userId, chore.id, localDay) as { accrued_cp: number } | null
 
   const status: ClaimInfo['status'] = open
     ? (open.status as 'pending' | 'sent_back')
@@ -262,6 +262,33 @@ function claimInfoFor(db: Database, userId: string, chore: ChoreRow, localDay: s
     reviewNote,
     reasonChips: chips,
     hasUnsettledPenalty: !!penalty,
+  }
+}
+
+/** H4: who else already has this chore in its pay bucket (null if nobody, or the chore is shared). */
+function takenByFor(db: Database, chore: ChoreRow, userId: string, localDay: string, tz: string): ChoreItem['takenBy'] {
+  if ((chore as any).shared === 1) return null
+  const always = chore.repeat_policy === 'always'
+  const bucket = always ? localDay : previewPayKey(db, tz, chore.repeat_policy, localDay)
+  const row = db
+    .query(
+      `SELECT c.user_id, c.status, u.display_name FROM claims c JOIN users u ON u.id = c.user_id
+       WHERE c.chore_id = ? AND c.user_id <> ? AND c.status IN ('pending','sent_back','approved') AND ${always ? 'c.local_day' : 'c.pay_period_key'} = ?
+       ORDER BY CASE c.status WHEN 'approved' THEN 0 ELSE 1 END, c.created_at LIMIT 1`,
+    )
+    .get(chore.id, userId, bucket) as { user_id: string; status: string; display_name: string } | null
+  return row ? { userId: row.user_id, displayName: row.display_name, status: row.status as 'pending' | 'sent_back' | 'approved' } : null
+}
+
+/** H5: an 'always' chore may not be set to pay more than once a day. */
+export function assertRepeatCap(repeatPolicy: string, maxClaimsPerDay: number): void {
+  if (!['daily', 'weekly', 'once', 'always'].includes(repeatPolicy)) {
+    throw new ApiError(422, 'VALIDATION_FAILED', 'repeatPolicy is not valid.')
+  }
+  if (repeatPolicy === 'always' && maxClaimsPerDay > 1) {
+    throw new ApiError(422, 'VALIDATION_FAILED', "An 'any time' chore pays once a day. Make separate chores if it really happens more often.", {
+      fields: { maxClaimsPerDay: 'must be 1 when repeatPolicy is always' },
+    })
   }
 }
 
@@ -293,6 +320,8 @@ export function choreItem(db: Database, chore: ChoreRow, userId: string, localDa
     myReviewNote: info.reviewNote,
     myReasonChips: info.reasonChips,
     hasUnsettledPenalty: info.hasUnsettledPenalty,
+    takenBy: info.status === 'none' ? takenByFor(db, chore, userId, localDay, tz) : null,
+    shared: (chore as any).shared === 1,
   }
 }
 
@@ -373,9 +402,7 @@ export function createChoreRecord(db: Database, body: Record<string, any>, actor
   }
 
   const repeat = String(body.repeatPolicy ?? 'daily')
-  if (!['daily', 'weekly', 'once', 'always'].includes(repeat)) {
-    throw new ApiError(422, 'VALIDATION_FAILED', 'repeatPolicy is not valid.')
-  }
+  assertRepeatCap(repeat, intField(body, 'maxClaimsPerDay', 1, 1, 20))
 
   const id = newId('ch')
   db.query(
@@ -414,6 +441,9 @@ export function createChoreRecord(db: Database, body: Record<string, any>, actor
     isoNow(),
     isoNow(),
   )
+
+  // H4: a shared chore (yard work) may pay several kids the same day; default is one payer.
+  if (body.shared === true) db.query('UPDATE chores SET shared = 1 WHERE id = ?').run(id)
 
   checklist.forEach((item, i) => {
     db.query(
@@ -1130,6 +1160,7 @@ export const coreRoutes: Route[] = [
       isDaily: ['is_daily', (v) => (v ? 1 : 0)],
       bigChore: ['big_chore', (v) => (v ? 1 : 0)],
       repeatPolicy: ['repeat_policy', (v) => String(v)],
+      shared: ['shared', (v) => (v ? 1 : 0)],
       maxClaimsPerDay: ['max_claims_per_day', (v) => intField(ctx.body, 'maxClaimsPerDay', 1, 1, 20)],
       deepCleanEnabled: ['deep_clean_enabled', (v) => (v ? 1 : 0)],
       deepCleanWindowStart: ['deep_clean_window_start', (v) => v],
@@ -1143,6 +1174,13 @@ export const coreRoutes: Route[] = [
       sortOrder: ['sort_order', (v) => intField(ctx.body, 'sortOrder', 0, 0, 10000)],
     }
 
+    // H5: validate the resulting (repeatPolicy, maxClaimsPerDay) pair, not just the fields sent.
+    if (ctx.body.repeatPolicy !== undefined || ctx.body.maxClaimsPerDay !== undefined) {
+      assertRepeatCap(
+        String(ctx.body.repeatPolicy ?? chore.repeat_policy),
+        ctx.body.maxClaimsPerDay !== undefined ? intField(ctx.body, 'maxClaimsPerDay', 1, 1, 20) : chore.max_claims_per_day,
+      )
+    }
     for (const [key, [col, conv]] of Object.entries(map)) {
       if (ctx.body[key] !== undefined) {
         sets.push(`${col} = ?`)

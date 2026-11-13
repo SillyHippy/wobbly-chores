@@ -1188,8 +1188,9 @@ BEGIN
   );
 END;
 
--- Re-claim is blocked while a recheck penalty for the same (user, chore) is unsettled.
--- Cancelling and re-claiming therefore cannot wash away the penalty (SPEC red #4).
+-- Re-claim is blocked while a recheck penalty for the same (user, chore) is unsettled TODAY.
+-- Cancelling and re-claiming therefore cannot wash away the penalty (SPEC red #4), and a
+-- penalty can never brick a chore forever (red-team H2; migration 004 replaces older copies).
 CREATE TRIGGER trg_claim_blocked_by_penalty
 BEFORE INSERT ON claims
 BEGIN
@@ -1198,8 +1199,9 @@ BEGIN
     SELECT 1 FROM recheck_penalties p
     WHERE p.user_id   = NEW.user_id
       AND p.chore_id  = NEW.chore_id
+      AND p.local_day = NEW.local_day
       AND p.settled_at IS NULL
-      AND p.accrued_cp > 0
+      AND p.accrued_cp > p.realized_cp
   );
 END;
 

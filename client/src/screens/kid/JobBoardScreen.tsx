@@ -231,6 +231,7 @@ function JobTile(props: { chore: Chore; queued: boolean; onClick: () => void }) 
           {sentBack && <Pill tone="lemon">🧹 Needs fix</Pill>}
           {queued && <Pill tone="sky">📨 Saved</Pill>}
           {chore.hasUnsettledPenalty && <Pill tone="danger">Penalty to settle</Pill>}
+          {chore.takenBy && <Pill tone="sky">{`${chore.takenBy.displayName} has this one`}</Pill>}
         </span>
         {sentBack && (chore.myReviewNote || chore.myReasonChips.length > 0) && (
           <span class="kc-job__sendback">
