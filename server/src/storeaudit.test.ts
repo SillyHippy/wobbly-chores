@@ -115,7 +115,7 @@ describe('closet catalog routes (client contract)', () => {
     const dbRows = db.query('SELECT * FROM outfits WHERE is_active = 1').all() as any[]
     expect(rows.length).toBe(dbRows.length)
     const visible = rows.filter((o) => o.storeVisible)
-    expect(visible.length).toBe(17)
+    expect(visible.length).toBe(37) // 17 launch items + 20 marketplace additions
     for (const o of visible) expect(o.priceSc).toBeGreaterThan(0)
     for (const o of rows.filter((o) => !o.storeVisible)) expect(o.priceSc).toBeNull()
     const cats = new Set(visible.map((o) => o.category))
@@ -368,7 +368,9 @@ describe('reminders', () => {
     const delOwn = await api(`/api/v1/reminders/${selfId}`, { method: 'DELETE', token: tok.tristan })
     expect(delOwn.status).toBe(200)
     expect(audits('reminder.delete', selfId).length).toBe(1)
-    expect(count('SELECT COUNT(*) AS c FROM reminders WHERE id IN (?, ?)', selfId, forKidId)).toBe(0)
+    // soft delete: rows stay for the audit trail, but are hidden everywhere
+    expect(count('SELECT COUNT(*) AS c FROM reminders WHERE id IN (?, ?) AND deleted_at IS NULL', selfId, forKidId)).toBe(0)
+    expect(count('SELECT COUNT(*) AS c FROM reminders WHERE id IN (?, ?) AND deleted_at IS NOT NULL', selfId, forKidId)).toBe(2)
     const gone = await api(`/api/v1/admin/reminders/${forKidId}`, { method: 'DELETE', token: tok.joseph })
     expect(gone.status).toBe(404)
   })

@@ -234,7 +234,7 @@ export type AuditAction =
   | 'user.pin_reset'
   | 'user.tier_change'
   | 'user.role_change'
-  | 'config.change'
+  | 'config.update'
   | 'session.unlock'
   | 'auth.fail'
   | 'export.csv';

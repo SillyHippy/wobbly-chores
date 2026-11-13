@@ -7,6 +7,7 @@ import { requireAuth, requireRole, requireStepUp } from './auth'
 import {
   audit,
   computeBalances,
+  getConfig,
   getConfigBool,
   getConfigInt,
   grantDrawTicket,
@@ -500,7 +501,16 @@ export const rewardRoutes: Route[] = [
     const section = ctx.url.searchParams.get('section')
     const rows = ctx.db.query('SELECT * FROM store_prizes WHERE is_active = 1 ORDER BY sort_order ASC').all() as any[]
     const filtered = section ? rows.filter((r) => r.section === section) : rows
-    return jsonResponse(filtered.map((p) => prizeView(p, balances)), ctx.requestId)
+    // The kid UI renders its cash-rate line from this, never from a hardcoded number.
+    const pointsPerDollar = Number(getConfig(ctx.db, 'economy.points_per_dollar', '100')) || 100
+    // Which cosmetics this kid already owns, so the shelf can say so instead of offering a second purchase.
+    const ownedOutfitIds = (ctx.db.query('SELECT outfit_id FROM inventory WHERE user_id = ?').all(auth.user.id) as any[]).map((r) => r.outfit_id)
+    return jsonResponse(filtered.map((p) => ({ ...prizeView(p, balances), owned: !!p.outfit_id && ownedOutfitIds.includes(p.outfit_id) })), ctx.requestId, 200, {
+      scBalance: balances.scBalance,
+      tier: balances.tier,
+      discountPct: balances.storeDiscountPct,
+      pointsPerDollar,
+    })
   }),
 
   route('POST', '/api/v1/store/buy-outfit', (ctx) => {
@@ -666,6 +676,14 @@ export const rewardRoutes: Route[] = [
     const tier = effectiveTier(ctx.db, auth.user.id, ctx.localDay.slice(0, 7))
     if (!tierAllows(ctx.db, tier.key, prize.min_tier)) {
       throw new ApiError(403, 'TIER_REQUIRED', `That prize unlocks at ${prize.min_tier}.`, { required: prize.min_tier })
+    }
+    // Never charge twice for a cosmetic the kid already owns (parity with /store/buy-outfit).
+    // The Giant Wobbly pack is owned once its avatar skin is.
+    if (prize.kind === 'cosmetic' && prize.outfit_id) {
+      const outfit = ctx.db.query('SELECT is_consumable FROM outfits WHERE id = ?').get(prize.outfit_id) as any
+      if (outfit?.is_consumable !== 1 && inventoryFor(ctx.db, auth.user.id, prize.outfit_id)) {
+        throw new ApiError(409, 'CONFLICT', 'You already own that one.', { code: 'ALREADY_OWNED', prizeId: prize.id })
+      }
     }
     if (prize.stock !== null && prize.stock <= 0) {
       throw new ApiError(409, 'PRIZE_OUT_OF_STOCK', 'That prize is out of stock right now.')

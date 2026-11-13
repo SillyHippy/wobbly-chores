@@ -12,7 +12,10 @@
  *     PATCH  /admin/reminders/:id         edit any reminder
  *     DELETE /admin/reminders/:id         delete any reminder
  *
- * Every write is audited (reminder.create / reminder.update / reminder.delete).
+ *   Done ticks (own reminders): POST|DELETE /reminders/:id/done — one row per (member, reminder, family local day).
+ * Delete is a soft delete (deleted_at/deleted_by) so the audit trail always points at a real row.
+ * Guards: max reminders per member (config reminders.max_per_user, default 20), no duplicate title+time.
+ * Every write is audited (reminder.create / reminder.update / reminder.delete); done ticks are not (too noisy).
  * A reminder is a title, a local time of day (HH:MM, repeats daily) and an optional chore link.
  */
 import type { Database } from 'bun:sqlite'
@@ -20,11 +23,58 @@ import { requireAuth, requireRole } from './auth'
 import { audit } from './economy'
 import { ApiError, isoNow, jsonResponse, newId, requireString } from './http'
 import { route, type Ctx, type Route } from './router'
+import { getFamilyTimezone, getLocalClock } from './tz'
+import { getConfig } from './economy'
 
 const PARENT = { parent: true } as const
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/
 
-function view(r: any) {
+const toMin = (hhmm: string): number => {
+  const [h, m] = hhmm.split(':').map(Number)
+  return h * 60 + m
+}
+
+/** Is a wall-clock time (HH:MM) inside this member's quiet hours (their own, else the household's)? */
+function inQuietHours(db: Database, user: any, hhmm: string): boolean {
+  const start = toMin(user?.quiet_hours_start || getConfig(db, 'quiet_hours.start', '20:00'))
+  const end = toMin(user?.quiet_hours_end || getConfig(db, 'quiet_hours.end', '08:00'))
+  const t = toMin(hhmm)
+  return start <= end ? t >= start && t < end : t >= start || t < end
+}
+
+interface ViewEnv {
+  nowMin: number
+  doneIds: Set<string>
+  users: Map<string, any>
+  db: Database
+}
+
+function viewEnv(db: Database, localDay: string, userIds: string[]): ViewEnv {
+  const { hour, minute } = getLocalClock(getFamilyTimezone(db))
+  const doneIds = new Set<string>()
+  for (const row of db.query('SELECT reminder_id FROM reminder_done WHERE local_day = ?').all(localDay) as any[]) doneIds.add(row.reminder_id)
+  const users = new Map<string, any>()
+  for (const id of new Set(userIds)) users.set(id, db.query('SELECT id, quiet_hours_start, quiet_hours_end FROM users WHERE id = ?').get(id))
+  return { nowMin: hour * 60 + minute, doneIds, users, db }
+}
+
+/**
+ * dueState is computed on the server from the family clock (never the phone clock):
+ *   done | now (due within the last hour) | overdue | upcoming
+ * `quiet` marks a reminder whose time falls inside quiet hours: it is still shown in the app, it just never buzzes.
+ */
+function view(r: any, env?: ViewEnv) {
+  const t = toMin(r.time_of_day)
+  const done = env ? env.doneIds.has(r.id) : false
+  let dueState: string | null = null
+  let minutesUntil: number | null = null
+  if (env) {
+    if (done) dueState = 'done'
+    else if (t > env.nowMin) {
+      dueState = 'upcoming'
+      minutesUntil = t - env.nowMin
+    } else dueState = env.nowMin - t <= 60 ? 'now' : 'overdue'
+  }
   return {
     id: r.id,
     userId: r.user_id,
@@ -39,6 +89,10 @@ function view(r: any) {
     choreEmoji: r.chore_emoji ?? null,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
+    doneToday: done,
+    dueState,
+    minutesUntil,
+    quiet: env ? inQuietHours(env.db, env.users.get(r.user_id), r.time_of_day) : false,
   }
 }
 
@@ -49,9 +103,21 @@ const SELECT = `
   JOIN users u ON u.id = r.user_id
   LEFT JOIN users cb ON cb.id = r.created_by
   LEFT JOIN chores c ON c.id = r.chore_id`
+const ACTIVE = 'r.deleted_at IS NULL'
+
+function listFor(ctx: Ctx, where: string, args: any[], order: string) {
+  const rows = ctx.db.query(`${SELECT} WHERE ${ACTIVE}${where ? ' AND ' + where : ''} ${order}`).all(...args) as any[]
+  const env = viewEnv(ctx.db, ctx.localDay, rows.map((r) => r.user_id))
+  return jsonResponse({ reminders: rows.map((r) => view(r, env)) }, ctx.requestId, 200, { localDay: ctx.localDay, nowMinutes: env.nowMin })
+}
+
+function oneView(ctx: Ctx, id: string) {
+  const row = fetchOne(ctx.db, id)
+  return view(row, viewEnv(ctx.db, ctx.localDay, [row.user_id]))
+}
 
 function fetchOne(db: Database, id: string): any | null {
-  return db.query(`${SELECT} WHERE r.id = ?`).get(id) as any | null
+  return db.query(`${SELECT} WHERE r.id = ? AND r.deleted_at IS NULL`).get(id) as any | null
 }
 
 function readTime(body: Record<string, any>, required: boolean): string | undefined {
@@ -85,14 +151,21 @@ function insertReminder(ctx: Ctx, actor: { id: string; role: string }, userId: s
   const title = readTitle(body, true)!
   const time = readTime(body, true)!
   const choreId = readChore(ctx.db, body) ?? null
+  const max = Math.max(1, Number(getConfig(ctx.db, 'reminders.max_per_user', '20')) || 20)
+  const active = ctx.db.query('SELECT COUNT(*) AS c FROM reminders WHERE user_id = ? AND deleted_at IS NULL').get(userId) as { c: number }
+  if (active.c >= max) throw new ApiError(409, 'REMINDER_LIMIT', `That is the most reminders (${max}). Delete one first.`)
+  const dup = ctx.db
+    .query('SELECT id FROM reminders WHERE user_id = ? AND deleted_at IS NULL AND lower(title) = lower(?) AND time_of_day = ?')
+    .get(userId, title, time)
+  if (dup) throw new ApiError(409, 'DUPLICATE_REMINDER', 'That reminder already exists at that time.')
   const id = newId('rm')
   const now = isoNow()
   ctx.db
     .query(
-      `INSERT INTO reminders (id, user_id, created_by, title, time_of_day, chore_id, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO reminders (id, user_id, created_by, title, time_of_day, chore_id, created_at, updated_at, updated_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(id, userId, actor.id, title, time, choreId, now, now)
+    .run(id, userId, actor.id, title, time, choreId, now, now, actor.id)
   const row = fetchOne(ctx.db, id)
   audit(ctx.db, {
     actorId: actor.id,
@@ -106,7 +179,7 @@ function insertReminder(ctx: Ctx, actor: { id: string; role: string }, userId: s
     ip: ctx.ip,
     userAgent: ctx.userAgent,
   })
-  return jsonResponse({ reminder: view(row) }, ctx.requestId, 201)
+  return jsonResponse({ reminder: oneView(ctx, id) }, ctx.requestId, 201)
 }
 
 function updateReminder(ctx: Ctx, actor: { id: string; role: string }, existing: any) {
@@ -121,9 +194,13 @@ function updateReminder(ctx: Ctx, actor: { id: string; role: string }, existing:
     time_of_day: time ?? existing.time_of_day,
     chore_id: choreId === undefined ? existing.chore_id : choreId,
   }
+  const dup = ctx.db
+    .query('SELECT id FROM reminders WHERE user_id = ? AND deleted_at IS NULL AND lower(title) = lower(?) AND time_of_day = ? AND id <> ?')
+    .get(existing.user_id, next.title, next.time_of_day, existing.id)
+  if (dup) throw new ApiError(409, 'DUPLICATE_REMINDER', 'That reminder already exists at that time.')
   ctx.db
-    .query('UPDATE reminders SET title = ?, time_of_day = ?, chore_id = ?, updated_at = ? WHERE id = ?')
-    .run(next.title, next.time_of_day, next.chore_id, isoNow(), existing.id)
+    .query('UPDATE reminders SET title = ?, time_of_day = ?, chore_id = ?, updated_at = ?, updated_by = ? WHERE id = ?')
+    .run(next.title, next.time_of_day, next.chore_id, isoNow(), actor.id, existing.id)
   audit(ctx.db, {
     actorId: actor.id,
     actorRole: actor.role,
@@ -137,11 +214,11 @@ function updateReminder(ctx: Ctx, actor: { id: string; role: string }, existing:
     ip: ctx.ip,
     userAgent: ctx.userAgent,
   })
-  return jsonResponse({ reminder: view(fetchOne(ctx.db, existing.id)) }, ctx.requestId)
+  return jsonResponse({ reminder: oneView(ctx, existing.id) }, ctx.requestId)
 }
 
 function deleteReminder(ctx: Ctx, actor: { id: string; role: string }, existing: any) {
-  ctx.db.query('DELETE FROM reminders WHERE id = ?').run(existing.id)
+  ctx.db.query('UPDATE reminders SET deleted_at = ?, deleted_by = ?, updated_at = ? WHERE id = ?').run(isoNow(), actor.id, isoNow(), existing.id)
   audit(ctx.db, {
     actorId: actor.id,
     actorRole: actor.role,
@@ -170,8 +247,24 @@ function ownEditable(ctx: Ctx, auth: { user: { id: string } }): any {
 export const reminderRoutes: Route[] = [
   route('GET', '/api/v1/reminders', (ctx) => {
     const auth = requireAuth(ctx)
-    const rows = ctx.db.query(`${SELECT} WHERE r.user_id = ? ORDER BY r.time_of_day ASC, r.created_at ASC`).all(auth.user.id) as any[]
-    return jsonResponse({ reminders: rows.map(view) }, ctx.requestId)
+    return listFor(ctx, 'r.user_id = ?', [auth.user.id], 'ORDER BY r.time_of_day ASC, r.created_at ASC')
+  }),
+
+  // Per-day done tick. Idempotent; the day is the family's local day, never sent by the client.
+  route('POST', '/api/v1/reminders/:id/done', (ctx) => {
+    const auth = requireAuth(ctx)
+    const row = fetchOne(ctx.db, ctx.params.id)
+    if (!row || row.user_id !== auth.user.id) throw new ApiError(404, 'NOT_FOUND', 'That reminder is not here.')
+    ctx.db.query('INSERT OR IGNORE INTO reminder_done (user_id, reminder_id, local_day, done_at) VALUES (?, ?, ?, ?)').run(auth.user.id, row.id, ctx.localDay, isoNow())
+    return jsonResponse({ reminder: oneView(ctx, row.id) }, ctx.requestId)
+  }),
+
+  route('DELETE', '/api/v1/reminders/:id/done', (ctx) => {
+    const auth = requireAuth(ctx)
+    const row = fetchOne(ctx.db, ctx.params.id)
+    if (!row || row.user_id !== auth.user.id) throw new ApiError(404, 'NOT_FOUND', 'That reminder is not here.')
+    ctx.db.query('DELETE FROM reminder_done WHERE user_id = ? AND reminder_id = ? AND local_day = ?').run(auth.user.id, row.id, ctx.localDay)
+    return jsonResponse({ reminder: oneView(ctx, row.id) }, ctx.requestId)
   }),
 
   route('POST', '/api/v1/reminders', (ctx) => {
@@ -200,10 +293,9 @@ export const reminderRoutes: Route[] = [
     (ctx) => {
       requireRole(ctx, ['admin', 'coadmin'])
       const userId = ctx.url.searchParams.get('userId')
-      const rows = (userId
-        ? ctx.db.query(`${SELECT} WHERE r.user_id = ? ORDER BY r.time_of_day ASC, r.created_at ASC`).all(userId)
-        : ctx.db.query(`${SELECT} ORDER BY u.display_name ASC, r.time_of_day ASC, r.created_at ASC`).all()) as any[]
-      return jsonResponse({ reminders: rows.map(view) }, ctx.requestId)
+      return userId
+        ? listFor(ctx, 'r.user_id = ?', [userId], 'ORDER BY r.time_of_day ASC, r.created_at ASC')
+        : listFor(ctx, '', [], 'ORDER BY u.display_name ASC, r.time_of_day ASC, r.created_at ASC')
     },
     PARENT,
   ),

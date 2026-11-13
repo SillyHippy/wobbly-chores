@@ -1150,7 +1150,7 @@ export const demoAudit: AuditEntry[] = [
     actorId: 'u_joseph',
     actorName: 'Joseph',
     actorRole: 'admin',
-    action: 'config.change',
+    action: 'config.update',
     entityType: 'config',
     entityId: 'family.timezone',
     before: { value: 'America/New_York' },

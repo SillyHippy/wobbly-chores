@@ -256,7 +256,7 @@ export function SettingsAndAuditTab({ query }: { query: string }) {
             const changed = Object.keys(patch);
             const risky = changed.includes(CONFIG_KEYS.resetMode);
             const stepUp = await requestStepUp({
-              action: 'config.change',
+              action: 'config.update',
               entityType: 'config',
               entityId: changed.join(','),
               summary: `Update ${changed.length} household setting${changed.length === 1 ? '' : 's'}`,

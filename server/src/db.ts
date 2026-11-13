@@ -10,6 +10,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { ensureLoginTables, migrateLoginModel } from './household'
 import { seedDatabase } from './seed'
+import { ensureMarketplaceFull } from './marketplace'
 import { runMonthlyResetIfNeeded } from './tz'
 
 const SRC_DIR = import.meta.dir
@@ -41,6 +42,8 @@ export function getDb(): Database {
   ensureRuntimeTables(conn)
   ensureLoginTables(conn)
   seedIfEmpty(conn)
+  ensureMarketplaceFull(conn)
+  ensureReminderTables(conn)
   // Non-destructive, once: existing installs move to the invite login model (see household.ts).
   migrateLoginModel(conn)
   applyConfigFixes(conn)
@@ -99,17 +102,60 @@ function ensureRuntimeTables(conn: Database): void {
     ) STRICT;
     CREATE INDEX IF NOT EXISTS ix_step_up_expiry ON step_up_tokens(expires_at);
 
-    CREATE TABLE IF NOT EXISTS reminders (
+  `)
+}
+
+/**
+ * Reminders: FKs, soft delete, updated_by, plus the per-day done table. Rebuilds the old FK-less table once
+ * (copying only rows whose people still exist), then is a no-op.
+ */
+export function ensureReminderTables(conn: Database): void {
+  const DDL = (name: string) => `
+    CREATE TABLE ${name} (
       id          TEXT PRIMARY KEY,
-      user_id     TEXT NOT NULL,
-      created_by  TEXT NOT NULL,
+      user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_by  TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
       title       TEXT NOT NULL CHECK (length(title) BETWEEN 1 AND 80),
-      time_of_day TEXT NOT NULL CHECK (time_of_day GLOB '[0-2][0-9]:[0-5][0-9]'),
-      chore_id    TEXT,
+      time_of_day TEXT NOT NULL CHECK (time_of_day GLOB '[0-2][0-9]:[0-5][0-9]' AND time_of_day < '24:00'),
+      chore_id    TEXT REFERENCES chores(id) ON DELETE SET NULL,
       created_at  TEXT NOT NULL,
-      updated_at  TEXT NOT NULL
-    ) STRICT;
-    CREATE INDEX IF NOT EXISTS ix_reminders_user ON reminders(user_id, time_of_day);
+      updated_at  TEXT NOT NULL,
+      updated_by  TEXT REFERENCES users(id) ON DELETE SET NULL,
+      deleted_at  TEXT,
+      deleted_by  TEXT REFERENCES users(id) ON DELETE SET NULL
+    ) STRICT;`
+  const hasUsers = conn.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'users'").get()
+  if (!hasUsers) return
+  const cols = conn.query("PRAGMA table_info('reminders')").all() as Array<{ name: string }>
+  if (cols.length === 0) {
+    conn.exec(DDL('reminders'))
+  } else if (!cols.some((c) => c.name === 'deleted_at')) {
+    conn.exec('BEGIN')
+    try {
+      conn.exec(DDL('reminders_new'))
+      conn.exec(`INSERT INTO reminders_new (id, user_id, created_by, title, time_of_day, chore_id, created_at, updated_at, updated_by)
+        SELECT r.id, r.user_id, r.created_by, r.title, r.time_of_day,
+               CASE WHEN r.chore_id IN (SELECT id FROM chores) THEN r.chore_id ELSE NULL END,
+               r.created_at, r.updated_at, r.created_by
+        FROM reminders r
+        WHERE r.user_id IN (SELECT id FROM users) AND r.created_by IN (SELECT id FROM users) AND r.time_of_day < '24:00'`)
+      conn.exec('DROP TABLE reminders')
+      conn.exec('ALTER TABLE reminders_new RENAME TO reminders')
+      conn.exec('COMMIT')
+    } catch (e) {
+      conn.exec('ROLLBACK')
+      throw e
+    }
+  }
+  conn.exec(`
+    CREATE INDEX IF NOT EXISTS ix_reminders_user ON reminders(user_id, time_of_day) WHERE deleted_at IS NULL;
+    CREATE TABLE IF NOT EXISTS reminder_done (
+      user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      reminder_id TEXT NOT NULL REFERENCES reminders(id) ON DELETE CASCADE,
+      local_day   TEXT NOT NULL CHECK (local_day GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+      done_at     TEXT NOT NULL,
+      PRIMARY KEY (user_id, reminder_id, local_day)
+    ) STRICT, WITHOUT ROWID;
   `)
 }
 

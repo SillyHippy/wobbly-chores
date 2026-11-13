@@ -358,6 +358,30 @@ export const adminRoutes: Route[] = [
         before[key] = existing.is_secret === 1 ? '(secret)' : existing.value
         after[key] = existing.is_secret === 1 ? '(secret)' : value
         ctx.db.query('UPDATE config SET value = ?, updated_at = ?, updated_by = ? WHERE key = ?').run(value, isoNow(), auth.user.id, key)
+        if (key === 'economy.points_per_dollar') {
+          const ppd = Number(value)
+          if (!Number.isInteger(ppd) || ppd < 1 || ppd > 100000) throw new ApiError(422, 'VALIDATION_FAILED', 'Points per dollar must be a whole number from 1 to 100000.')
+          // DECISION (recompute): a cash prize's dollar value is the contract; its point price follows the rate.
+          // Pending/old redemptions keep the sc_spent they were charged (snapshot), only the shelf price moves.
+          const cash = ctx.db.query("SELECT id, slug, price_sc, cash_value_cents FROM store_prizes WHERE kind = 'cash' AND cash_value_cents IS NOT NULL").all() as any[]
+          for (const p of cash) {
+            const next = Math.max(1, Math.round((p.cash_value_cents * ppd) / 100))
+            if (next !== p.price_sc) {
+              ctx.db.query('UPDATE store_prizes SET price_sc = ?, updated_at = ? WHERE id = ?').run(next, isoNow(), p.id)
+              audit(ctx.db, {
+                actorId: auth.user.id,
+                actorRole: auth.user.role,
+                action: 'prize.reprice',
+                entityType: 'store_prize',
+                entityId: p.id,
+                before: { priceSc: p.price_sc },
+                after: { priceSc: next, cashValueCents: p.cash_value_cents, pointsPerDollar: ppd },
+                requestId: ctx.requestId,
+                localDay: ctx.localDay,
+              })
+            }
+          }
+        }
       }
     })
     tx()
