@@ -37,7 +37,7 @@ function inventoryFor(db: Database, userId: string, outfitId: string): any | nul
   return (db.query('SELECT * FROM inventory WHERE user_id = ? AND outfit_id = ?').get(userId, outfitId) as any | null) ?? null
 }
 
-function grantOutfitToUser(db: Database, userId: string, outfitId: string, via: string): any {
+export function grantOutfitToUser(db: Database, userId: string, outfitId: string, via: string): any {
   const outfit = db.query('SELECT * FROM outfits WHERE id = ?').get(outfitId) as any | null
   if (!outfit) throw new ApiError(404, 'NOT_FOUND', 'That item is not in the catalog.')
   const existing = inventoryFor(db, userId, outfitId)

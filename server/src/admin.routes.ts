@@ -2,6 +2,7 @@
  * Notifications, nudges, ledger visibility, admin points/config/audit/step-up,
  * and the BYO-provider AI pet chat with guardrails + parent-visible logging.
  */
+import { resolveAiKey } from './adminparity.routes'
 import { randomBytes } from 'node:crypto'
 import type { AuthContext } from './auth'
 import {
@@ -525,7 +526,7 @@ async function chatHandler(ctx: Ctx, auth: AuthContext) {
 
   const enabled = getConfigBool(ctx.db, 'ai.enabled', false)
   const baseUrl = getConfig(ctx.db, 'ai.base_url', '')
-  const apiKey = getConfig(ctx.db, 'ai.api_key', '')
+  const apiKey = resolveAiKey(ctx.db)
   const model = getConfig(ctx.db, 'ai.model', '')
 
   const smartCanned = () => {

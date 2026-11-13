@@ -15,6 +15,7 @@ import {
   sha256Hex,
 } from './http'
 import { adminRoutes } from './admin.routes'
+import { adminParityRoutes } from './adminparity.routes'
 import { claimRoutes } from './claims.routes'
 import { coreRoutes } from './routes'
 import { peopleRoutes } from './people.routes'
@@ -22,7 +23,7 @@ import { rewardRoutes } from './rewards.routes'
 import { getFamilyTimezone, getLocalDay } from './tz'
 import type { Ctx, Route } from './router'
 
-const ALL_ROUTES: Route[] = [...coreRoutes, ...claimRoutes, ...rewardRoutes, ...adminRoutes, ...peopleRoutes]
+const ALL_ROUTES: Route[] = [...coreRoutes, ...claimRoutes, ...rewardRoutes, ...adminRoutes, ...peopleRoutes, ...adminParityRoutes]
 
 /**
  * Parent-only routes declared in the older route files (they also call requireRole
