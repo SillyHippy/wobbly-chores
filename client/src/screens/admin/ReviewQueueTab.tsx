@@ -454,6 +454,9 @@ export function ReviewQueueTab({ query }: { query: string }) {
                 ) : (
                   <Badge tone="neutral">First submission</Badge>
                 )}
+                {claim.duplicateOf ? (
+                  <Badge tone="red" icon={<Users size={12} />}>Another kid already has this chore</Badge>
+                ) : null}
                 {claim.sendbackCount >= settings.maxSendbacks ? (
                   <Badge tone="red">at the send-back limit</Badge>
                 ) : null}

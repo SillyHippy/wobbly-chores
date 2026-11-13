@@ -50,6 +50,8 @@ export interface QueueClaim {
   roomName?: string;
   pointsBase?: number;
   pointsDeepClean?: number;
+  /** H4: another open claim already covers this physical chore in the same bucket. */
+  duplicateOf?: string | null;
   pointsTotal: number;
   deepCleanClaimed: boolean;
   sendbackCount: number;

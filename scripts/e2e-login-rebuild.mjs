@@ -82,7 +82,7 @@ async function acceptInvite(page, code, name, avatar, pin, shotName) {
   await page.locator('#au-pin').fill(pin);
   await page.locator('#au-pin2').fill(pin);
   if (shotName) await shot(page, shotName);
-  await page.getByRole('button', { name: "Let's go" }).click();
+  await page.getByRole('button', { name: "Let's go" }).click(); await page.getByRole('button', { name: 'Got it' }).click({ timeout: 8000 }).catch(() => {}); // D4 welcome panel (login name)
 }
 
 async function handleStarter(page) {

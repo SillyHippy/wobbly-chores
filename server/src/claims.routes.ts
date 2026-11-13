@@ -331,6 +331,19 @@ export const claimRoutes: Route[] = [
   route('GET', '/api/v1/claims/queue', (ctx) => {
     requireRole(ctx, ['admin', 'coadmin'])
     const claims = ctx.db.query('SELECT * FROM v_claim_queue ORDER BY submitted_at ASC').all() as any[]
+    // H3: the reviewer needs base vs deep-clean split to decide the opt-in tick.
+    // H4: flag a second open claim for the same physical chore in the same bucket (unless shared).
+    const extraQ = ctx.db.query(
+      `SELECT c.points_base, c.points_deep_clean, c.pay_period_key, ch.repeat_policy, ch.shared FROM claims c JOIN chores ch ON ch.id = c.chore_id WHERE c.id = ?`,
+    )
+    const extra = new Map<string, any>()
+    for (const c of claims) extra.set(c.claim_id, extraQ.get(c.claim_id))
+    const bucketOf = (c: any) => {
+      const e = extra.get(c.claim_id)
+      return `${c.chore_id}|${e?.repeat_policy === 'always' ? c.local_day : e?.pay_period_key}`
+    }
+    const firstInBucket = new Map<string, string>()
+    for (const c of claims) if (extra.get(c.claim_id)?.shared !== 1 && !firstInBucket.has(bucketOf(c))) firstInBucket.set(bucketOf(c), c.claim_id)
     const storeRequests = ctx.db
       .query(
         `SELECT sr.id, sr.user_id, u.display_name, p.name AS prize_name, sr.sc_spent, sr.requested_at
@@ -351,6 +364,10 @@ export const claimRoutes: Route[] = [
           emoji: c.chore_emoji,
           roomTag: c.room_tag,
           pointsTotal: c.points_total,
+          pointsBase: extra.get(c.claim_id)?.points_base ?? c.points_total,
+          pointsDeepClean: extra.get(c.claim_id)?.points_deep_clean ?? 0,
+          duplicateOf:
+            extra.get(c.claim_id)?.shared !== 1 && firstInBucket.get(bucketOf(c)) !== c.claim_id ? firstInBucket.get(bucketOf(c)) ?? null : null,
           deepCleanClaimed: c.deep_clean_claimed === 1,
           sendbackCount: c.sendback_count,
           localDay: c.local_day,
