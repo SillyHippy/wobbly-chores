@@ -734,9 +734,15 @@ export function HomeScreen(props: HomeScreenProps) {
                 {readyToEvolve ? 'Evolve!' : 'Evolve'}
               </button>
             </div>
-            <Button full variant="soft" size="md" onClick={openChat} class="kc-talk-btn">
-              <span aria-hidden="true">💬</span> Talk to {pet.name}
-            </Button>
+            {me.aiEnabled === false ? (
+              <Button full variant="soft" size="md" onClick={openChat} class="kc-talk-btn is-sleeping" data-testid="talk-btn-sleeping">
+                <span aria-hidden="true">😴</span> {pet.name} is sleeping
+              </Button>
+            ) : (
+              <Button full variant="soft" size="md" onClick={openChat} class="kc-talk-btn" data-testid="talk-btn">
+                <span aria-hidden="true">💬</span> Talk to {pet.name}
+              </Button>
+            )}
           </section>
 
           {/* Parade */}
@@ -867,7 +873,7 @@ export function HomeScreen(props: HomeScreenProps) {
         }}
       />
 
-      <PetChatModal open={chatOpen} onClose={() => setChatOpen(false)} pet={pet} />
+      <PetChatModal open={chatOpen} onClose={() => setChatOpen(false)} pet={pet} enabled={me.aiEnabled !== false} />
 
       <Sheet open={inboxOpen} onClose={() => setInboxOpen(false)} title="Your inbox" subtitle="Notes from a grown-up">
         {notifications.length ? (

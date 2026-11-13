@@ -36,6 +36,7 @@ import type {
   AdminApproval,
   AdminConfig,
   AiConfig,
+  AiTestResult,
   AuditEntry,
   ChatLogEntry,
   TierKey
@@ -304,6 +305,14 @@ export function SettingsAndAuditTab({ query }: { query: string }) {
             } catch (caught) {
               toast('Could not reach that provider', { body: errorMessage(caught), tone: 'error', duration: 6000 });
               return [];
+            }
+          }}
+          onTest={async () => {
+            if (isDemo) return { ok: true, stage: 'ok', message: 'Preview: connection test is simulated.', latencyMs: 240, model: 'demo' } as AiTestResult;
+            try {
+              return await api.post<AiTestResult>('/admin/ai/test', {});
+            } catch (caught) {
+              return { ok: false, stage: 'network', message: errorMessage(caught) } as AiTestResult;
             }
           }}
           onSave={async (draft, optIn) => {
@@ -932,6 +941,7 @@ function AiSection({
   loading,
   demo,
   onFetchModels,
+  onTest,
   onSave
 }: {
   config: AiConfig;
@@ -940,6 +950,7 @@ function AiSection({
   loading: boolean;
   demo: boolean;
   onFetchModels: (baseUrl: string) => Promise<string[]>;
+  onTest: () => Promise<AiTestResult>;
   onSave: (draft: AiConfig, optIn: Record<string, boolean>) => Promise<boolean>;
 }) {
   const toast = useToast();
@@ -950,8 +961,36 @@ function AiSection({
   const [models, setModels] = useState<string[]>(modelsAvailable);
   const [fetching, setFetching] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState<AiTestResult | null>(null);
 
   useEffect(() => setDraft(config), [config]);
+
+  /* SETUP NEEDED: derived from what the server stored (never from what is typed but unsaved). */
+  const missing: string[] =
+    config.missing ?? [
+      ...(config.baseUrl.trim() ? [] : ['base_url']),
+      ...(config.model.trim() ? [] : ['model']),
+      ...(config.hasKey || config.apiKey ? [] : ['api_key'])
+    ];
+  const setupNeeded = config.setupNeeded ?? missing.length > 0;
+  const MISSING_LABEL: Record<string, string> = { base_url: 'Base URL', model: 'Model', api_key: 'API key' };
+  const unsaved =
+    draft.baseUrl.trim() !== config.baseUrl.trim() ||
+    draft.model.trim() !== config.model.trim() ||
+    (draft.apiKey.trim() !== '' && draft.apiKey !== config.apiKey);
+
+  const runTest = async () => {
+    if (unsaved) {
+      setTestResult({ ok: false, stage: 'setup', message: 'You changed something. Tap "Save AI settings" first, then test.' });
+      return;
+    }
+    setTesting(true);
+    setTestResult(null);
+    const result = await onTest();
+    setTesting(false);
+    setTestResult(result);
+  };
 
   const update = <K extends keyof AiConfig>(key: K, value: AiConfig[K]) => setDraft((current) => ({ ...current, [key]: value }));
 
@@ -982,8 +1021,15 @@ function AiSection({
               <h2 class="wc-card__title">AI pet chat</h2>
               <p class="wc-card__sub">Bring your own OpenAI-compatible provider. Nothing is hard-coded, nothing leaves the server.</p>
             </div>
-            {draft.enabled ? <Badge tone="mint" dot>enabled</Badge> : <Badge tone="neutral">dormant</Badge>}
+            {setupNeeded ? <Badge tone="amber" dot>SETUP NEEDED</Badge> : draft.enabled ? <Badge tone="mint" dot>enabled</Badge> : <Badge tone="neutral">dormant</Badge>}
           </div>
+
+          {setupNeeded ? (
+            <div class="wc-banner wc-banner--warn" role="status" data-testid="ai-setup-needed">
+              <strong>SETUP NEEDED.</strong> Pet chat is off and kids see a sleeping pet. Still missing:{' '}
+              {missing.map((m) => MISSING_LABEL[m] ?? m).join(', ')}. Add them below, save, then tap Test connection.
+            </div>
+          ) : null}
 
           <Toggle
             checked={draft.enabled}
@@ -1005,22 +1051,31 @@ function AiSection({
               type="password"
               value={draft.apiKey}
               onInput={(value) => update('apiKey', value)}
-              placeholder="sk-…"
-              hint="Write-only. Reads return the last four characters."
+              placeholder={config.hasKey ? `Saved (ends ${config.keyLast4 || '••••'}). Type to replace` : 'sk-…'}
+              hint="Write-only. It is stored on the server and never shown again (only the last four characters)."
             />
           </div>
 
           <div class="wc-modelrow">
-            <Select
-              label="Model"
-              value={draft.model}
-              onChange={(value) => update('model', value)}
-              options={
-                (models.length ? models : [draft.model || 'no model loaded']).map((model) => ({ value: model, label: model }))
-              }
-              hint="Populated from the provider’s /v1/models — no free-text model ids."
-              class="wc-grow"
-            />
+            {models.length ? (
+              <Select
+                label="Model"
+                value={draft.model}
+                onChange={(value) => update('model', value)}
+                options={models.map((model) => ({ value: model, label: model }))}
+                hint="Loaded from the provider's /models."
+                class="wc-grow"
+              />
+            ) : (
+              <TextField
+                label="Model"
+                value={draft.model}
+                onInput={(value) => update('model', value)}
+                placeholder="model name from your provider"
+                hint="Type the model name, or tap Fetch models to pick from a list."
+                class="wc-grow"
+              />
+            )}
             <Btn variant="secondary" icon={<ExternalLink size={15} />} loading={fetching} onClick={() => void fetchModels()}>
               Fetch models
             </Btn>
@@ -1052,7 +1107,22 @@ function AiSection({
             provider is worse than a dormant one.
           </p>
 
+          {testResult ? (
+            <div
+              class={testResult.ok ? 'wc-banner wc-banner--ok' : 'wc-banner wc-banner--warn'}
+              role="status"
+              data-testid="ai-test-result"
+              data-ok={testResult.ok ? '1' : '0'}
+            >
+              <strong>{testResult.ok ? 'Connected.' : 'Not connected.'}</strong> {testResult.message}
+              {testResult.ok && testResult.latencyMs != null ? ` (${testResult.latencyMs} ms)` : ''}
+            </div>
+          ) : null}
+
           <div class="wc-row-actions wc-row-actions--end">
+            <Btn variant="secondary" icon={<ShieldCheck size={15} />} loading={testing} onClick={() => void runTest()} data-testid="ai-test-btn">
+              Test connection
+            </Btn>
             <Btn
               variant="ink"
               icon={<Save size={15} />}

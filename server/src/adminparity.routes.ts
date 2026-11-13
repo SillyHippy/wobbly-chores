@@ -28,6 +28,7 @@ const PARENT = { parent: true } as const
 
 /* ------------------------------------------------------------------ AI config */
 
+let lastAiTestAt = 0
 const MASK = '••••'
 const ENV_REF = /^env:[A-Z_][A-Z0-9_]{0,63}$/
 
@@ -61,9 +62,20 @@ function validBaseUrl(raw: string): string {
   return raw.replace(/\/+$/, '')
 }
 
+/** What the provider still needs before chat can work. Names only, never values. */
+export function aiMissing(db: Database): string[] {
+  const missing: string[] = []
+  if (!getConfig(db, 'ai.base_url', '').trim()) missing.push('base_url')
+  if (!getConfig(db, 'ai.model', '').trim()) missing.push('model')
+  if (!resolveAiKey(db)) missing.push('api_key')
+  return missing
+}
+
 function aiConfigView(db: Database) {
   const enabled = getConfig(db, 'ai.enabled', '0') === '1'
   const { keyRef, apiKey } = keyView(getConfig(db, 'ai.api_key', ''))
+  const missing = aiMissing(db)
+  const storedKey = getConfig(db, 'ai.api_key', '')
   const kids = db
     .query("SELECT id, chat_opt_in FROM users WHERE role = 'member' AND is_active = 1")
     .all() as Array<{ id: string; chat_opt_in: number }>
@@ -73,6 +85,11 @@ function aiConfigView(db: Database) {
     apiKey,
     keyRef,
     hasKey: keyRef !== '',
+    /* last four characters of a stored key at most (never the key); env references show no tail */
+    keyLast4: storedKey && !ENV_REF.test(storedKey) ? storedKey.slice(-4) : '',
+    /* SETUP NEEDED: chat cannot work until all three are set. Disabled-but-complete is not setup-needed. */
+    setupNeeded: missing.length > 0,
+    missing,
     model: getConfig(db, 'ai.model', ''),
     maxReplyChars: Number(getConfig(db, 'ai.max_reply_chars', '600')) || 600,
     logRetentionDays: Number(getConfig(db, 'ai.log_retention_days', '30')) || 30,
@@ -108,6 +125,23 @@ function isPrivateAddress(ip: string): boolean {
 async function fetchProviderModels(db: Database, rawBase: string): Promise<string[]> {
   const base = validBaseUrl(rawBase.trim())
   if (!base) throw new ApiError(422, 'VALIDATION_FAILED', 'Enter a base URL first.', { fields: { baseUrl: 'required' } })
+  await assertPublicProvider(base)
+  const key = resolveAiKey(db)
+  let res: Response
+  try {
+    res = await fetch(`${base}/models`, {
+      headers: { accept: 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) },
+      redirect: 'error',
+      signal: AbortSignal.timeout(8000),
+    })
+  } catch {
+    throw new ApiError(502, 'PROVIDER_UNREACHABLE', 'Could not reach that provider.')
+  }
+  return parseModels(res)
+}
+
+/** SSRF guard shared by Fetch models and Test connection. */
+async function assertPublicProvider(base: string): Promise<void> {
   const u = new URL(base)
   const allowPrivate = process.env.AI_MODELS_ALLOW_PRIVATE === '1'
   if (!allowPrivate) {
@@ -121,17 +155,9 @@ async function fetchProviderModels(db: Database, rawBase: string): Promise<strin
       throw new ApiError(422, 'VALIDATION_FAILED', 'That address is not allowed.', { fields: { baseUrl: 'private' } })
     }
   }
-  const key = resolveAiKey(db)
-  let res: Response
-  try {
-    res = await fetch(`${base}/models`, {
-      headers: { accept: 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) },
-      redirect: 'error',
-      signal: AbortSignal.timeout(8000),
-    })
-  } catch {
-    throw new ApiError(502, 'PROVIDER_UNREACHABLE', 'Could not reach that provider.')
-  }
+}
+
+async function parseModels(res: Response): Promise<string[]> {
   if (!res.ok) throw new ApiError(502, 'PROVIDER_ERROR', `The provider answered ${res.status}.`)
   const text = (await res.text()).slice(0, 2_000_000)
   let json: any = null
@@ -434,6 +460,74 @@ export const adminParityRoutes: Route[] = [
         localDay: ctx.localDay,
       })
       return jsonResponse(after, ctx.requestId)
+    },
+    PARENT,
+  ),
+
+  /* One-tap connection test against the SAVED settings. Reports exactly what is missing, or the provider's own error.
+     Reads only: never returns or logs the key. Parents (owner + co-admin) may run it; it changes nothing. */
+  route(
+    'POST',
+    '/api/v1/admin/ai/test',
+    async (ctx) => {
+      requireRole(ctx, ['admin', 'coadmin'])
+      const now = Date.now()
+      if (now - lastAiTestAt < Number(process.env.AI_TEST_MIN_GAP_MS ?? 3000)) throw new ApiError(429, 'RATE_LIMITED', 'One test at a time. Try again in a few seconds.')
+      lastAiTestAt = now
+      const missing = aiMissing(ctx.db)
+      const labels: Record<string, string> = { base_url: 'base URL', model: 'model', api_key: 'API key' }
+      if (missing.length) {
+        return jsonResponse(
+          { ok: false, stage: 'setup', missing, message: `Setup needed: add the ${missing.map((m) => labels[m]).join(', ')}.` },
+          ctx.requestId,
+        )
+      }
+      let base: string
+      try {
+        base = validBaseUrl(getConfig(ctx.db, 'ai.base_url', '').trim())
+        await assertPublicProvider(base)
+      } catch (err) {
+        const msg = err instanceof ApiError ? err.message : 'That address is not allowed.'
+        return jsonResponse({ ok: false, stage: 'address', missing: [], message: msg }, ctx.requestId)
+      }
+      const key = resolveAiKey(ctx.db)
+      const model = getConfig(ctx.db, 'ai.model', '')
+      const started = Date.now()
+      const scrub = (t: string) => (key ? t.split(key).join('[key]') : t).replace(/\s+/g, ' ').slice(0, 240)
+      let res: Response
+      try {
+        res = await fetch(`${base}/chat/completions`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
+          body: JSON.stringify({ model, messages: [{ role: 'user', content: 'Say OK.' }], max_tokens: 5 }),
+          redirect: 'error',
+          signal: AbortSignal.timeout(12_000),
+        })
+      } catch (err) {
+        const timeout = err instanceof Error && /timeout|abort/i.test(err.name + err.message)
+        return jsonResponse(
+          { ok: false, stage: 'network', missing: [], message: timeout ? 'The provider did not answer in 12 seconds.' : 'Could not reach the provider. Check the base URL.' },
+          ctx.requestId,
+        )
+      }
+      const text = (await res.text().catch(() => '')).slice(0, 4000)
+      let json: any = null
+      try { json = JSON.parse(text) } catch { /* not json */ }
+      if (!res.ok) {
+        const detail = scrub(String(json?.error?.message ?? json?.message ?? json?.error ?? text ?? ''))
+        return jsonResponse(
+          { ok: false, stage: 'provider', status: res.status, missing: [], message: `Provider error ${res.status}${detail ? `: ${detail}` : ''}` },
+          ctx.requestId,
+        )
+      }
+      const reply = String(json?.choices?.[0]?.message?.content ?? '').trim()
+      if (!json?.choices) {
+        return jsonResponse({ ok: false, stage: 'provider', status: res.status, missing: [], message: 'The provider answered, but not in the expected chat format.' }, ctx.requestId)
+      }
+      return jsonResponse(
+        { ok: true, stage: 'ok', missing: [], latencyMs: Date.now() - started, model, message: reply ? 'Connected. The provider answered.' : 'Connected. The provider answered (empty reply).' },
+        ctx.requestId,
+      )
     },
     PARENT,
   ),

@@ -293,7 +293,22 @@ export interface AiConfig {
   /** Server-side key reference (masked or env:NAME); the raw key is never returned. */
   keyRef?: string;
   hasKey?: boolean;
+  /** Last four characters of a stored key at most; never the key. */
+  keyLast4?: string;
+  /** Chat cannot work until base URL, model and key are all set. */
+  setupNeeded?: boolean;
+  missing?: Array<'base_url' | 'model' | 'api_key'>;
   perChildOptIn?: Record<string, boolean>;
+}
+
+export interface AiTestResult {
+  ok: boolean;
+  stage: 'setup' | 'address' | 'network' | 'provider' | 'ok';
+  message: string;
+  missing?: string[];
+  status?: number;
+  latencyMs?: number;
+  model?: string;
 }
 
 export interface ChatLogEntry {

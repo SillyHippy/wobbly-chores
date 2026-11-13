@@ -181,7 +181,7 @@ export function PetChatModal(props: PetChatModalProps) {
       onClose={onClose}
       title={`Talk to ${petName}`}
       subtitle="Chores, pets, and pep talks only."
-      footer={
+      footer={disabled ? undefined : (
         <div class="kc-chat__composer">
           <textarea
             ref={inputRef}
@@ -210,9 +210,17 @@ export function PetChatModal(props: PetChatModalProps) {
             <Glyph name="arrow-right" size={22} />
           </button>
         </div>
-      }
+      )}
     >
       <div class="kc-chat">
+        {disabled ? (
+          <div class="kc-empty" style={{ padding: '24px 16px' }} data-testid="pet-sleeping">
+            <div class="kc-empty__emoji" aria-hidden="true">😴</div>
+            <h3>My pet is sleeping</h3>
+            <p>{petName} is taking a nap right now. Ask a grown-up to wake them up!</p>
+            <Button variant="secondary" size="md" onClick={onClose}>Back</Button>
+          </div>
+        ) : (<>
         <div class="kc-chat__disclosure" role="note">
           🤖 AI Pet Companion
         </div>
@@ -253,14 +261,7 @@ export function PetChatModal(props: PetChatModalProps) {
           ))}
         </div>
 
-        {disabled && (
-          <div class="kc-empty" style={{ padding: '16px' }}>
-            <div class="kc-empty__emoji" aria-hidden="true">💤</div>
-            <h3>Chat is off</h3>
-            <p>A grown-up can turn it on in the family settings.</p>
-            <Button variant="secondary" size="md" onClick={onClose}>Back</Button>
-          </div>
-        )}
+        </>)}
       </div>
     </Sheet>
   );

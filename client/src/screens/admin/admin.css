@@ -5031,3 +5031,8 @@
   .wc-botnav__item { min-height: 48px; min-width: 44px; }
   .wc-btn--sm { min-height: 44px; min-width: 44px; }
 }
+
+/* AI settings: setup-needed + connection test banners */
+.wc-banner { margin: 10px 0; padding: 10px 12px; border-radius: 10px; font-size: 14px; line-height: 1.4; }
+.wc-banner--warn { background: var(--a-amber-soft); color: var(--a-amber); border: 1px solid var(--a-amber); }
+.wc-banner--ok { background: var(--a-mint-soft, #e3f6ec); color: var(--a-mint, #146c43); border: 1px solid var(--a-mint, #146c43); }

@@ -28,6 +28,7 @@ import {
 import {
   audit,
   computeBalances,
+  getConfig,
   getConfigBool,
   getConfigInt,
   grantDrawTicket,
@@ -139,7 +140,12 @@ export function buildMePayload(db: Database, user: UserRow, localDay: string, tz
     localDay,
     monthKey,
     pendingReviewCount: pendingReview,
-    aiEnabled: getConfigBool(db, 'ai.enabled', false),
+    /* chat is only live when it is switched on AND fully configured; otherwise kids see the sleeping pet */
+    aiEnabled:
+      getConfigBool(db, 'ai.enabled', false) &&
+      getConfig(db, 'ai.base_url', '').trim() !== '' &&
+      getConfig(db, 'ai.model', '').trim() !== '' &&
+      getConfig(db, 'ai.api_key', '') !== '',
   }
 }
 
