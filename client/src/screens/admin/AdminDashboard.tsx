@@ -293,8 +293,8 @@ function AdminShell(props: AdminDashboardProps) {
           <div class="wc-rail__brand">
             <span class="wc-rail__mark" aria-hidden="true">◕</span>
             <div>
-              <span class="wc-rail__word">Wobbly</span>
-              <span class="wc-rail__sub">Admin</span>
+              <span class="wc-rail__word">Wobbly Chores</span>{' '}
+              <span class="wc-rail__sub">- Parent Admin</span>
             </div>
           </div>
 
@@ -335,7 +335,7 @@ function AdminShell(props: AdminDashboardProps) {
         <div class="wc-main">
           <header class="wc-topbar">
             <div class="wc-topbar__left">
-              <span class="wc-topbar__brand">Wobbly <b>Admin</b></span>
+              <span class="wc-topbar__brand">Wobbly Chores <b>- Parent Admin</b></span>
               <Badge tone={role === 'admin' ? 'ink' : 'violet'}>{role === 'admin' ? 'Joseph' : 'Kimberly'} · {role}</Badge>
               {demo ? (
                 <Badge tone="amber" icon={<WifiOff size={12} />}>preview</Badge>
@@ -349,6 +349,12 @@ function AdminShell(props: AdminDashboardProps) {
             </div>
 
             <div class="wc-topbar__right">
+              {props.onExit ? (
+                <button type="button" class="wc-topbar__exit" data-testid="admin-exit" onClick={props.onExit}>
+                  <LogOut size={16} />
+                  <span>Leave admin</span>
+                </button>
+              ) : null}
               <div class={cls('wc-topbar__search', searchOpen && 'is-open')}>
                 <SearchInput
                   value={query}
