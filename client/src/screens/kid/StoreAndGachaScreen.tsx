@@ -27,6 +27,8 @@ import { rewardModeOf, showsRealLife, storeSubtitle } from '../../lib/rewardCopy
 import { playSound, primeAudio } from '../../lib/sound';
 import type { MePayload, Rarity } from '../../lib/types';
 import { useMe, useOnline, useToasts } from '../../lib/use-kid-data';
+import { prefersReducedMotion } from '../../pet/interaction';
+import { EggHatch } from './EggHatch';
 import {
   Button,
   Card,
@@ -133,6 +135,19 @@ export function StoreAndGachaScreen(props: StoreAndGachaScreenProps) {
 
 /* ================================================================= draw tab */
 
+/** What a draw hands over — one source of truth so the egg and the card agree. */
+function resultEmoji(result: DrawResult): string {
+  const species = result.result.species;
+  const outfit = result.result.outfit;
+  return species ? speciesEmoji(species.slug) : outfit ? (outfit as { emoji?: string }).emoji ?? '🎩' : '✨';
+}
+
+function resultName(result: DrawResult): string {
+  const species = result.result.species;
+  const outfit = result.result.outfit;
+  return species?.name ?? outfit?.name ?? (result.result.kind === 'currency' ? 'Coin drop' : 'Bonus');
+}
+
 function DrawTab(props: {
   me: MePayload | null;
   onBalance: (sc: number) => void;
@@ -144,11 +159,12 @@ function DrawTab(props: {
   const [state, setState] = useState<DrawState | null>(null);
   const [odds, setOdds] = useState<DrawOdds>(DEFAULT_ODDS);
   const [result, setResult] = useState<DrawResult | null>(null);
-  const [phase, setPhase] = useState<'idle' | 'dealing' | 'revealed'>('idle');
+  const [phase, setPhase] = useState<'idle' | 'dealing' | 'hatching' | 'revealed'>('idle');
   const [skipped, setSkipped] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const timer = { id: 0 };
+  const hatching = phase === 'hatching' && Boolean(result?.egg);
 
   useEffect(() => {
     let cancelled = false;
@@ -191,11 +207,17 @@ function DrawTab(props: {
       const res = await api.draw(use);
       setResult(res);
       if (res.balances?.scBalance != null) props.onBalance(res.balances.scBalance);
-      window.setTimeout(() => {
-        setPhase('revealed');
-        playSound(res.draw.rarity === 'purple' || res.draw.rarity === 'gold' ? 'rare' : 'coin');
-        if (res.draw.rarity === 'purple' || res.draw.rarity === 'gold') playSound('approve');
-      }, 1100);
+      if (res.egg) {
+        /* The roll is already decided; the egg is the same draw. No reveal sound here —
+           EggHatch plays the tier-scaled bite when the shell opens. */
+        setPhase('hatching');
+      } else {
+        window.setTimeout(() => {
+          setPhase('revealed');
+          playSound(res.draw.rarity === 'purple' || res.draw.rarity === 'gold' ? 'rare' : 'coin');
+          if (res.draw.rarity === 'purple' || res.draw.rarity === 'gold') playSound('approve');
+        }, 1100);
+      }
       // refresh counters best-effort
       void api.drawState().then(setState).catch(() => undefined);
     } catch (err) {
@@ -250,14 +272,31 @@ function DrawTab(props: {
         </div>
 
         <div class="kc-gacha__machine">
-          <div class={cn('kc-gacha__deck', phase === 'dealing' && !skipped && 'is-dealing')} data-testid="card-deck" aria-hidden="true">
-            <div class="kc-gacha__card kc-gacha__card--back3" />
-            <div class="kc-gacha__card kc-gacha__card--back2" />
-            <div class="kc-gacha__card kc-gacha__card--top">
-              <span class="kc-gacha__cardface">{phase === 'dealing' ? '✨' : speciesEmoji(pet?.speciesSlug)}</span>
-              <span class="kc-gacha__cardmark">?</span>
+          {hatching && result?.egg ? (
+            /* §2.1 — the egg IS the draw. The deck is gone until the shell opens. */
+            <EggHatch
+              shell={result.egg.shell}
+              seed={result.egg.seed}
+              isNew={result.egg.isNew}
+              rarity={result.draw.rarity}
+              petEmoji={resultEmoji(result)}
+              petName={resultName(result)}
+              reducedMotion={prefersReducedMotion()}
+              onRevealed={(wasSkipped) => {
+                setSkipped(wasSkipped);
+                setPhase('revealed');
+              }}
+            />
+          ) : (
+            <div class={cn('kc-gacha__deck', phase === 'dealing' && !skipped && 'is-dealing')} data-testid="card-deck" aria-hidden="true">
+              <div class="kc-gacha__card kc-gacha__card--back3" />
+              <div class="kc-gacha__card kc-gacha__card--back2" />
+              <div class="kc-gacha__card kc-gacha__card--top">
+                <span class="kc-gacha__cardface">{phase === 'dealing' ? '✨' : speciesEmoji(pet?.speciesSlug)}</span>
+                <span class="kc-gacha__cardmark">?</span>
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         {phase === 'revealed' && result ? (
@@ -275,7 +314,7 @@ function DrawTab(props: {
             skipped={skipped}
             onSkip={skip}
           />
-        ) : (
+        ) : hatching ? null : (
           <>
             <div class="kc-gacha__actions">
               {/* The FREE daily draw starts from the Daily draw card on Home (it reveals here). */}
@@ -355,9 +394,8 @@ function RevealCard(props: { result: DrawResult; onClose: () => void; onAgain?: 
   const { result } = props;
   const rarity = result.draw.rarity;
   const species = result.result.species;
-  const outfit = result.result.outfit;
-  const emoji = species ? speciesEmoji(species.slug) : outfit ? (outfit as { emoji?: string }).emoji ?? '🎩' : '✨';
-  const name = species?.name ?? outfit?.name ?? (result.result.kind === 'currency' ? 'Coin drop' : 'Bonus');
+  const emoji = resultEmoji(result);
+  const name = resultName(result);
   const power = species?.power?.description ?? null;
   const big = rarity === 'gold' || rarity === 'purple';
 

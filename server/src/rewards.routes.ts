@@ -21,6 +21,7 @@ import { route, type Ctx, type Route } from './router'
 import { effectiveTier, tierByKey } from './tz'
 import { assertCashLimits, assertSkuLimit, attachToBatch } from './cash'
 import { autoEquipHouse } from './houses'
+import { eggPayload } from './eggs'
 import { audienceIndex, isExternalPrize, prizeGate, shelfVisible, rewardModeFor, type GateSubject } from './rewardMode'
 
 /** Who is looking at the shelf, for the dual-reward gate (audience -> mode -> tier). */
@@ -1049,6 +1050,12 @@ export function rollDraw(ctx: Ctx, auth: AuthContext) {
   const now = isoNow()
   const costSc = source === 'purchased' ? price : 0
   const dbSource = source === 'ticket' ? 'bonus_ticket' : source
+  /**
+   * Stored on the row as rng_commitment. The egg's crack pattern is derived from
+   * this exact value, so the same draw id reproduces the same egg (§2.1) — an
+   * idempotent replay is not a visibly different hatch.
+   */
+  const rngCommitment = sha256Hex(`${drawId}:${pityBefore}:${rarity}:${picked.id}`)
 
   const ownedSpecies = ctx.db
     .query('SELECT id FROM pets WHERE owner_id = ? AND species_id = ?')
@@ -1156,7 +1163,7 @@ export function rollDraw(ctx: Ctx, auth: AuthContext) {
       ticketRow?.id ?? null,
       ledgerId,
       ctx.localDay,
-      sha256Hex(`${drawId}:${pityBefore}:${rarity}:${picked.id}`),
+      rngCommitment,
       now,
     )
 
@@ -1191,6 +1198,12 @@ export function rollDraw(ctx: Ctx, auth: AuthContext) {
         costSc,
         pityBefore,
         pityAfter: rarity === 'white' ? pityBefore + 1 : 0,
+        /**
+         * Blueprint §2.1 — the same roll, re-skinned as an egg. `shell` is the
+         * rolled rarity (never chosen client-side) and `seed` comes from the
+         * stored rng_commitment, so a replay of this draw hatches identically.
+         */
+        egg: eggPayload(rarity, rngCommitment, resultKind === 'species' && !ownedSpecies),
       },
       result: {
         kind: resultKind,

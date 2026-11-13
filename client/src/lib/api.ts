@@ -345,6 +345,12 @@ export interface DrawResult {
     pityAfter?: number;
   };
   result: DrawResultItem;
+  /**
+   * The same roll, re-skinned: `shell` is the server's rolled rarity and `seed`
+   * comes from the stored rng_commitment. Older servers omit it, and the client
+   * falls back to the card reveal.
+   */
+  egg?: { shell: string; seed: string; isNew: boolean };
   balances?: Partial<Balances>;
   reveal?: { animation?: string; durationMs?: number; skippable?: boolean };
 }
