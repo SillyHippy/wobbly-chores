@@ -122,7 +122,7 @@ describe('Manus UX batch', () => {
   });
   test('store tab is labeled Shop (it sells outfits, houses and pet treats)', () => {
     const store = read('screens/kid/StoreAndGachaScreen.tsx');
-    expect(store).toContain("{ value: 'shop', label: 'Shop'");
+    expect(store).toContain("{ value: 'shop', label: 'Items'");
     expect(store).not.toContain("label: 'Closet'");
   });
 });

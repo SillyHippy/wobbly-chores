@@ -315,7 +315,7 @@ async function isolated(browser) {
     await kid.getByRole('button', { name: 'Keep it' }).click();
     await kid.waitForTimeout(500);
     const machine = await kid.locator('.kc-gacha').innerText();
-    check(!/SPIN · FREE/.test(machine) && /SPIN · \d+/.test(machine) && /Ticket/.test(machine), 'Card Machine keeps paid draw + tickets; no free spin button', machine.replace(/\s+/g, ' ').slice(0, 160));
+    check(!/SPIN/.test(machine) && /DRAW · \d+/.test(machine) && /Ticket/.test(machine), 'Card Machine keeps paid draw + tickets; no free spin button', machine.replace(/\s+/g, ' ').slice(0, 160));
     check((await kid.getByText('Exact odds').count()) === 1 && (await kid.getByText(/Guaranteed Rare in/).count()) === 1, 'Card Machine still shows odds + pity');
     await shot(kid, 'k03-card-machine-paid-tickets-odds');
   });
@@ -399,8 +399,8 @@ async function isolated(browser) {
     await kid.reload();
     await kid.locator('.kc-appnav').waitFor({ timeout: 15000 });
     const tabs = await kid.evaluate(() => [...document.querySelectorAll('.kc-store-tabs [role=tab], .kc-store-tabs button')].map((b) => b.textContent.trim()));
-    check(tabs.some((t) => /Shop/.test(t)) && !tabs.some((t) => /Closet/.test(t)), 'store tab is labeled Shop (no Closet tab in the store)', JSON.stringify(tabs));
-    await kid.getByRole('tab', { name: /Shop/ }).first().click();
+    check(tabs.some((t) => /Items/.test(t)) && !tabs.some((t) => /Closet/.test(t)), 'Shop screen has Card Machine, Items, no Closet tab', JSON.stringify(tabs));
+    await kid.getByRole('tab', { name: /Items/ }).first().click();
     await kid.locator('.kc-prize').first().waitFor({ timeout: 10000 });
     await caption(kid, 'KID Store > Shop: outfits, houses, pet treats');
     await shot(kid, 'k07-store-shop-tab');

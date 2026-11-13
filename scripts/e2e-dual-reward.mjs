@@ -221,7 +221,7 @@ async function main(browser) {
   await step('P1 in-app kid store', async () => {
     await inapp.reload();
     await inapp.locator('.kc-appnav').waitFor({ timeout: 15000 });
-    await goKidTab(inapp, 'Store');
+    await goKidTab(inapp, 'Shop');
     await inapp.waitForTimeout(1200);
     const text = await inapp.locator('body').innerText();
     check(!/Real-Life/.test(text), 'P1: in-app kid has no Real-Life tab');
@@ -239,7 +239,7 @@ async function main(browser) {
   await step('P1 both kid store + P2 redeem', async () => {
     await both.reload();
     await both.locator('.kc-appnav').waitFor({ timeout: 15000 });
-    await goKidTab(both, 'Store');
+    await goKidTab(both, 'Shop');
     const text = await both.locator('body').innerText();
     check(/Real-Life/.test(text), 'P1: both-mode kid sees the Real-Life tab');
     await shot(both, '06-p1-both-kid-store');

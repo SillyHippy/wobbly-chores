@@ -1234,7 +1234,7 @@ const ACTION_GROUPS: Array<{ value: string; label: string; prefix: string[] }> =
   { value: 'points', label: 'Points', prefix: ['points.'] },
   { value: 'chores', label: 'Chores', prefix: ['chore.'] },
   { value: 'codes', label: 'Codes', prefix: ['code.'] },
-  { value: 'store', label: 'Store', prefix: ['prize.'] },
+  { value: 'store', label: 'Shop', prefix: ['prize.'] },
   { value: 'people', label: 'People', prefix: ['user.'] },
   { value: 'system', label: 'System', prefix: ['config.', 'session.', 'auth.', 'export.'] }
 ];

@@ -41,8 +41,8 @@ interface TabDef {
 const TABS: TabDef[] = [
   { key: 'home', label: 'Home', emoji: '🏠' },
   { key: 'jobs', label: 'Jobs', emoji: '🧹' },
-  { key: 'store', label: 'Store', emoji: '🎁' },
-  { key: 'closet', label: 'Closet', emoji: '🎒' },
+  { key: 'store', label: 'Shop', emoji: '🛍️' },
+  { key: 'closet', label: 'Closet', emoji: '👕' },
   { key: 'reminders', label: 'Reminders', emoji: '⏰' },
   { key: 'admin', label: 'Grown-ups', emoji: '🛠️', adminOnly: true }
 ];
@@ -52,6 +52,7 @@ const HASH_TO_TAB: Record<string, Tab> = {
   home: 'home',
   jobs: 'jobs',
   store: 'store',
+  shop: 'store',
   closet: 'closet',
   reminders: 'reminders',
   admin: 'admin'

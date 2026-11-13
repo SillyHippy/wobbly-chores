@@ -1,4 +1,4 @@
-// Store — Card Machine (paid draw + tickets; the FREE daily draw starts from Home), Shop (outfits, houses, pet treats), Real-Life + Cashout.
+// Shop — Card Machine (paid draw + tickets; the FREE daily draw starts from Home), Items (outfits, houses, pet treats), Real-Life + Cashout.
 // The gacha is quarantined from chore pay: odds always visible, pity always visible,
 // SKIP always available, and nothing here costs real money.
 
@@ -83,7 +83,7 @@ export function StoreAndGachaScreen(props: StoreAndGachaScreenProps) {
             </button>
           )}
           <div class="kc-topbar__title">
-            <h1>Store</h1>
+            <h1>Shop</h1>
             <p>{storeSubtitle(mode)}</p>
           </div>
           <div class="kc-topbar__right">
@@ -107,7 +107,7 @@ export function StoreAndGachaScreen(props: StoreAndGachaScreenProps) {
             }}
             options={[
               { value: 'draw', label: 'Card Machine', emoji: '🎴' },
-              { value: 'shop', label: 'Shop', emoji: '🛍️' },
+              { value: 'shop', label: 'Items', emoji: '🛍️' },
               ...(realLife ? [{ value: 'real' as StoreTab, label: 'Real-Life', emoji: '🎁' }] : [])
             ]}
           />
@@ -144,7 +144,7 @@ function DrawTab(props: {
   const [state, setState] = useState<DrawState | null>(null);
   const [odds, setOdds] = useState<DrawOdds>(DEFAULT_ODDS);
   const [result, setResult] = useState<DrawResult | null>(null);
-  const [phase, setPhase] = useState<'idle' | 'spinning' | 'revealed'>('idle');
+  const [phase, setPhase] = useState<'idle' | 'dealing' | 'revealed'>('idle');
   const [skipped, setSkipped] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -185,7 +185,7 @@ function DrawTab(props: {
     setError(null);
     setSkipped(false);
     setResult(null);
-    setPhase('spinning');
+    setPhase('dealing');
     playSound('whoosh');
     try {
       const res = await api.draw(use);
@@ -226,7 +226,7 @@ function DrawTab(props: {
   }, [props.autoDaily]);
 
   const skip = () => {
-    if (phase !== 'spinning') return;
+    if (phase !== 'dealing') return;
     setSkipped(true);
     setPhase('revealed');
     if (result) playSound(result.draw.rarity === 'purple' ? 'rare' : 'coin');
@@ -250,9 +250,13 @@ function DrawTab(props: {
         </div>
 
         <div class="kc-gacha__machine">
-          <div class={cn('kc-gacha__wheel', phase === 'spinning' && !skipped && 'is-spinning')}>
-            <div class="kc-gacha__pointer" aria-hidden="true" />
-            <div class="kc-gacha__hub" aria-hidden="true">{speciesEmoji(pet?.speciesSlug)}</div>
+          <div class={cn('kc-gacha__deck', phase === 'dealing' && !skipped && 'is-dealing')} data-testid="card-deck" aria-hidden="true">
+            <div class="kc-gacha__card kc-gacha__card--back3" />
+            <div class="kc-gacha__card kc-gacha__card--back2" />
+            <div class="kc-gacha__card kc-gacha__card--top">
+              <span class="kc-gacha__cardface">{phase === 'dealing' ? '✨' : speciesEmoji(pet?.speciesSlug)}</span>
+              <span class="kc-gacha__cardmark">?</span>
+            </div>
           </div>
         </div>
 
@@ -286,7 +290,7 @@ function DrawTab(props: {
                   onClick={() => void doDraw('purchased')}
                   disabled={busy || !online || sc < (state?.purchased.priceSc ?? 25) || (state ? state.purchased.remaining < 1 : false)}
                 >
-                  SPIN · {state?.purchased.priceSc ?? 25} 🪙
+                  DRAW · {state?.purchased.priceSc ?? 25} 🪙
                 </Button>
                 <Button
                   full
@@ -298,7 +302,7 @@ function DrawTab(props: {
                   🎟️ Ticket {state?.tickets ? `(${state.tickets})` : ''}
                 </Button>
               </div>
-              {phase === 'spinning' && (
+              {phase === 'dealing' && (
                 <Button full variant="ghost" size="sm" onClick={skip}>SKIP →</Button>
               )}
               <p style={{ margin: 0, textAlign: 'center', fontSize: 'var(--kc-text-micro)', color: 'var(--kc-text-subtle)' }}>
@@ -429,7 +433,7 @@ function ShopTab(props: { me: MePayload | null; push: (m: string, tone?: 'succes
 
   const buy = async (prize: Prize) => {
     if (!online) {
-      props.push('The store needs the internet — try again when you have signal.', 'warn');
+      props.push('The Shop needs the internet — try again when you have signal.', 'warn');
       return;
     }
     setBusy(true);

@@ -267,7 +267,7 @@ async function main(browser) {
   await kid.goto(`${BASE}/#/store`);
   await kid.reload();
   await kid.locator('.kc-appnav').waitFor({ timeout: 15000 });
-  await kid.getByRole('tab', { name: /Shop/ }).first().click();
+  await kid.getByRole('tab', { name: /Items/ }).first().click();
   await kid.locator('.kc-prize').first().waitFor({ timeout: 10000 });
   await kid.waitForTimeout(500);
   const digital = await apiCall(kid, '/api/v1/store/prizes?section=digital');

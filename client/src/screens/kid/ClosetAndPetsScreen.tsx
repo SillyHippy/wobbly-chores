@@ -173,7 +173,7 @@ export function ClosetAndPetsScreen(props: ClosetAndPetsScreenProps) {
   const wear = async (outfit: OutfitItem) => {
     const inv = ownedOutfits.get(outfit.id);
     if (!inv) {
-      push('Not in your closet yet — grab it in the store.', 'info');
+      push('Not in your closet yet — grab it in the Shop.', 'info');
       props.onOpenStore?.();
       return;
     }
@@ -369,7 +369,7 @@ export function ClosetAndPetsScreen(props: ClosetAndPetsScreenProps) {
                     playSound('tap');
                     setSelectedId(outfit.id);
                   }}
-                  aria-label={`${outfit.name}${equipped ? ', wearing' : owned ? ', owned' : `, ${outfit.priceSc ?? 0} coins in store`}`}
+                  aria-label={`${outfit.name}${equipped ? ', wearing' : owned ? ', owned' : `, ${outfit.priceSc ?? 0} coins in the Shop`}`}
                 >
                   <span class={`kc-item__rarity kc-item__rarity--${outfit.rarity}`} aria-hidden="true" />
                   <span class="kc-item__emoji" aria-hidden="true">{outfit.emoji ?? fallbackEmoji(outfit.category)}</span>
@@ -377,7 +377,7 @@ export function ClosetAndPetsScreen(props: ClosetAndPetsScreenProps) {
                   {equipped && <span class="kc-item__badge" aria-hidden="true">✓</span>}
                   {!owned && (
                     <span style={{ fontSize: '10px', fontWeight: 700, color: affordable ? 'var(--kc-sc-text)' : 'var(--kc-text-subtle)' }}>
-                      {outfit.priceSc ? `${formatNumber(outfit.priceSc)} 🪙` : 'Store'}
+                      {outfit.priceSc ? `${formatNumber(outfit.priceSc)} 🪙` : 'Shop'}
                     </span>
                   )}
                 </button>
@@ -389,8 +389,8 @@ export function ClosetAndPetsScreen(props: ClosetAndPetsScreenProps) {
             <EmptyState
               emoji="🧺"
               title="Nothing here yet"
-              body="Earn coins on the Job Board, then check the store for this category."
-              action={props.onOpenStore ? <Button variant="secondary" size="md" onClick={props.onOpenStore}>Open store</Button> : undefined}
+              body="Earn coins on the Job Board, then check the Shop for this category."
+              action={props.onOpenStore ? <Button variant="secondary" size="md" onClick={props.onOpenStore}>Open Shop</Button> : undefined}
             />
           )}
 
@@ -467,7 +467,7 @@ export function ClosetAndPetsScreen(props: ClosetAndPetsScreenProps) {
                 <div style={{ flex: 1 }}>
                   <strong style={{ fontFamily: 'var(--kc-font-ui)' }}>Need more fits?</strong>
                   <p style={{ margin: 0, fontSize: 'var(--kc-text-caption)', color: 'var(--kc-text-muted)' }}>
-                    Hats, houses, and the Wobbly Giant Starter Pack live in the store.
+                    Hats, houses, and the Wobbly Giant Starter Pack live in the Shop.
                   </p>
                 </div>
                 <Glyph name="chevron" />

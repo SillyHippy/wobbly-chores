@@ -335,7 +335,7 @@ export function PrizesAndNudgesTab({ query }: { query: string }) {
       entityType: 'prize',
       entityId: prize.id,
       summary: `${prize.active ? 'Pause' : 'Resume'} “${prize.name}”`,
-      detail: prize.active ? 'It disappears from the kid store. Existing redemptions are untouched.' : 'It returns to the store at its current price.',
+      detail: prize.active ? 'It disappears from the kid Shop. Existing redemptions are untouched.' : 'It returns to the Shop at its current price.',
       fast: true
     });
     if (!stepUp) return;
@@ -374,7 +374,7 @@ export function PrizesAndNudgesTab({ query }: { query: string }) {
     <div class="wc-page">
       <div class="wc-pagehead">
         <div class="wc-pagehead__text">
-          <div class="wc-pagehead__eyebrow">Store · cashouts · nudges</div>
+          <div class="wc-pagehead__eyebrow">Shop · cashouts · nudges</div>
           <h1 class="wc-h1">Prizes</h1>
           <p class="wc-pagehead__sub">
             {pending.length} waiting · {outstanding} SC outstanding · {cashPending.length} cash payout{cashPending.length === 1 ? '' : 's'}
@@ -900,14 +900,14 @@ function PrizeEditorSheet({
             value={draft.section}
             onChange={(value) => update('section', value)}
             options={[
-              { value: 'digital', label: 'Digital store' },
+              { value: 'digital', label: 'Digital Shop' },
               { value: 'real_life', label: 'Real-life shelf' }
             ]}
           />
         )}
       </div>
 
-      <Toggle checked={draft.active} onChange={(value) => update('active', value)} label="Live in the store" hint="Paused prizes vanish from the kid store without deleting history." />
+      <Toggle checked={draft.active} onChange={(value) => update('active', value)} label="Live in the Shop" hint="Paused prizes vanish from the kid Shop without deleting history." />
     </Sheet>
   );
 }

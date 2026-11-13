@@ -45,7 +45,7 @@ export function DailyDrawCard(props: { onDraw?: () => void }) {
             {view === 'used' && <Pill tone="pending">Used today</Pill>}
           </div>
           <p style={{ margin: '2px 0 0', fontSize: 'var(--kc-text-caption)', color: 'var(--kc-text-muted)' }} data-testid="home-daily-draw-copy">
-            {view === 'available' && 'One free card a day. Tap to spin it in the Card Machine.'}
+            {view === 'available' && 'One free card a day. Tap to draw it in the Card Machine.'}
             {view === 'used' && 'You used today’s free draw. It comes back at midnight.'}
             {view === 'offline' && 'The draw needs the internet. It will be here when you’re back online.'}
             {view === 'error' && 'Couldn’t check today’s draw.'}
