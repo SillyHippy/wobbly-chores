@@ -289,11 +289,18 @@ describe('grants (POST /admin/grants): any member, including the owner themself'
     expect(JSON.parse(a.after_json)).toMatchObject({ self: true, granted: { cp: 40, sc: 25, drawTickets: 2 } })
   })
 
-  test('a co-admin may also grant to themself (the self-approval block is for chore claims only)', async () => {
+  // Spec change (red-team B3, 2026-11-13): grants mint currency, so they are owner-only. This
+  // used to assert a co-admin self-grant succeeded (201); it now asserts the stricter rule.
+  test('a co-admin may NOT grant, not to themself and not to a kid (B3 owner-only)', async () => {
+    const before = sc('u_kimberly')
     const t = await su('kimberly', 'grant.create', 'u_kimberly')
     const r = await api('/api/v1/admin/grants', { method: 'POST', token: tok.kimberly, key: 'grant-kim', headers: { 'x-step-up': t }, body: { userId: 'u_kimberly', sc: 5 } })
-    expect(r.status).toBe(201)
-    expect(sc('u_kimberly')).toBe(5)
+    expect(r.status).toBe(403)
+    expect(r.json.error.code).toBe('OWNER_ONLY')
+    expect(sc('u_kimberly')).toBe(before)
+    const t2 = await su('kimberly', 'grant.create', 'u_tristan')
+    const r2 = await api('/api/v1/admin/grants', { method: 'POST', token: tok.kimberly, key: 'grant-kim-kid', headers: { 'x-step-up': t2 }, body: { userId: 'u_tristan', sc: 5 } })
+    expect(r2.status).toBe(403)
   })
 
   test('grant to a child lands in the child balance, the kid dashboard sees it, and the child is notified', async () => {
@@ -335,7 +342,8 @@ describe('grants (POST /admin/grants): any member, including the owner themself'
     expect(r.json.data.granted.prize.status).toBe('approved')
     expect(sc('u_tristan')).toBe(scBefore)
     const rid = r.json.data.granted.prize.redemptionId
-    const f = await api(`/api/v1/admin/redemptions/${rid}/fulfill`, { method: 'POST', token: tok.joseph, key: 'grant-prize-f', body: { note: 'QA hand-over' } })
+    const tf = await su('joseph', 'prize.fulfil', rid)
+    const f = await api(`/api/v1/admin/redemptions/${rid}/fulfill`, { method: 'POST', token: tok.joseph, key: 'grant-prize-f', headers: { 'x-step-up': tf }, body: { note: 'QA hand-over' } })
     expect(f.status).toBe(200)
     // a cosmetic prize goes straight into the closet
     const cos = db.query("SELECT id, outfit_id FROM store_prizes WHERE kind = 'cosmetic' AND outfit_id IS NOT NULL LIMIT 1").get() as any
@@ -433,7 +441,8 @@ describe('prize shelf CRUD (/admin/prizes)', () => {
     expect(replay.json.data.replay).toBe(true)
     const stillListed = await api('/api/v1/admin/redemptions', { token: tok.joseph })
     expect(stillListed.json.data.find((x: any) => x.id === id1).status).toBe('approved')
-    const f = await api(`/api/v1/admin/redemptions/${id1}/fulfill`, { method: 'POST', token: tok.joseph, key: 'rd-fulfill', body: { note: 'handed over' } })
+    const tFul = await su('joseph', 'prize.fulfil', id1)
+    const f = await api(`/api/v1/admin/redemptions/${id1}/fulfill`, { method: 'POST', token: tok.joseph, key: 'rd-fulfill', headers: { 'x-step-up': tFul }, body: { note: 'handed over' } })
     expect(f.status).toBe(200)
     expect(db.query('SELECT status FROM store_redemptions WHERE id = ?').get(id1).status).toBe('fulfilled')
     const tf = await su('joseph', 'prize.decide', id1)

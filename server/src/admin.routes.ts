@@ -10,6 +10,7 @@ import {
   requireAuth,
   requireRole,
   requireStepUp,
+  requireSuperAdmin,
   verifyPin,
 } from './auth'
 import {
@@ -219,7 +220,7 @@ export const adminRoutes: Route[] = [
 
   // --- admin points -------------------------------------------------------
   route('POST', '/api/v1/admin/points-adjust', (ctx) => {
-    const auth = requireRole(ctx, ['admin', 'coadmin'])
+    const auth = requireSuperAdmin(ctx) // B3: points economy is owner-only
     requireStepUp(ctx.db, auth, ctx.req, 'points.adjust')
 
     const userId = requireString(ctx.body, 'userId', { min: 2, max: 64 })
@@ -338,7 +339,7 @@ export const adminRoutes: Route[] = [
   }),
 
   route('PUT', '/api/v1/admin/config', (ctx) => {
-    const auth = requireRole(ctx, ['admin', 'coadmin'])
+    const auth = requireSuperAdmin(ctx) // B3: economy config is owner-only
     requireStepUp(ctx.db, auth, ctx.req, 'config.update')
 
     let entries: Array<[string, unknown]> = []

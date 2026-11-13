@@ -846,6 +846,7 @@ describe('store: outfits, equip, prizes and cashout tier gate', () => {
       method: 'POST',
       token: tokens.joseph,
       key: 'fulfill-cash-01',
+      headers: { 'x-step-up': await stepUp('prize.fulfil', res.json.data.redemption.id) },
       body: { note: 'handed over at dinner' },
     })
     expect(fulfill.status).toBe(200)

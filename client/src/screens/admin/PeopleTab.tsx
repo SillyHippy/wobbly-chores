@@ -224,7 +224,8 @@ export function PeopleTab() {
   const isOwner = data.me.isOwner;
   const grownups = data.users.filter((u) => u.role !== 'member');
   const kids = data.users.filter((u) => u.role === 'member');
-  const canManage = (u: PeopleUser) => !u.isOwner && u.role !== 'admin' && (isOwner || u.role === 'member');
+  // B3: adding, replacing and locking out people is owner-only; co-admins only see the list.
+  const canManage = (u: PeopleUser) => !u.isOwner && u.role !== 'admin' && isOwner;
 
   const personCard = (u: PeopleUser) => (
     <Card key={u.id} class="wc-people__person">
@@ -326,7 +327,7 @@ export function PeopleTab() {
       `}</style>
 
       <div class="wc-people__top">
-        <Btn variant="primary" loading={busy === 'invite:member'} onClick={() => void invite('member')}>Invite a kid</Btn>
+        {isOwner ? <Btn variant="primary" loading={busy === 'invite:member'} onClick={() => void invite('member')}>Invite a kid</Btn> : <p class="wc-people__muted" data-testid="people-owner-only">Only the household owner can add or replace people.</p>}
         {isOwner ? <Btn loading={busy === 'invite:coadmin'} onClick={() => void invite('coadmin')}>Invite a grown-up</Btn> : null}
         {isOwner ? (
           <Btn variant="ghost" loading={busy === 'codes'} onClick={() => void rotateCodes()}>
@@ -374,7 +375,7 @@ export function PeopleTab() {
                 {inv.boundDisplayName ? `For ${inv.boundDisplayName}` : inv.role === 'coadmin' ? 'Grown-up invite' : 'Kid invite'}
                 {inv.purpose === 'replace' ? ' (new device)' : ''} · expires {when(inv.expiresAt)}
               </span>
-              {inv.role === 'member' || isOwner ? (
+              {isOwner ? (
                 <Btn size="sm" variant="ghost" loading={busy === `cancel:${inv.id}`} onClick={() => void cancelInvite(inv)}>Cancel</Btn>
               ) : null}
             </div>

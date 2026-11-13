@@ -190,6 +190,24 @@ export function requireSuperAdmin(ctx: { auth: AuthContext | null }): AuthContex
   return auth
 }
 
+/**
+ * Step-up that accepts any of several action names (used where the client and older callers
+ * name the same act differently, e.g. fulfilment: 'prize.fulfil' / 'redemption.fulfill').
+ */
+export function requireStepUpAny(
+  db: Database,
+  auth: AuthContext,
+  req: Request,
+  actions: string[],
+  entityId: string | null = null,
+): void {
+  const token = req.headers.get('x-step-up')?.trim()
+  if (!token) throw new ApiError(403, 'STEP_UP_REQUIRED', 'A parent approval is needed for that.')
+  const row = db.query('SELECT action FROM step_up_tokens WHERE token_hash = ?').get(sha256Hex(token)) as { action: string } | null
+  const action = row && actions.includes(row.action) ? row.action : actions[0]!
+  requireStepUp(db, auth, req, action, entityId)
+}
+
 /** Does this session currently carry a step-up window? */
 export function hasStepUpWindow(auth: AuthContext): boolean {
   return !!(auth.session.admin_step_up_until && auth.session.admin_step_up_until > isoNow())

@@ -16,7 +16,7 @@
 import type { Database } from 'bun:sqlite'
 import { lookup } from 'node:dns/promises'
 import { isIP } from 'node:net'
-import { requireRole, requireStepUp } from './auth'
+import { requireRole, requireStepUp, requireSuperAdmin } from './auth'
 import { audit, computeBalances, getConfig, grantDrawTicket, notify, postLedger } from './economy'
 import { ApiError, intField, isoNow, jsonResponse, newId, requireString, sha256Hex } from './http'
 import { route, type Route } from './router'
@@ -363,7 +363,7 @@ export const adminParityRoutes: Route[] = [
     'PUT',
     '/api/v1/admin/ai/config',
     (ctx) => {
-      const auth = requireRole(ctx, ['admin', 'coadmin'])
+      const auth = requireSuperAdmin(ctx) // B3: household config is owner-only
       requireStepUp(ctx.db, auth, ctx.req, 'ai.config', 'ai')
       const b = ctx.body
       const before = aiConfigView(ctx.db)
@@ -678,7 +678,7 @@ export const adminParityRoutes: Route[] = [
     'POST',
     '/api/v1/admin/prizes',
     (ctx) => {
-      const auth = requireRole(ctx, ['admin', 'coadmin'])
+      const auth = requireSuperAdmin(ctx) // B3: prize catalogue is owner-only
       requireStepUp(ctx.db, auth, ctx.req, 'prize.create')
       const f = normalisePrize(ctx.db, ctx.body, null)
       if (ctx.body.name === undefined) requireString(ctx.body, 'name', { min: 2, max: 80 })
@@ -715,7 +715,7 @@ export const adminParityRoutes: Route[] = [
     'PATCH',
     '/api/v1/admin/prizes/:id',
     (ctx) => {
-      const auth = requireRole(ctx, ['admin', 'coadmin'])
+      const auth = requireSuperAdmin(ctx) // B3: prize catalogue is owner-only
       const existing = ctx.db.query('SELECT * FROM store_prizes WHERE id = ?').get(ctx.params.id) as any | null
       if (!existing) throw new ApiError(404, 'NOT_FOUND', 'That prize is not on the shelf.')
       requireStepUp(ctx.db, auth, ctx.req, 'prize.update', existing.id)
@@ -749,7 +749,7 @@ export const adminParityRoutes: Route[] = [
     'DELETE',
     '/api/v1/admin/prizes/:id',
     (ctx) => {
-      const auth = requireRole(ctx, ['admin', 'coadmin'])
+      const auth = requireSuperAdmin(ctx) // B3: prize catalogue is owner-only
       const existing = ctx.db.query('SELECT * FROM store_prizes WHERE id = ?').get(ctx.params.id) as any | null
       if (!existing) throw new ApiError(404, 'NOT_FOUND', 'That prize is not on the shelf.')
       requireStepUp(ctx.db, auth, ctx.req, 'prize.delete', existing.id)
@@ -779,7 +779,9 @@ export const adminParityRoutes: Route[] = [
     'POST',
     '/api/v1/admin/grants',
     (ctx) => {
-      const auth = requireRole(ctx, ['admin', 'coadmin'])
+      // B3: grants mint currency, so only the household owner may make them (including to
+      // themself, which is audited with self: true). A co-admin cannot grant, not even to a kid.
+      const auth = requireSuperAdmin(ctx)
       const userId = requireString(ctx.body, 'userId', { min: 2, max: 64 })
       requireStepUp(ctx.db, auth, ctx.req, 'grant.create', userId)
       const target = ctx.db.query('SELECT * FROM users WHERE id = ?').get(userId) as any | null

@@ -192,6 +192,13 @@ function assertCanManage(db: Database, actor: AuthContext, target: UserRow): voi
   }
 }
 
+/** B3: adding/replacing/locking out people is the owner's job; co-admins run the day-to-day. */
+function assertOwnerForPeople(actor: AuthContext): void {
+  if (actor.user.role !== 'admin') {
+    throw new ApiError(403, 'OWNER_ONLY', 'Only the household owner can change who is in the family.')
+  }
+}
+
 function mintInvite(
   ctx: Ctx,
   actor: AuthContext,
@@ -518,6 +525,7 @@ export const peopleRoutes: Route[] = [
       if (target.role !== role) throw new ApiError(422, 'VALIDATION_FAILED', "That invite type doesn't match that person.")
     }
     const suggestedName = ctx.body.suggestedName ? validName(ctx.body, 'suggestedName') : null
+    assertOwnerForPeople(auth)
     requireStepUp(ctx.db, auth, ctx.req, 'people.invite', userId)
     return jsonResponse(mintInvite(ctx, auth, { role, userId, purpose: 'join', suggestedName }), ctx.requestId, 201)
   }, { parent: true }),
@@ -529,6 +537,7 @@ export const peopleRoutes: Route[] = [
     if (row.role === 'coadmin' && auth.user.role !== 'admin') {
       throw new ApiError(403, 'INSUFFICIENT_ROLE', 'Only the household owner can cancel a grown-up invite.')
     }
+    assertOwnerForPeople(auth)
     requireStepUp(ctx.db, auth, ctx.req, 'people.invite_cancel', row.id)
     const res = ctx.db.query('UPDATE invites SET canceled_at = ? WHERE id = ? AND used_at IS NULL AND canceled_at IS NULL').run(isoNow(), row.id)
     audit(ctx.db, {
@@ -553,7 +562,10 @@ export const peopleRoutes: Route[] = [
     if (row.id === auth.session.id) throw new ApiError(422, 'VALIDATION_FAILED', 'Use Sign out for this device.')
     const target = getUser(ctx.db, row.user_id)
     if (!target) throw new ApiError(404, 'NOT_FOUND', 'That person is not in this household.')
-    if (target.id !== auth.user.id) assertCanManage(ctx.db, auth, target)
+    if (target.id !== auth.user.id) {
+      assertCanManage(ctx.db, auth, target)
+      assertOwnerForPeople(auth) // a co-admin may still sign out their own other devices
+    }
     requireStepUp(ctx.db, auth, ctx.req, 'people.revoke', row.id)
     ctx.db.query("UPDATE sessions SET revoked_at = ?, revoked_reason = 'admin' WHERE id = ? AND revoked_at IS NULL").run(isoNow(), row.id)
     audit(ctx.db, {
@@ -575,6 +587,7 @@ export const peopleRoutes: Route[] = [
     const target = getUser(ctx.db, ctx.params.id)
     if (!target) throw new ApiError(404, 'NOT_FOUND', 'That person is not in this household.')
     assertCanManage(ctx.db, auth, target)
+    assertOwnerForPeople(auth)
     requireStepUp(ctx.db, auth, ctx.req, 'people.lost_device', target.id)
     const db = ctx.db
     let result: ReturnType<typeof mintInvite> | null = null

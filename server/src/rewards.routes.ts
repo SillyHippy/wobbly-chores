@@ -3,7 +3,7 @@
  */
 import type { Database } from 'bun:sqlite'
 import type { AuthContext } from './auth'
-import { requireAuth, requireRole, requireStepUp } from './auth'
+import { requireAuth, requireRole, requireStepUp, requireStepUpAny } from './auth'
 import {
   audit,
   computeBalances,
@@ -859,6 +859,8 @@ export const rewardRoutes: Route[] = [
     if (!['requested', 'approved'].includes(redemption.status)) {
       throw new ApiError(409, 'CONFLICT', 'That redemption is already settled.')
     }
+    // B3: handing over a real prize / real money is a step-up act for every parent role.
+    requireStepUpAny(ctx.db, auth, ctx.req, ['prize.fulfil', 'redemption.fulfill'], redemption.id)
     ctx.db
       .query("UPDATE store_redemptions SET status = 'fulfilled', fulfilled_at = ?, fulfilled_by = ?, decision_note = COALESCE(?, decision_note) WHERE id = ?")
       .run(isoNow(), auth.user.id, ctx.body.note ?? null, redemption.id)

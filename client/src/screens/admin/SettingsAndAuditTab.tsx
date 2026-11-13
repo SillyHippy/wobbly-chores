@@ -218,7 +218,11 @@ export function SettingsAndAuditTab({ query }: { query: string }) {
         />
       ) : null}
 
-      {section === 'points' ? (
+      {section === 'points' && role !== 'admin' ? (
+        <p class="wc-fineprint" data-testid="owner-only-points">Points adjustments are owner-only. Ask Joseph to change them.</p>
+      ) : null}
+
+      {section === 'points' && role === 'admin' ? (
         <PointsSection
           kids={kidsOf(users)}
           demo={isDemo}
@@ -248,7 +252,11 @@ export function SettingsAndAuditTab({ query }: { query: string }) {
         />
       ) : null}
 
-      {section === 'economy' ? (
+      {section === 'economy' && role !== 'admin' ? (
+        <p class="wc-fineprint" data-testid="owner-only-economy">Economy settings are owner-only. Ask Joseph to change them.</p>
+      ) : null}
+
+      {section === 'economy' && role === 'admin' ? (
         <EconomySection
           config={config}
           timezone={settings.timezone}
@@ -278,7 +286,11 @@ export function SettingsAndAuditTab({ query }: { query: string }) {
         />
       ) : null}
 
-      {section === 'ai' ? (
+      {section === 'ai' && role !== 'admin' ? (
+        <p class="wc-fineprint" data-testid="owner-only-ai">AI pet chat settings are owner-only. Ask Joseph to change them.</p>
+      ) : null}
+
+      {section === 'ai' && role === 'admin' ? (
         <AiSection
           config={aiConfig}
           kids={kidsOf(users)}

@@ -133,7 +133,9 @@ function draftFromPrize(prize?: Prize): PrizeDraft {
 }
 
 export function PrizesAndNudgesTab({ query }: { query: string }) {
-  const { api, demo, user, users, settings, requestStepUp } = useAdmin();
+  const { api, demo, user, users, settings, requestStepUp, role } = useAdmin();
+  // B3: prize catalogue and grants are owner-only; co-admins fulfil and nudge.
+  const isOwnerRole = role === 'admin';
   const toast = useToast();
 
   const [section, setSection] = useState<'fulfill' | 'prizes' | 'grant' | 'nudges'>('fulfill');
@@ -198,13 +200,27 @@ export function PrizesAndNudgesTab({ query }: { query: string }) {
     }
     try {
       if (!isDemo) {
+        let fulfilToken: string | null = stepUp;
         if (redemption.status === 'requested') {
           await api.post(`/admin/redemptions/${redemption.id}/decide`, { decision: 'approve' }, { stepUp });
+          // Step-up tokens are single-use and bound to one action: fulfilment gets its own
+          // (silent inside the PIN window, so it is still one tap for the parent).
+          fulfilToken = await requestStepUp({
+            action: 'prize.fulfil',
+            entityType: 'redemption',
+            entityId: redemption.id,
+            summary: `Hand over “${redemption.prizeName}” to ${redemption.userName}`,
+            fast: true
+          });
+          if (!fulfilToken) {
+            updateRedemption(redemption.id, { status: 'approved' });
+            return;
+          }
         }
         await api.post(
           `/admin/redemptions/${redemption.id}/fulfill`,
           { note: method ? `paid via ${method}` : 'handed over by a parent' },
-          { stepUp }
+          { stepUp: fulfilToken }
         );
       }
       updateRedemption(redemption.id, { status: 'fulfilled', paidMethod: method ?? null });
@@ -366,7 +382,7 @@ export function PrizesAndNudgesTab({ query }: { query: string }) {
         </div>
         <div class="wc-pagehead__actions">
           <Btn variant="secondary" icon={<Bell size={16} />} onClick={() => setSection('nudges')}>Send a nudge</Btn>
-          <Btn variant="ink" icon={<Plus size={16} />} onClick={() => setPrizeEditor(draftFromPrize())}>New prize</Btn>
+          {isOwnerRole ? <Btn variant="ink" icon={<Plus size={16} />} onClick={() => setPrizeEditor(draftFromPrize())}>New prize</Btn> : null}
         </div>
       </div>
 
@@ -384,7 +400,7 @@ export function PrizesAndNudgesTab({ query }: { query: string }) {
         options={[
           { value: 'fulfill', label: 'Fulfilment', badge: pending.length, icon: <Package size={15} /> },
           { value: 'prizes', label: 'Prize shelf', icon: <Gift size={15} /> },
-          { value: 'grant', label: 'Grant', icon: <HandCoins size={15} /> },
+          ...(isOwnerRole ? [{ value: 'grant' as const, label: 'Grant', icon: <HandCoins size={15} /> }] : []),
           { value: 'nudges', label: 'Nudges', icon: <Bell size={15} /> }
         ]}
         ariaLabel="Prizes and nudges sections"
@@ -518,11 +534,13 @@ export function PrizesAndNudgesTab({ query }: { query: string }) {
                       <span>SC · ≈ {moneyFromPoints(prize.priceSc, settings.pointsPerDollar)}</span>
                     </div>
                   </div>
-                  <div class="wc-prize__actions">
-                    <Btn size="sm" variant="secondary" onClick={() => setPrizeEditor(draftFromPrize(prize))}>Edit</Btn>
-                    <Btn size="sm" variant="ghost" onClick={() => void togglePrize(prize)}>{prize.active ? 'Pause' : 'Resume'}</Btn>
-                    <Btn size="sm" variant="ghost" onClick={() => void removePrize(prize)}>Remove</Btn>
-                  </div>
+                  {isOwnerRole ? (
+                    <div class="wc-prize__actions">
+                      <Btn size="sm" variant="secondary" onClick={() => setPrizeEditor(draftFromPrize(prize))}>Edit</Btn>
+                      <Btn size="sm" variant="ghost" onClick={() => void togglePrize(prize)}>{prize.active ? 'Pause' : 'Resume'}</Btn>
+                      <Btn size="sm" variant="danger" onClick={() => void removePrize(prize)} aria-label={`Delete ${prize.name}`}>Delete</Btn>
+                    </div>
+                  ) : null}
                 </Card>
               );
             })}
@@ -534,7 +552,11 @@ export function PrizesAndNudgesTab({ query }: { query: string }) {
         </>
       ) : null}
 
-      {section === 'grant' ? (
+      {section === 'prizes' && !isOwnerRole ? (
+        <p class="wc-fineprint" data-testid="prizes-owner-only">Only the household owner can add, change or delete prizes.</p>
+      ) : null}
+
+      {section === 'grant' && isOwnerRole ? (
         <GrantPanel
           users={users}
           me={user}
@@ -686,6 +708,12 @@ export function PrizesAndNudgesTab({ query }: { query: string }) {
           pointsPerDollar={settings.pointsPerDollar}
           onClose={() => setPrizeEditor(null)}
           onSave={(draft) => void savePrize(draft)}
+          onDelete={(id) => {
+            const prize = prizes.find((item) => item.id === id);
+            if (!prize) return;
+            setPrizeEditor(null);
+            void removePrize(prize);
+          }}
         />
       ) : null}
     </div>
@@ -742,12 +770,15 @@ function PrizeEditorSheet({
   initial,
   pointsPerDollar,
   onClose,
-  onSave
+  onSave,
+  onDelete
 }: {
   initial: PrizeDraft;
   pointsPerDollar: number;
   onClose: () => void;
   onSave: (draft: PrizeDraft) => void;
+  /** Delete control inside the editor (step-up 'prize.delete'); only for saved prizes. */
+  onDelete?: (id: string) => void;
 }) {
   const [draft, setDraft] = useState<PrizeDraft>(initial);
   const update = <K extends keyof PrizeDraft>(key: K, value: PrizeDraft[K]) => setDraft((current) => ({ ...current, [key]: value }));
@@ -762,6 +793,9 @@ function PrizeEditorSheet({
       width={540}
       footer={
         <div class="wc-sheet__actions">
+          {draft.id && onDelete ? (
+            <Btn variant="danger" onClick={() => onDelete(draft.id as string)} data-testid="prize-delete">Delete prize</Btn>
+          ) : null}
           <Btn variant="ghost" onClick={onClose}>Cancel</Btn>
           <Btn variant="ink" onClick={() => onSave(draft)} disabled={!draft.name.trim() || draft.priceSc < 1}>Save prize</Btn>
         </div>
