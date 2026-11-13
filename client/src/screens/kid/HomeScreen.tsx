@@ -47,6 +47,11 @@ import { SecretCodeModal } from './SecretCodeModal';
 import { PetChatModal } from './PetChatModal';
 import { RemindersCard } from './RemindersScreen';
 import { DailyDrawCard } from './DailyDrawCard';
+import { HousePicker, type HouseOption } from './HousePicker';
+import { HouseMoveIn } from './HouseMoveIn';
+import { getHouse } from '../../pet/outfits';
+import { prefersReducedMotion } from '../../pet/interaction';
+import type { InventoryItem, OutfitItem } from '../../lib/api';
 
 const STAGE_LABEL: Record<string, string> = { baby: 'Baby', teen: 'Teen', adult: 'Adult', elite: 'Elite' };
 
@@ -108,6 +113,14 @@ export function HomeScreen(props: HomeScreenProps) {
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [nudge, setNudge] = useState<AppNotification | null>(null);
   const [waved, setWaved] = useState<string | null>(null);
+  /* Houses (item 12d): the picker sheet, the kid's room rows, and the one-shot move-in vignette. */
+  const [houseOpen, setHouseOpen] = useState(false);
+  const [houseRooms, setHouseRooms] = useState<OutfitItem[]>([]);
+  const [houseInv, setHouseInv] = useState<InventoryItem[]>([]);
+  const [houseBusy, setHouseBusy] = useState<string | null>(null);
+  const [movingIn, setMovingIn] = useState<string | null>(null);
+  const [moveInStill, setMoveInStill] = useState(false);
+  const [moveInName, setMoveInName] = useState('');
 
   const pet = me?.activePet ?? null;
   const balances = me?.balances;
@@ -134,6 +147,140 @@ export function HomeScreen(props: HomeScreenProps) {
       pets: prev.pets.map((p) => (p.id === prev.activePet?.id ? { ...p, ...patch } : p))
     }));
   };
+
+  /* ---------------------------------------------------------------- houses
+     Item 12d. The house art and the equip path already existed; what was missing was a surface a
+     kid would find and a reason to believe the purchase landed. Three things live here:
+       - the catalogue comes from the server (`/outfits` + `/inventory`), never a client copy;
+       - one tap on a room wears it (`/inventory/:id/equip`, optimistic `houseSlug`);
+       - the 1600ms move-in vignette plays ONCE per house per device (`kc.houseSeen.<slug>`).
+     A house bought in the Shop is auto-equipped server-side and leaves `kc.housePending` in
+     sessionStorage, so Home plays the vignette when the kid lands back on it. */
+
+  const houseDefault = getHouse(null);
+
+  const loadRooms = async () => {
+    try {
+      const [catalogue, inv] = await Promise.all([api.outfits(), api.inventory()]);
+      setHouseRooms(catalogue.filter((o) => o.category === 'house'));
+      setHouseInv(inv.filter((i) => i.slot === 'room' || i.category === 'house'));
+    } catch {
+      /* The sheet falls back to the rooms it has + the Shop link. It never invents a row. */
+    }
+  };
+
+  useEffect(() => {
+    if (me) void loadRooms();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [me?.user.id]);
+
+  const houseOptions = useMemo<HouseOption[]>(() => {
+    const worn = pet?.houseSlug ?? null;
+    const rows: HouseOption[] = [
+      {
+        slug: houseDefault.slug,
+        name: houseDefault.name,
+        priceSc: 0,
+        owned: true,
+        wearing: !worn || worn === houseDefault.slug,
+        inventoryId: null
+      }
+    ];
+    for (const room of houseRooms) {
+      const inv = houseInv.find((i) => i.outfitId === room.id || i.name === room.name);
+      rows.push({
+        slug: room.slug,
+        name: room.name,
+        priceSc: room.priceSc ?? 0,
+        owned: Boolean(room.owned || inv),
+        wearing: worn === room.slug,
+        inventoryId: inv?.id ?? null
+      });
+    }
+    return rows;
+  }, [houseRooms, houseInv, pet?.houseSlug, houseDefault.slug, houseDefault.name]);
+
+  const currentHouseName = useMemo(() => {
+    const equipped = houseOptions.find((h) => h.wearing && h.slug !== houseDefault.slug);
+    return equipped?.name ?? houseDefault.name;
+  }, [houseOptions, houseDefault.slug, houseDefault.name]);
+
+  const startMoveIn = (slug: string, name: string) => {
+    if (!slug || slug === houseDefault.slug) return;
+    let seen = false;
+    try {
+      seen = window.localStorage.getItem(`kc.houseSeen.${slug}`) === '1';
+    } catch {
+      /* private mode: it may replay, which is the harmless direction to fail in */
+    }
+    if (seen) return;
+    setMoveInName(name);
+    setMoveInStill(prefersReducedMotion());
+    setMovingIn(slug);
+  };
+
+  const endMoveIn = () => {
+    if (movingIn) {
+      try {
+        window.localStorage.setItem(`kc.houseSeen.${movingIn}`, '1');
+      } catch {
+        /* ignore */
+      }
+    }
+    setMovingIn(null);
+  };
+
+  const pickHouse = async (house: HouseOption) => {
+    if (!pet || houseBusy || house.wearing) {
+      if (house.wearing) setHouseOpen(false);
+      return;
+    }
+    primeAudio();
+    const previous = pet.houseSlug ?? null;
+    setHouseBusy(house.slug);
+    updatePet({ houseSlug: house.slug === houseDefault.slug ? null : house.slug });
+
+    try {
+      if (house.slug === houseDefault.slug) {
+        const wearing = houseInv.find((i) => i.equipped && i.targetId === pet.id);
+        if (wearing) await api.unequip(wearing.id);
+      } else if (house.inventoryId) {
+        await api.equip(house.inventoryId, 'pet', pet.id);
+      } else {
+        throw new Error('That room is not in your inventory yet.');
+      }
+      playSound('approve');
+      setHouseOpen(false);
+      startMoveIn(house.slug, house.name);
+      void hook.refresh();
+      void loadRooms();
+    } catch (err) {
+      // Never leave the kid looking at a room the server rejected.
+      updatePet({ houseSlug: previous });
+      push(kidCopy(errorMessage(err), "That room didn't stick. Try again?"), 'warn');
+      playSound('error');
+    } finally {
+      setHouseBusy(null);
+    }
+  };
+
+  // A house bought in the Shop: the server already wore it, so Home only has to show it off.
+  useEffect(() => {
+    if (!me || !pet) return;
+    let pending: string | null = null;
+    try {
+      pending = window.sessionStorage.getItem('kc.housePending');
+      if (pending) window.sessionStorage.removeItem('kc.housePending');
+    } catch {
+      /* ignore */
+    }
+    if (!pending) return;
+    updatePet({ houseSlug: pending });
+    const name = houseRooms.find((h) => h.slug === pending)?.name ?? getHouse(pending).name;
+    void hook.refresh();
+    startMoveIn(pending, name);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [me?.user.id, pet?.id]);
 
   useEffect(() => {
     if (!me || me.unreadNotifications < 1) return;
@@ -584,7 +731,35 @@ export function HomeScreen(props: HomeScreenProps) {
           </div>
 
           {/* Pet hero */}
-          <section class={cn('kc-hero', pet.isSkeleton && 'is-skeleton')} aria-label={`${pet.name}, ${STAGE_LABEL[pet.stage] ?? pet.stage} stage`}>
+          <section
+            class={cn(
+              'kc-hero',
+              pet.isSkeleton && 'is-skeleton',
+              movingIn && (moveInStill ? 'is-movein-still' : 'is-movein')
+            )}
+            aria-label={`${pet.name}, ${STAGE_LABEL[pet.stage] ?? pet.stage} stage`}
+          >
+            {/* The room is a thing you own, so it is named on the hero, not buried in the Closet. */}
+            <div class="kc-hero__placard">
+              <span class="kc-hero__room" data-testid="room-plaque">
+                <span aria-hidden="true">🏠</span> {currentHouseName}
+              </span>
+              <button
+                type="button"
+                class="kc-hero__change"
+                data-testid="house-change"
+                aria-label={`${currentHouseName}. ${currentHouseName === houseDefault.name ? 'Pick a home for your pet' : 'Change your pet\u2019s home'}`}
+                onClick={() => {
+                  primeAudio();
+                  playSound('tap');
+                  setHouseOpen(true);
+                  void loadRooms();
+                }}
+              >
+                {currentHouseName === houseDefault.name ? 'Make it yours' : 'Change'}
+              </button>
+            </div>
+
             <div class="kc-hero__top">
               <div class="kc-hero__name">
                 <h2>
@@ -627,6 +802,37 @@ export function HomeScreen(props: HomeScreenProps) {
                 onTap={() => { updatePet({ mood: 'happy' }); setBubbleOpen(true); }}
                 onRub={() => updatePet({ mood: 'happy' })}
               />
+            </div>
+
+            {/* Dress up + homes: the two things a kid changes about their pet, on the first screen. */}
+            <div class="kc-hero__actions">
+              <button
+                type="button"
+                class="kc-hero__act"
+                data-testid="home-dressup"
+                onClick={() => {
+                  primeAudio();
+                  playSound('tap');
+                  props.onOpenCloset?.();
+                }}
+                aria-label={`Dress up ${pet.name}`}
+              >
+                <span aria-hidden="true">🎩</span> Dress up
+              </button>
+              <button
+                type="button"
+                class="kc-hero__act"
+                data-testid="home-houses"
+                onClick={() => {
+                  primeAudio();
+                  playSound('tap');
+                  setHouseOpen(true);
+                  void loadRooms();
+                }}
+                aria-label="Pick a home for your pet"
+              >
+                <span aria-hidden="true">🏠</span> Homes
+              </button>
             </div>
 
             {bubbleOpen && speech && (
@@ -939,6 +1145,17 @@ export function HomeScreen(props: HomeScreenProps) {
       )}
 
       <ToastStack toasts={toasts} onDismiss={dismiss} />
+
+      <HousePicker
+        open={houseOpen}
+        onClose={() => setHouseOpen(false)}
+        houses={houseOptions}
+        busySlug={houseBusy}
+        onPick={(h) => void pickHouse(h)}
+        onOpenShop={() => props.onOpenStore?.()}
+      />
+
+      {movingIn && <HouseMoveIn slug={movingIn} houseName={moveInName} reduced={moveInStill} onDone={endMoveIn} />}
     </div>
   );
 }

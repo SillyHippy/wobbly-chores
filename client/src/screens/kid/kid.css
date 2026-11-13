@@ -2723,3 +2723,229 @@
 }
 .kc-carebar { grid-template-columns: repeat(5, 1fr); }
 @media (max-width: 420px) { .kc-carebar .kc-care-btn { padding-left: 2px; padding-right: 2px; font-size: 11px; } }
+
+/* ==================================================================== HOUSES (item 12d)
+   The room plaque names the room you own; the picker is one tap from the hero; the move-in
+   vignette is a single 1600ms one-shot that never replays for the same house on this device. */
+
+.kc-hero__placard {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kc-space-2);
+  margin: 0 0 var(--kc-space-1);
+}
+
+.kc-hero__room {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--kc-font-ui);
+  font-size: var(--kc-text-caption);
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  color: var(--kc-text-muted);
+  opacity: 0.7;               /* blueprint §4.2: a plaque, not a headline */
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kc-hero__change {
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: var(--kc-border-width) solid var(--kc-border);
+  background: var(--kc-surface);
+  color: var(--kc-text-muted);
+  font-family: var(--kc-font-ui);
+  font-size: var(--kc-text-micro);
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform var(--kc-dur-fast) var(--kc-ease-spring), background var(--kc-dur-fast) var(--kc-ease-out);
+}
+.kc-hero__change:active { transform: scale(0.96); background: var(--kc-surface-2); }
+
+.kc-hero__actions {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0 0 var(--kc-space-2);
+}
+
+.kc-hero__act {
+  min-height: 44px;              /* the blueprint's 44px floor, both buttons */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: var(--kc-radius-lg);
+  border: var(--kc-border-width) solid var(--kc-border);
+  background: var(--kc-surface);
+  color: var(--kc-text);
+  font-family: var(--kc-font-ui);
+  font-size: var(--kc-text-label);
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: var(--kc-shadow-1);
+  transition: transform var(--kc-dur-fast) var(--kc-ease-spring), background var(--kc-dur-fast) var(--kc-ease-out);
+}
+.kc-hero__act:active { transform: scale(0.97); background: var(--kc-surface-2); }
+
+/* ---- the vignette camera (State C) ---- */
+.kc-hero.is-movein { animation: kc-movein-camera 1600ms var(--kc-ease-out) both; transform-origin: 50% 62%; }
+.kc-hero.is-movein .kc-hero__stage .kc-pi { animation: kc-movein-walk 600ms var(--kc-ease-out) both; }
+
+@keyframes kc-movein-camera {
+  0%   { transform: scale(1); }
+  37.5% { transform: scale(1.12); }   /* 600ms dolly in */
+  62.5% { transform: scale(1.12); }   /* hold while the pet arrives */
+  100% { transform: scale(1); }       /* eased back by 1600ms */
+}
+
+@keyframes kc-movein-walk {
+  0%   { transform: translateX(-90px) rotate(-2deg); opacity: 0.4; }
+  40%  { transform: translateX(-38px) rotate(2deg); opacity: 0.85; }
+  70%  { transform: translateX(-10px) rotate(-1.5deg); opacity: 1; }
+  100% { transform: translateX(0) rotate(0deg); opacity: 1; }
+}
+
+/* Reduced motion: no dolly, no walk — the room cross-fades in over 700ms instead. */
+.kc-hero.is-movein-still { animation: kc-movein-fade 700ms var(--kc-ease-out) both; }
+@keyframes kc-movein-fade { 0% { opacity: 0.55; } 100% { opacity: 1; } }
+
+.kc-movein {
+  position: fixed;
+  inset: 0;
+  z-index: 350;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+  pointer-events: auto;
+}
+.kc-movein.is-still { background: transparent; }
+
+.kc-movein__bubble {
+  position: absolute;
+  top: 30%;
+  left: 50%;
+  transform: translate(-50%, 10px);
+  padding: 10px 16px;
+  border-radius: var(--kc-radius-lg);
+  background: var(--kc-surface);
+  border: var(--kc-border-width) solid var(--kc-border);
+  box-shadow: var(--kc-shadow-2);
+  font-family: var(--kc-font-ui);
+  font-size: var(--kc-text-label);
+  font-weight: 800;
+  color: var(--kc-text);
+  white-space: nowrap;
+  opacity: 0;
+  animation: kc-movein-bubble 320ms var(--kc-ease-spring) 1100ms both;
+}
+
+@keyframes kc-movein-bubble {
+  from { opacity: 0; transform: translate(-50%, 10px) scale(0.9); }
+  to   { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+.kc-movein__hearts {
+  position: absolute;
+  top: 38%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+  pointer-events: none;
+}
+.kc-movein__hearts span {
+  font-size: 22px;
+  opacity: 0;
+  animation: kc-movein-heart 620ms ease-out 1400ms both;
+  animation-delay: calc(1400ms + var(--kc-i) * 45ms);
+}
+@keyframes kc-movein-heart {
+  0%   { opacity: 0; transform: translateY(6px) scale(0.7); }
+  25%  { opacity: 1; transform: translateY(-2px) scale(1.1); }
+  100% { opacity: 0; transform: translateY(-26px) scale(0.9); }
+}
+
+/* ---- "Pick a home" sheet: 3 across, 2 down, one tap wears it ---- */
+.kc-house-sheet {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.kc-house-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 8px;
+  border-radius: var(--kc-radius-lg);
+  border: var(--kc-border-width) solid var(--kc-border);
+  background: var(--kc-surface);
+  cursor: pointer;
+  text-align: left;
+  transition: transform var(--kc-dur-fast) var(--kc-ease-spring), border-color var(--kc-dur-fast) var(--kc-ease-out);
+}
+.kc-house-card:active { transform: scale(0.97); }
+.kc-house-card.is-wearing { border-color: var(--kc-brand); box-shadow: 0 0 0 2px var(--kc-brand-soft); }
+/* An unowned room is never invisible: it keeps its art, its name and its price. */
+.kc-house-card.is-locked { opacity: 0.72; }
+
+.kc-house-thumb {
+  display: block;
+  width: 100%;
+  border-radius: var(--kc-radius-md);
+  overflow: hidden;
+  background: var(--kc-surface-2);
+}
+.kc-house-thumb svg { display: block; }
+
+.kc-house-card__name {
+  font-family: var(--kc-font-ui);
+  font-size: var(--kc-text-micro);
+  font-weight: 800;
+  color: var(--kc-text);
+  line-height: 1.15;
+}
+
+.kc-house-card__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  background: var(--kc-surface-2);
+  color: var(--kc-text-muted);
+}
+.kc-house-card__chip.is-wearing { background: var(--kc-accent-mint-soft); color: var(--kc-text); }
+.kc-house-card__chip.is-price { background: var(--kc-surface-2); color: var(--kc-text-subtle); }
+
+.kc-house-sheet__empty,
+.kc-house-sheet__hint {
+  margin: 0;
+  font-size: var(--kc-text-caption);
+  color: var(--kc-text-subtle);
+  text-align: center;
+}
+.kc-house-sheet__hint { margin-top: 10px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .kc-hero.is-movein { animation: kc-movein-fade 700ms linear both; }
+  .kc-hero.is-movein .kc-hero__stage .kc-pi { animation: none; }
+  .kc-movein__bubble,
+  .kc-movein__hearts span { animation: none; opacity: 1; }
+  .kc-movein__hearts { display: none; }
+}

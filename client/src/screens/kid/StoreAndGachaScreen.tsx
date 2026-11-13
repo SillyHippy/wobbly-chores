@@ -441,6 +441,15 @@ function ShopTab(props: { me: MePayload | null; push: (m: string, tone?: 'succes
       const res = await api.redeemPrize(prize.id, `Bought ${prize.name}`);
       props.push(res.granted ? `${prize.name} is yours — go wear it!` : 'Request sent! A grown-up will hand it over.', 'success');
       playSound(res.granted ? 'coin' : 'approve');
+      // A house is auto-worn server-side; Home plays the move-in vignette the moment the kid is
+      // back on it. sessionStorage (not localStorage): it belongs to this visit, not this device.
+      if (res.granted && prize.category === 'house' && prize.slug) {
+        try {
+          window.sessionStorage.setItem('kc.housePending', prize.slug);
+        } catch {
+          /* private mode: the room still changes, the vignette just waits for a re-equip */
+        }
+      }
       props.onRefresh();
       setReloadTick((n) => n + 1);
       setConfirmOpen(false);
