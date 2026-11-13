@@ -1,8 +1,8 @@
-// Store — Card Machine, Digital Closet & Houses, Real-Life + Cashout.
+// Store — Card Machine (paid draw + tickets; the FREE daily draw starts from Home), Shop (outfits, houses, pet treats), Real-Life + Cashout.
 // The gacha is quarantined from chore pay: odds always visible, pity always visible,
 // SKIP always available, and nothing here costs real money.
 
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import './kid.css';
 import {
   api,
@@ -40,7 +40,7 @@ import {
   ToastStack
 } from './ui';
 
-type StoreTab = 'draw' | 'closet' | 'real';
+type StoreTab = 'draw' | 'shop' | 'real';
 
 const RARITY_LABEL: Record<string, string> = { white: 'Common', blue: 'Rare', gold: 'Epic', purple: 'Mythic' };
 const RARITY_EMOJI: Record<string, string> = { white: '⚪', blue: '🔵', gold: '🟡', purple: '🟣' };
@@ -48,6 +48,9 @@ const RARITY_EMOJI: Record<string, string> = { white: '⚪', blue: '🔵', gold:
 export interface StoreAndGachaScreenProps {
   me?: MePayload | null;
   initialTab?: StoreTab;
+  /** Set when Home's Daily draw card sent the kid here: run the free daily draw once and reveal it. */
+  autoDailyDraw?: boolean;
+  onAutoDailyDrawStarted?: () => void;
   onBack?: () => void;
   onOpenCloset?: () => void;
   class?: string;
@@ -97,13 +100,21 @@ export function StoreAndGachaScreen(props: StoreAndGachaScreenProps) {
             }}
             options={[
               { value: 'draw', label: 'Card Machine', emoji: '🎴' },
-              { value: 'closet', label: 'Closet', emoji: '🎩' },
+              { value: 'shop', label: 'Shop', emoji: '🛍️' },
               { value: 'real', label: 'Real-Life', emoji: '🎁' }
             ]}
           />
 
-          {tab === 'draw' && <DrawTab me={me} onBalance={(sc) => hook.patch((m) => ({ ...m, balances: { ...m.balances, scBalance: sc } }))} push={push} />}
-          {tab === 'closet' && <ClosetTab me={me} push={push} onRefresh={() => void hook.refresh()} />}
+          {tab === 'draw' && (
+            <DrawTab
+              me={me}
+              onBalance={(sc) => hook.patch((m) => ({ ...m, balances: { ...m.balances, scBalance: sc } }))}
+              push={push}
+              autoDaily={Boolean(props.autoDailyDraw)}
+              onAutoDailyStarted={props.onAutoDailyDrawStarted}
+            />
+          )}
+          {tab === 'shop' && <ShopTab me={me} push={push} onRefresh={() => void hook.refresh()} />}
           {tab === 'real' && <RealTab me={me} push={push} onRefresh={() => void hook.refresh()} />}
         </div>
       </div>
@@ -115,7 +126,13 @@ export function StoreAndGachaScreen(props: StoreAndGachaScreenProps) {
 
 /* ================================================================= draw tab */
 
-function DrawTab(props: { me: MePayload | null; onBalance: (sc: number) => void; push: (m: string, tone?: 'success' | 'info' | 'warn') => void }) {
+function DrawTab(props: {
+  me: MePayload | null;
+  onBalance: (sc: number) => void;
+  push: (m: string, tone?: 'success' | 'info' | 'warn') => void;
+  autoDaily?: boolean;
+  onAutoDailyStarted?: () => void;
+}) {
   const online = useOnline();
   const [state, setState] = useState<DrawState | null>(null);
   const [odds, setOdds] = useState<DrawOdds>(DEFAULT_ODDS);
@@ -192,6 +209,15 @@ function DrawTab(props: { me: MePayload | null; onBalance: (sc: number) => void;
     }
   };
 
+  /* Home -> "Draw now": run the free daily draw exactly once, then play the reveal here. */
+  const autoRan = useRef(false);
+  useEffect(() => {
+    if (!props.autoDaily || autoRan.current) return;
+    autoRan.current = true;
+    props.onAutoDailyStarted?.();
+    void doDraw('daily');
+  }, [props.autoDaily]);
+
   const skip = () => {
     if (phase !== 'spinning') return;
     setSkipped(true);
@@ -241,15 +267,10 @@ function DrawTab(props: { me: MePayload | null; onBalance: (sc: number) => void;
         ) : (
           <>
             <div class="kc-gacha__actions">
-              <Button
-                full
-                size="xl"
-                onClick={() => void doDraw('daily')}
-                disabled={busy || !online || (state ? state.dailyFree.remaining < 1 : false)}
-                loading={busy && phase === 'spinning'}
-              >
-                {state && state.dailyFree.remaining < 1 ? 'Free draw used today' : 'SPIN · FREE'}
-              </Button>
+              {/* The FREE daily draw starts from the Daily draw card on Home (it reveals here). */}
+              <p style={{ margin: 0, textAlign: 'center', fontSize: 'var(--kc-text-caption)', color: 'var(--kc-text-muted)' }} data-testid="store-free-draw-note">
+                {state && state.dailyFree.remaining < 1 ? 'Today’s free draw is used.' : 'Your free daily draw is on the Home screen.'}
+              </p>
               <div class="kc-row" style={{ gap: '8px' }}>
                 <Button
                   full
@@ -352,7 +373,7 @@ function RevealCard(props: { result: DrawResult; onClose: () => void; onAgain?: 
   );
 }
 
-/* ================================================================ closet tab */
+/* ================================================================== shop tab */
 
 const SHOP_FILTERS: Array<{ key: string; label: string }> = [
   { key: 'all', label: 'All' },
@@ -371,7 +392,7 @@ function filterOf(p: Prize): string {
   return p.kind === 'cosmetic' ? p.category ?? 'perk' : 'perk';
 }
 
-function ClosetTab(props: { me: MePayload | null; push: (m: string, tone?: 'success' | 'info' | 'warn') => void; onRefresh: () => void }) {
+function ShopTab(props: { me: MePayload | null; push: (m: string, tone?: 'success' | 'info' | 'warn') => void; onRefresh: () => void }) {
   // Only what the server returns. Never an invented catalogue: loading and failure are shown honestly.
   const [prizes, setPrizes] = useState<Prize[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -453,7 +474,7 @@ function ClosetTab(props: { me: MePayload | null; push: (m: string, tone?: 'succ
       </Card>
 
       {loadFailed && (
-        <div class="kc-banner" data-testid="closet-load-error">
+        <div class="kc-banner" data-testid="shop-load-error">
           <span class="kc-banner__emoji" aria-hidden="true">📡</span>
           <div>
             <strong>Couldn't load the shop</strong>

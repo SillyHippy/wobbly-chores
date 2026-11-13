@@ -479,7 +479,7 @@ export function PrizesAndNudgesTab({ query }: { query: string }) {
           <Card class="wc-budget">
             <div>
               <h2>Prize liabilities</h2>
-              <p>{outstanding} SC outstanding ≈ {moneyFromPoints(outstanding, settings.pointsPerDollar)} · kids earn ≈ 95 SC/day</p>
+              <p>{outstanding} SC outstanding ≈ {moneyFromPoints(outstanding, settings.pointsPerDollar)}</p>
             </div>
             <div class="wc-budget__hint">
               <span>Cash rate</span>
@@ -514,7 +514,6 @@ export function PrizesAndNudgesTab({ query }: { query: string }) {
                     <div class="wc-prize__price">
                       <strong class="wc-num">{prize.priceSc.toLocaleString()}</strong>
                       <span>SC · ≈ {moneyFromPoints(prize.priceSc, settings.pointsPerDollar)}</span>
-                      <span class="wc-muted wc-small">≈ {Math.max(1, Math.round(prize.priceSc / 95))} days of chores</span>
                     </div>
                   </div>
                   <div class="wc-prize__actions">
@@ -808,7 +807,7 @@ function PrizeEditorSheet({
         <DollarSign size={16} />
         <div>
           <strong>{moneyFromPoints(draft.priceSc, pointsPerDollar)}</strong>
-          <span>≈ {Math.max(1, Math.round(draft.priceSc / 95))} days of chores at 95 SC/day · {pointsPerDollar} pts = $1</span>
+          <span>{pointsPerDollar} pts = $1 · priced in Store Coins at your cash rate</span>
         </div>
       </div>
 

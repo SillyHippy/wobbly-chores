@@ -1036,3 +1036,21 @@ export function Highlight({ text, query }: { text: string; query?: string }) {
     </>
   );
 }
+
+/** Status line for the room picker: labeled sample fallback (server unreachable) or a real load error. */
+export function RoomsStatus({ fallback, error, onRetry }: { fallback: boolean; error: string | null; onRetry?: () => void }) {
+  if (error) return <LoadError what="rooms" message={error} onRetry={onRetry} />;
+  if (!fallback) return null;
+  return (
+    <div class="wc-note wc-note--preview" role="status" data-testid="rooms-fallback">
+      <p>
+        <strong>Sample room list.</strong> The server could not be reached, so these rooms are placeholders, not your household's rooms.
+      </p>
+      {onRetry ? (
+        <Btn size="sm" onClick={onRetry}>
+          Retry
+        </Btn>
+      ) : null}
+    </div>
+  );
+}

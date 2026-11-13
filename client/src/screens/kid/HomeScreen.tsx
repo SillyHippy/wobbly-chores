@@ -44,6 +44,7 @@ import {
 import { SecretCodeModal } from './SecretCodeModal';
 import { PetChatModal } from './PetChatModal';
 import { RemindersCard } from './RemindersScreen';
+import { DailyDrawCard } from './DailyDrawCard';
 
 const STAGE_LABEL: Record<string, string> = { baby: 'Baby', teen: 'Teen', adult: 'Adult', elite: 'Elite' };
 
@@ -63,6 +64,8 @@ export interface HomeScreenProps {
   onOpenJobBoard?: () => void;
   onOpenChores?: () => void;
   onOpenStore?: () => void;
+  /** Free daily draw: opens the Card Machine and runs the draw there (reveal lives in the store). */
+  onOpenDailyDraw?: () => void;
   onOpenCloset?: () => void;
   onOpenReminders?: () => void;
   onOpenChat?: () => void;
@@ -751,6 +754,11 @@ export function HomeScreen(props: HomeScreenProps) {
                 );
               })}
             </div>
+          </section>
+
+          {/* Free daily draw (moved here from the Card Machine; paid draws + tickets stay in the store) */}
+          <section aria-label="Daily draw">
+            <DailyDrawCard onDraw={props.onOpenDailyDraw ?? props.onOpenStore} />
           </section>
 
           {/* Reminders (server-computed due state, per-day done ticks) */}

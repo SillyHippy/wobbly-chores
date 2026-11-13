@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'preact/hooks';
+import { useCallback, useEffect, useMemo, useState } from 'preact/hooks';
 import {
   ArrowDown,
   ArrowUp,
@@ -13,8 +13,8 @@ import {
 } from 'lucide-preact';
 import { errorMessage } from './api';
 import { useAdmin } from './context';
-import { demoChores, demoRooms, HOUSEHOLD_EMOJIS } from './demo';
-import { useAsync } from './hooks';
+import { demoChores, HOUSEHOLD_EMOJIS } from './demo';
+import { useAsync, useRooms } from './hooks';
 import type { AdminChore, RepeatPolicy, RoomOption } from './types';
 import {
   Badge,
@@ -34,11 +34,10 @@ import {
   TextField,
   Toggle,
   useToast,
-  LoadError
+  LoadError,
+  RoomsStatus
 } from './ui';
 import { cls, uid } from './utils';
-
-const ROOM_FALLBACK: RoomOption[] = demoRooms;
 
 const REPEAT_OPTIONS: Array<{ value: RepeatPolicy; label: string }> = [
   { value: 'daily', label: 'Every day' },
@@ -54,13 +53,14 @@ interface ValidationIssue {
 }
 
 function blankChore(rooms: RoomOption[]): AdminChore {
-  const room = rooms[0] ?? ROOM_FALLBACK[0];
+  // Rooms come from GET /api/v1/rooms; until they load the draft has no room yet.
+  const room = rooms[0];
   return {
     id: '',
     title: '',
     emoji: '🧹',
-    roomTag: room.roomTag,
-    roomName: room.name,
+    roomTag: room?.roomTag ?? '',
+    roomName: room?.name ?? '',
     pointsBase: 20,
     deepCleanBonus: 0,
     deepCleanEnabled: false,
@@ -114,12 +114,19 @@ export function ChoreManagerTab({ query }: { query: string }) {
     demoChores
   );
 
-  const [rooms] = useState<RoomOption[]>(ROOM_FALLBACK);
+  const roomsState = useRooms(api);
+  const rooms = roomsState.rooms;
   const [roomFilter, setRoomFilter] = useState('all');
   const [localQuery, setLocalQuery] = useState('');
   const [editor, setEditor] = useState<{ mode: 'new' | 'edit'; draft: AdminChore } | null>(null);
   const [batchOpen, setBatchOpen] = useState(false);
   const [archiveFor, setArchiveFor] = useState<AdminChore | null>(null);
+
+  /* A draft opened before the rooms arrived gets the first real room once they do. */
+  useEffect(() => {
+    if (!editor || editor.draft.roomTag || !rooms.length) return;
+    setEditor({ ...editor, draft: { ...editor.draft, roomTag: rooms[0].roomTag, roomName: rooms[0].name } });
+  }, [editor, rooms]);
 
   const isDemo = demo || demoMode;
   const chores = data ?? [];
@@ -381,6 +388,7 @@ export function ChoreManagerTab({ query }: { query: string }) {
         <SearchInput value={localQuery} onInput={setLocalQuery} placeholder="Find a chore" />
       </div>
 
+      <RoomsStatus fallback={roomsState.fallback} error={roomsState.error} onRetry={roomsState.reload} />
       {loadError ? <LoadError what="chores" message={loadError} onRetry={reload} /> : null}
 
       {loading && !chores.length ? <div class="wc-skeleton wc-skeleton--list" /> : null}

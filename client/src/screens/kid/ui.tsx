@@ -79,13 +79,14 @@ export interface ButtonProps {
   class?: string;
   ariaLabel?: string;
   title?: string;
+  testId?: string;
   onClick?: (e: MouseEvent) => void;
 }
 
 export function Button(props: ButtonProps) {
   const {
     children, variant = 'primary', size = 'md', full, disabled, loading, type = 'button',
-    class: klass, ariaLabel, title, onClick
+    class: klass, ariaLabel, title, testId, onClick
   } = props;
   const handle = (e: MouseEvent) => {
     if (disabled || loading) return;
@@ -100,6 +101,7 @@ export function Button(props: ButtonProps) {
       disabled={disabled || loading}
       aria-label={ariaLabel}
       title={title}
+      data-testid={testId}
       onClick={handle}
     >
       {loading ? <span class="kc-btn__spinner" aria-hidden="true" /> : children}
@@ -336,7 +338,7 @@ export function PetThumb(props: { pet?: PetSummary | null; speciesSlug?: string 
 
 export function Celebration(props: {
   show: boolean;
-  kind?: 'approval' | 'code' | 'evolve' | 'draw' | 'checkin';
+  kind?: 'approval' | 'code' | 'evolve' | 'draw' | 'checkin' | 'claim';
   title?: string;
   subtitle?: string;
   emoji?: string;
@@ -372,9 +374,9 @@ export function Celebration(props: {
   );
 }
 
-function FallbackCelebration(props: { title?: string; subtitle?: string; emoji?: string; coins?: number; ep?: number; onDone?: () => void; onSkip?: () => void }) {
+function FallbackCelebration(props: { kind?: string; title?: string; subtitle?: string; emoji?: string; coins?: number; ep?: number; onDone?: () => void; onSkip?: () => void }) {
   return (
-    <div class="kc-celebration-fallback" role="dialog" aria-modal="true">
+    <div class="kc-celebration-fallback" role="dialog" aria-modal="true" data-testid="celebration" data-kind={props.kind ?? 'approval'}>
       <ConfettiBurst count={54} />
       <div class="kc-celebration-fallback__card">
         <div class="kc-celebration-fallback__emoji">{props.emoji ?? '🎉'}</div>
@@ -382,7 +384,7 @@ function FallbackCelebration(props: { title?: string; subtitle?: string; emoji?:
         {props.subtitle && <p>{props.subtitle}</p>}
         {typeof props.coins === 'number' && <div class="kc-celebration-fallback__award">+{props.coins} 🪙</div>}
         {typeof props.ep === 'number' && <div class="kc-celebration-fallback__award">+{props.ep} ✨</div>}
-        <Button full size="lg" onClick={props.onSkip ?? props.onDone}>Keep going</Button>
+        <Button full size="lg" testId="celebration-skip" onClick={props.onSkip ?? props.onDone}>Keep going</Button>
       </div>
     </div>
   );

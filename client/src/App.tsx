@@ -24,6 +24,7 @@ import {
 import { AdminDashboard, createAdminApi } from './screens/admin';
 import { SignedOutScreen } from './screens/auth/SignedOutScreen';
 import { canSeeAdmin, isJoinHash, resolveTab, visibleTabs } from './lib/roles';
+import { wantsDailyDraw } from './lib/deeplink';
 import { ForcePinChange } from './screens/kid/ForcePinChange';
 import type { AdminUser } from './screens/admin';
 
@@ -155,6 +156,7 @@ function Splash() {
 export default function App() {
   const session = useSession();
   const [tab, setTab] = useState<Tab>(tabFromHash);
+  const [autoDailyDraw, setAutoDailyDraw] = useState<boolean>(() => wantsDailyDraw(window.location.hash));
   const [onboarding, setOnboarding] = useState(false);
   const [booted, setBooted] = useState(false);
 
@@ -291,7 +293,16 @@ export default function App() {
       />
     );
   } else if (tab === 'store') {
-    screen = <StoreAndGachaScreen me={me.me} onBack={() => navigate('home')} onOpenCloset={() => navigate('closet')} />;
+    screen = (
+      <StoreAndGachaScreen
+        me={me.me}
+        initialTab="draw"
+        autoDailyDraw={autoDailyDraw}
+        onAutoDailyDrawStarted={() => setAutoDailyDraw(false)}
+        onBack={() => navigate('home')}
+        onOpenCloset={() => navigate('closet')}
+      />
+    );
   } else if (tab === 'reminders') {
     screen = (
       <RemindersScreen
@@ -317,6 +328,10 @@ export default function App() {
         onOpenJobBoard={() => navigate('jobs')}
         onOpenChores={() => navigate('jobs')}
         onOpenStore={() => navigate('store')}
+        onOpenDailyDraw={() => {
+          setAutoDailyDraw(true);
+          navigate('store');
+        }}
         onOpenCloset={() => navigate('closet')}
         onOpenReminders={() => navigate('reminders')}
         onNeedsOnboarding={() => setOnboarding(true)}

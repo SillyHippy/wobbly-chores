@@ -7,7 +7,7 @@ import { queueClaim } from '../../lib/db-offline';
 import { cn, formatNumber, kidCopy, minutesLabel } from '../../lib/format';
 import { playSound, primeAudio } from '../../lib/sound';
 import { useOnline } from '../../lib/use-kid-data';
-import { Button, Card, Glyph, Pill, Sheet } from './ui';
+import { Button, Card, Celebration, Glyph, Pill, Sheet } from './ui';
 
 export interface ChoreDetailModalProps {
   open: boolean;
@@ -28,6 +28,8 @@ export function ChoreDetailModal(props: ChoreDetailModalProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState<'queued' | 'pending' | null>(null);
+  // Check-off celebration beat (skippable, auto-advances). Fires for queued offline claims too.
+  const [celebrating, setCelebrating] = useState<'queued' | 'pending' | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -37,6 +39,7 @@ export function ChoreDetailModal(props: ChoreDetailModalProps) {
     setFocusOpen(Boolean(props.startInFocus));
     setError(null);
     setSubmitted(null);
+    setCelebrating(null);
   }, [open, chore?.id, props.startInFocus]);
 
   const required = useMemo(() => (chore?.checklist ?? []).filter((c) => c.isRequired), [chore]);
@@ -82,18 +85,21 @@ export function ChoreDetailModal(props: ChoreDetailModalProps) {
       if (!online) {
         await queueClaim(chore.title, { ...payload, createdOffline: true });
         setSubmitted('queued');
+        setCelebrating('queued');
         playSound('step');
         onSubmitted?.(chore, null, true);
         return;
       }
       const res = await api.submitClaim(payload);
       setSubmitted('pending');
+      setCelebrating('pending');
       playSound('whoosh');
       onSubmitted?.(chore, res, false);
     } catch (err) {
       if (isOffline(err)) {
         await queueClaim(chore.title, { ...payload, createdOffline: true });
         setSubmitted('queued');
+        setCelebrating('queued');
         onSubmitted?.(chore, null, true);
       } else {
         setError(kidCopy(errorMessage(err), "That didn't send. Try again in a sec."));
@@ -299,6 +305,21 @@ export function ChoreDetailModal(props: ChoreDetailModalProps) {
           onFinish={finishFocus}
         />
       )}
+
+      {/* Check-off beat: the claim is sent (or safely queued on this phone), not yet paid,
+          so no coins are shown here. Skippable and it auto-advances. */}
+      <Celebration
+        show={Boolean(celebrating)}
+        kind="claim"
+        emoji="✅"
+        title="Checked off!"
+        subtitle={
+          celebrating === 'queued'
+            ? "Saved on this phone. It sends by itself when you're back online, then a grown-up checks it."
+            : 'Sent to a grown-up to check. Your points land when it is approved.'
+        }
+        onDone={() => setCelebrating(null)}
+      />
     </>
   );
 }

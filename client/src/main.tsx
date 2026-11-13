@@ -2,6 +2,8 @@
 // in production builds only (the SW caches the shell; dev keeps Vite HMR clean).
 import { render } from 'preact';
 import App from './App';
+// Self-hosted fonts (bundled + hashed by Vite) so the CSP can stay 'self'-only: no third-party font hosts.
+import './fonts';
 import './tokens.css';
 import './screens/kid/kid.css';
 

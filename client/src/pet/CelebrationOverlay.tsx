@@ -1,7 +1,8 @@
 /* ==========================================================================
    CelebrationOverlay.tsx — the full-screen "you did it" moment.
 
-   Used for approvals, secret codes, evolution, gacha draws and check-ins.
+   Used for approvals, chore check-offs (claim submit, online or queued offline),
+   secret codes, evolution, gacha draws and check-ins.
    Reuses the shared confetti + celebration card styles from kid.css so the
    overlay matches the screens; the only thing it adds is the pet art.
    ========================================================================== */
@@ -10,7 +11,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { PetSummary } from '../lib/types';
 import { PetStage } from './PetStage';
 
-export type CelebrationKind = 'approval' | 'code' | 'evolve' | 'draw' | 'checkin';
+export type CelebrationKind = 'approval' | 'code' | 'evolve' | 'draw' | 'checkin' | 'claim';
 
 export interface CelebrationOverlayProps {
   show?: boolean;
@@ -44,7 +45,8 @@ const COPY: Record<CelebrationKind, { emoji: string; title: string }> = {
   code: { emoji: '🔑', title: 'Secret code!' },
   evolve: { emoji: '✨', title: 'Evolution!' },
   draw: { emoji: '🎁', title: 'You pulled…' },
-  checkin: { emoji: '🔥', title: 'Checked in!' }
+  checkin: { emoji: '🔥', title: 'Checked in!' },
+  claim: { emoji: '✅', title: 'Checked off!' }
 };
 
 export function CelebrationOverlay(props: CelebrationOverlayProps) {
@@ -86,7 +88,7 @@ export function CelebrationOverlay(props: CelebrationOverlayProps) {
   const fallback = COPY[kind];
 
   return (
-    <div class="kc-celebration-fallback" role="dialog" aria-modal="true" aria-label={props.title ?? fallback.title}>
+    <div class="kc-celebration-fallback" role="dialog" aria-modal="true" aria-label={props.title ?? fallback.title} data-testid="celebration" data-kind={kind}>
       <div class="kc-confetti" aria-hidden="true">
         {pieces.map((p) => (
           <span
@@ -119,7 +121,7 @@ export function CelebrationOverlay(props: CelebrationOverlayProps) {
         {typeof coins === 'number' && coins !== 0 && <div class="kc-celebration-fallback__award">+{coins} 🪙</div>}
         {typeof props.ep === 'number' && props.ep !== 0 && <div class="kc-celebration-fallback__award">+{props.ep} ✨</div>}
         {skip && (
-          <button type="button" class="kc-btn kc-btn--full kc-btn--lg" onClick={() => skip()}>
+          <button type="button" class="kc-btn kc-btn--full kc-btn--lg" data-testid="celebration-skip" onClick={() => skip()}>
             Keep going
           </button>
         )}

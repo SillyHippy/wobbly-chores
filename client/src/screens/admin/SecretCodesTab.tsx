@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'preact/hooks';
+import { useCallback, useEffect, useMemo, useState } from 'preact/hooks';
 import {
   CalendarClock,
   Check,
@@ -14,8 +14,8 @@ import {
 } from 'lucide-preact';
 import { errorMessage } from './api';
 import { useAdmin } from './context';
-import { demoCodes, demoRooms } from './demo';
-import { useAsync } from './hooks';
+import { demoCodes } from './demo';
+import { useAsync, useRooms } from './hooks';
 import type { CodeMode, CodeStatus, RoomOption, SecretCode } from './types';
 import {
   Badge,
@@ -36,7 +36,8 @@ import {
   TextField,
   Toggle,
   useToast,
-  LoadError
+  LoadError,
+  RoomsStatus
 } from './ui';
 import {
   ambiguousChars,
@@ -110,6 +111,7 @@ function modeCopy(mode: CodeMode): string {
 export function SecretCodesTab({ query }: { query: string }) {
   const { api, demo, requestStepUp, settings } = useAdmin();
   const toast = useToast();
+  const roomsState = useRooms(api);
 
   const { data, loading, error: loadError, demo: demoMode, reload, setData } = useAsync(
     () => api.get<SecretCode[]>('/admin/codes', { limit: 100 }),
@@ -405,7 +407,10 @@ export function SecretCodesTab({ query }: { query: string }) {
         onCreate={createCode}
         onPrint={(code) => { setComposerOpen(false); setPrintOpen(true); }}
         pointsPerDollar={settings.pointsPerDollar}
-        rooms={demoRooms}
+        rooms={roomsState.rooms}
+        roomsFallback={roomsState.fallback}
+        roomsError={roomsState.error}
+        onRetryRooms={roomsState.reload}
       />
 
       <PrintSheet
@@ -502,7 +507,10 @@ function CodeComposerSheet({
   onCreate,
   onPrint,
   pointsPerDollar,
-  rooms
+  rooms,
+  roomsFallback,
+  roomsError,
+  onRetryRooms
 }: {
   open: boolean;
   onClose: () => void;
@@ -510,8 +518,17 @@ function CodeComposerSheet({
   onPrint: (code: SecretCode) => void;
   pointsPerDollar: number;
   rooms: RoomOption[];
+  roomsFallback: boolean;
+  roomsError: string | null;
+  onRetryRooms: () => void;
 }) {
   const [draft, setDraft] = useState<CodeDraft>(newDraft);
+  /* The draft's room must be one of the household's real rooms (from GET /api/v1/rooms). */
+  useEffect(() => {
+    if (rooms.length && !rooms.some((room) => room.roomTag === draft.roomTag)) {
+      setDraft((current) => ({ ...current, roomTag: rooms[0].roomTag }));
+    }
+  }, [rooms, draft.roomTag]);
   const [created, setCreated] = useState<SecretCode | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -645,6 +662,7 @@ function CodeComposerSheet({
               </Chip>
             ))}
           </div>
+          <RoomsStatus fallback={roomsFallback} error={roomsError} onRetry={onRetryRooms} />
           <div class="wc-grid wc-grid--2">
             <Select
               label="Room"

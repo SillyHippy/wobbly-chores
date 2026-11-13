@@ -421,3 +421,15 @@
 @media (prefers-reduced-motion: reduce) {
   .kc-pressable:active { transform: none; }
 }
+
+/* ---------------------------------------------------------------------------
+   No focus auto-zoom. Pinch-zoom is allowed (no maximum-scale / user-scalable=no),
+   so iOS Safari would zoom into any text control whose font is under 16px when it
+   gets focus. Base: controls default to 16px (browsers default to ~13.3px); any
+   class rule that sets a control's size must keep it >= 16px (checked in E2E).
+   --------------------------------------------------------------------------- */
+input,
+select,
+textarea {
+  font-size: 16px;
+}

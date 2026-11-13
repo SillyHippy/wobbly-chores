@@ -103,6 +103,13 @@
   color: inherit;
 }
 
+/* Text controls never drop under 16px (iOS focus auto-zoom). Larger inherited sizes are kept. */
+.wc-admin input,
+.wc-admin textarea,
+.wc-admin select {
+  font-size: max(16px, 1em);
+}
+
 .wc-admin button {
   cursor: pointer;
   background: none;
@@ -883,7 +890,7 @@
   border: 1px solid var(--a-line-strong);
   background: var(--a-surface);
   color: var(--a-ink);
-  font-size: 14px;
+  font-size: 16px;
   transition: border-color var(--a-dur) var(--a-ease), box-shadow var(--a-dur) var(--a-ease);
 }
 
@@ -1589,7 +1596,7 @@
   border: 0;
   background: none;
   outline: none;
-  font-size: 13px;
+  font-size: 16px;
   color: var(--a-ink);
 }
 
@@ -2418,7 +2425,7 @@
 .wc-listeditor__input {
   min-height: 36px;
   padding: 6px 9px;
-  font-size: 13px;
+  font-size: 16px;
 }
 
 .wc-listeditor__actions {
@@ -2655,7 +2662,7 @@
 
 .wc-batch__input textarea {
   min-height: 150px;
-  font-size: 12.5px;
+  font-size: 16px;
   line-height: 1.55;
 }
 
