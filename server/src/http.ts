@@ -335,7 +335,9 @@ export async function serveStatic(req: Request, url: URL): Promise<Response> {
   const headers: Record<string, string> = {
     'content-type': MIME[extname(file).toLowerCase()] || 'application/octet-stream',
   }
-  if (file.endsWith('index.html')) headers['cache-control'] = 'no-cache'
+  // no-transform on the SPA HTML: the Cloudflare edge would otherwise inject its Web Analytics
+  // beacon (a third-party <script>) into the page, which the self-only CSP blocks (console violation).
+  if (file.endsWith('index.html')) headers['cache-control'] = 'no-cache, no-transform'
   else headers['cache-control'] = 'public, max-age=3600'
 
   if (req.method === 'HEAD') return new Response(null, { headers })

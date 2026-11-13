@@ -117,7 +117,12 @@ describe('security headers on every response', () => {
     tok.joseph = again.json.data.token
   })
   test('SPA HTML, static asset path, deep link fallback, 405, preflight', async () => {
-    expectSecurityHeaders((await call('/')).headers, 'spa /')
+    const spa = await call('/')
+    expectSecurityHeaders(spa.headers, 'spa /')
+    if ((spa.headers.get('content-type') || '').includes('text/html') && spa.text.includes('/assets/')) {
+      // built SPA HTML must not be rewritten at the edge (Cloudflare beacon injection would break the CSP)
+      expect(spa.headers.get('cache-control')).toContain('no-transform')
+    }
     expectSecurityHeaders((await call('/manifest.webmanifest')).headers, 'manifest')
     expectSecurityHeaders((await call('/assets/does-not-exist.js')).headers, 'asset path')
     expectSecurityHeaders((await call('/some/deep/link')).headers, 'deep link')
