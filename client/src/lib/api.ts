@@ -604,6 +604,8 @@ export function normalizePet(raw: Raw): PetSummary {
     stageAdultEp: num(raw.stageAdultEp ?? thresholds.adult, 240),
     stageEliteEp: num(raw.stageEliteEp ?? thresholds.elite, 600),
     hunger: num(raw.hunger, 80),
+    // Server-derived; fall back to hunger so a cached/older payload still shows FULL at 100.
+    full: Boolean(raw.full ?? num(raw.hunger, 80) >= 100),
     mood: (raw.mood as PetSummary['mood']) ?? 'idle',
     isSkeleton: Boolean(raw.isSkeleton ?? raw.skeleton ?? raw.is_skeleton),
     isActive: raw.isActive !== false && raw.active !== false,

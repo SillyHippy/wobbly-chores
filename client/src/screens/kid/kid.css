@@ -278,6 +278,18 @@
 .kc-pill--sc { background: var(--kc-accent-lemon-soft); color: var(--kc-sc-text); border-color: transparent; font-variant-numeric: tabular-nums; }
 .kc-pill--ep { background: var(--kc-accent-grape-soft); color: var(--kc-ep-text); border-color: transparent; font-variant-numeric: tabular-nums; }
 .kc-pill--danger { background: var(--kc-danger-soft); color: var(--kc-danger-text); border-color: transparent; }
+/* FULL: the one state Joe looks for. Gold border per the fullness spec (90-100). */
+.kc-pill--full {
+  background: var(--kc-accent-lemon-soft);
+  color: var(--kc-sc-text);
+  border-color: var(--kc-rarity-gold);
+  border-width: 2px;
+  letter-spacing: var(--kc-tracking-caps);
+  font-size: var(--kc-text-micro);
+  animation: kc-full-pop 260ms var(--kc-ease-spring, ease-out) both;
+}
+@keyframes kc-full-pop { from { transform: scale(0.82); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .kc-pill--full { animation: none; } }
 
 .kc-chip {
   display: inline-flex;

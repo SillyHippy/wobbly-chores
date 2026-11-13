@@ -66,6 +66,8 @@ export interface PetSummary {
   stageAdultEp: number;
   stageEliteEp: number;
   hunger: number;
+  /** Derived from hunger >= 100 server-side; the meter's FULL state reads this, not a round number. */
+  full: boolean;
   mood: PetMood;
   isSkeleton: boolean;
   isActive: boolean;

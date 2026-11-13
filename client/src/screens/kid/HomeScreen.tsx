@@ -170,6 +170,8 @@ export function HomeScreen(props: HomeScreenProps) {
     : 'Top of the ladder. Diamond for the rest of the month.';
 
   const happiness = pet ? Math.round(clamp(20, 100, pet.hunger * 0.68 + (pet.mood === 'happy' || pet.mood === 'celebrating' ? 32 : 16))) : 0;
+  /** FULL is a server-derived state (hunger >= 100); never a locally invented round number. */
+  const isFull = Boolean(pet && (pet.full || pet.hunger >= 100));
 
   const speech = useMemo(() => {
     if (!pet) return '';
@@ -277,19 +279,15 @@ export function HomeScreen(props: HomeScreenProps) {
       push('Free snack is already used today — kibble still works!', 'info');
       return;
     }
-    if (kind === 'feed' && (balances?.scBalance ?? 0) < 5) {
-      push('You need 5 🪙 for kibble. The free snack is on the house.', 'warn');
-      return;
-    }
 
     // sound + the mood reaction (chomp / purr / ball throw) come from PetInteract, instantly and locally
     setReaction((r) => ({ kind: kind === 'play' ? 'ball' : kind, n: (r?.n ?? 0) + 1 }));
 
     const optimisticPet: Partial<PetSummary> =
       kind === 'snack'
-        ? { hunger: clamp(0, 100, pet.hunger + 10), mood: 'happy', freeSnackLeftToday: false }
+        ? { hunger: clamp(0, 100, pet.hunger + 10), full: pet.hunger + 10 >= 100, mood: 'happy', freeSnackLeftToday: false }
         : kind === 'feed'
-          ? { hunger: clamp(0, 100, pet.hunger + 25), mood: 'happy' }
+          ? { hunger: clamp(0, 100, pet.hunger + 100), full: true, mood: 'happy' }
           : { mood: 'happy' };
     updatePet(optimisticPet);
 
@@ -657,10 +655,12 @@ export function HomeScreen(props: HomeScreenProps) {
             </div>
 
             <div class="kc-meters">
-              <div class="kc-meter">
+              <div class={cn('kc-meter', isFull && 'is-full')} data-testid="hunger-meter" data-full={isFull ? 'true' : 'false'}>
                 <span class="kc-meter__icon" aria-hidden="true">🍖</span>
                 <ProgressBar value={pet.hunger} max={100} tone="sc" height={14} label={`Hunger ${pet.hunger} out of 100`} />
-                <span class="kc-meter__label">{hungerLabel(pet.hunger)}</span>
+                <span class="kc-meter__label">
+                  {isFull ? <span class="kc-pill kc-pill--full" data-testid="hunger-full">FULL!</span> : hungerLabel(pet.hunger)}
+                </span>
               </div>
               <div class="kc-meter">
                 <span class="kc-meter__icon" aria-hidden="true">💛</span>
@@ -718,10 +718,11 @@ export function HomeScreen(props: HomeScreenProps) {
                 class="kc-care-btn"
                 onClick={() => void onCare('feed')}
                 disabled={busy === 'care:feed'}
-                aria-label="Feed kibble for 5 store coins"
+                aria-label="Feed your pet a meal — one meal makes them FULL"
+                data-testid="feed-btn"
               >
                 <span class="kc-care-btn__emoji" aria-hidden="true">🍖</span>
-                Kibble · 5🪙
+                {(balances?.scBalance ?? 0) >= 5 ? 'Kibble · 5🪙' : 'Kibble · free'}
               </button>
               <button
                 type="button"
@@ -962,6 +963,7 @@ function pickPetCare(pet: Partial<PetSummary> | undefined): Partial<PetSummary> 
   if (!pet) return {};
   const out: Partial<PetSummary> = {};
   if (pet.hunger != null) out.hunger = pet.hunger;
+  if (pet.full != null) out.full = pet.full;
   if (pet.mood) out.mood = pet.mood;
   if (pet.isSkeleton != null) out.isSkeleton = pet.isSkeleton;
   if (pet.growthEp != null) out.growthEp = pet.growthEp;
@@ -1031,8 +1033,9 @@ function moodDot(mood: PetMood | null, skeleton: boolean): 'happy' | 'hungry' | 
   return 'idle';
 }
 
-function hungerLabel(v: number): string {
-  if (v >= 80) return 'Full';
+export function hungerLabel(v: number): string {
+  if (v >= 90) return 'FULL!';
+  if (v >= 70) return 'Full';
   if (v >= 50) return 'Happy';
   if (v >= 30) return 'A little hungry';
   if (v >= 15) return 'Hungry';

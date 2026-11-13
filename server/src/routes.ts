@@ -1289,25 +1289,31 @@ function careHandler(ctx: Ctx, auth: AuthContext) {
     if (kibble) {
       ctx.db.query('UPDATE inventory SET quantity = quantity - 1, updated_at = ? WHERE id = ?').run(isoNow(), kibble.id)
       usedItem = 'of_food_kibble'
-      hungerDelta = 25
+      hungerDelta = 100
     } else if (gourmet) {
       ctx.db.query('UPDATE inventory SET quantity = quantity - 1, updated_at = ? WHERE id = ?').run(isoNow(), gourmet.id)
       usedItem = 'of_food_gourmet'
-      hungerDelta = 35
+      hungerDelta = 100
     } else {
+      // One meal reaches FULL (the delta is +100, capped at 100 below) — a meal that only
+      // nudges the bar by 25 never produced the FULL state Joe asked for.
+      // A kid with no coins still eats: the meal is free (no ledger row, scSpent 0) instead
+      // of a 409 that reads to a child as "my pet is broken".
       const price = getConfigInt(ctx.db, 'pet.feed_cost_sc', 5)
-      postLedger(ctx.db, {
-        userId: auth.user.id,
-        kind: 'pet_feed',
-        sc: -price,
-        localDay: ctx.localDay,
-        refType: 'pet',
-        refId: pet.id,
-        petId: pet.id,
-        note: 'Pet feed',
-      })
-      scSpent = price
-      hungerDelta = 25
+      if (computeBalances(ctx.db, auth.user.id, ctx.localDay).scBalance >= price) {
+        postLedger(ctx.db, {
+          userId: auth.user.id,
+          kind: 'pet_feed',
+          sc: -price,
+          localDay: ctx.localDay,
+          refType: 'pet',
+          refId: pet.id,
+          petId: pet.id,
+          note: 'Pet feed',
+        })
+        scSpent = price
+      }
+      hungerDelta = 100
     }
     growthGain = 5
     mood = 'celebrating'
@@ -1322,6 +1328,8 @@ function careHandler(ctx: Ctx, auth: AuthContext) {
 
   const currentHunger = effectiveHunger(ctx.db, pet)
   const nextHunger = Math.max(0, Math.min(100, currentHunger + hungerDelta))
+  /** What actually landed, so a +100 meal on a nearly-full pet never records a lie. */
+  const appliedHunger = nextHunger - currentHunger
   const revived = wasSkeleton
 
   const tx = ctx.db.transaction(() => {
@@ -1335,7 +1343,7 @@ function careHandler(ctx: Ctx, auth: AuthContext) {
     ctx.db.query(
       `INSERT INTO pet_care_events (id, pet_id, user_id, kind, item_id, sc_cost, growth_ep_gain, hunger_delta, local_day, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(newId('pc'), pet.id, auth.user.id, kind === 'revive' ? 'revive' : kind, usedItem, scSpent, growthGain, hungerDelta, ctx.localDay, isoNow())
+    ).run(newId('pc'), pet.id, auth.user.id, kind === 'revive' ? 'revive' : kind, usedItem, scSpent, growthGain, appliedHunger, ctx.localDay, isoNow())
 
     if (revived) {
       ctx.db.query(

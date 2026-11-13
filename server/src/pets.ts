@@ -242,6 +242,8 @@ export function hydratePet(db: Database, pet: PetRow, localDay: string): PetSumm
     stageAdultEp: thresholds.adult,
     stageEliteEp: thresholds.elite,
     hunger,
+    /** Derived, never stored: FULL is a property of hunger, so an admin hunger edit can't strand it. */
+    full: hunger >= 100,
     mood,
     isSkeleton: synced.is_skeleton === 1,
     isActive: synced.is_active === 1,
