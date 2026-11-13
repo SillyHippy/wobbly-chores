@@ -651,9 +651,9 @@ CREATE TABLE streaks (
 --      SECURITY NOTE (deliberate tradeoff): the code is stored in plaintext because a
 --      parent must be able to re-open the admin screen and re-print a lost slip. These
 --      are physical household secrets, not account credentials. Compensating controls:
---        * 6–24 chars from an unambiguous uppercase alphabet (no 0/O/1/I)
+--        * 1–24 chars, letters or numbers (Joe 2026-11-13: no length rule; '500' is valid)
 --        * UNIQUE + single-use / per-child limits (enforced by trigger)
---        * hard rate limit: config `codes.max_failed_attempts` (5) per
+--        * guessing backstop: config `codes.max_failed_attempts` (50) per
 --          `codes.attempt_window_minutes` (30) per child -> 429 with retry_after
 --        * every attempt logged in secret_code_attempts for parent review
 --      If Joseph later wants hashing, add `code_hash` and keep `code` for reprint.
@@ -661,8 +661,10 @@ CREATE TABLE streaks (
 CREATE TABLE secret_codes (
   id               TEXT    PRIMARY KEY,
   code             TEXT    NOT NULL UNIQUE COLLATE NOCASE
-                   CHECK (length(code) BETWEEN 6 AND 24
-                          AND code GLOB '[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]*'),
+                   -- Joe 2026-11-13 (item 7): NO length rule. '500' or 'X' is a perfectly good slip.
+                   -- Only the character set is constrained, so every typed character survives a print.
+                   CHECK (length(code) BETWEEN 1 AND 24
+                          AND code GLOB '[A-Z0-9]*'),
   label            TEXT    NOT NULL CHECK (length(label) BETWEEN 1 AND 80),
   location_note    TEXT    CHECK (location_note IS NULL OR length(location_note) <= 160),
   hint             TEXT    CHECK (hint IS NULL OR length(hint) <= 200),
@@ -1442,7 +1444,7 @@ INSERT INTO config (key, value, value_type, is_secret, description) VALUES
   ('claims.photo_proof_enabled',       '0',               'bool',   0, 'P1 = 0 (adult inspection only). Enables claim_photos in P2.'),
   ('claims.max_open_per_user',         '3',               'int',    0, 'Soft cap used by the UI; Kraken power raises it'),
   ('claims.deep_clean_requires_window','1',               'bool',   0, 'Deep clean is only claimable inside an admin-scheduled window'),
-  ('codes.max_failed_attempts',        '5',               'int',    0, 'Failed secret-code entries allowed per window'),
+  ('codes.max_failed_attempts',        '50',               'int',    0, 'Failed secret-code entries allowed per window'),
   ('codes.attempt_window_minutes',     '30',              'int',    0, 'Window for the failed-attempt rate limit'),
   ('codes.attempt_retention_days',     '90',              'int',    0, 'How long attempt logs are kept for parent review'),
   ('draw.daily_free',                  '1',               'int',    0, 'Free draws per local day'),

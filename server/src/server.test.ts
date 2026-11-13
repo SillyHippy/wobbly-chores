@@ -619,7 +619,10 @@ describe('secret codes', () => {
     expect(me.json.data.balances.drawTickets).toBe(2)
   })
 
-  test('five failed attempts lock the code box for 30 minutes', async () => {
+  // Joe item 7 (2026-11-13): the 5-try box was locking kids out of the code box mid-slip. There is
+  // no user-facing attempt limit any more: five wrong tries are just five wrong tries. The
+  // config-driven cap still exists as a guessing backstop, so this test proves both halves.
+  test('codes: five wrong tries no longer lock the box, and the config cap still guards', async () => {
     for (let i = 0; i < 5; i++) {
       const res = await api('/api/v1/codes/redeem', {
         method: 'POST',
@@ -629,14 +632,77 @@ describe('secret codes', () => {
       })
       expect(res.status).toBe(404)
     }
-    const blocked = await api('/api/v1/codes/redeem', {
+    const notLocked = await api('/api/v1/codes/redeem', {
       method: 'POST',
       token: tokens.jackson,
       key: 'code-bad-06',
-      body: { code: 'COUCH77' },
+      body: { code: 'NOPE9Z' },
+    })
+    expect(notLocked.status).toBe(404)
+    expect(notLocked.json.error.code).not.toBe('CODE_RATE_LIMITED')
+
+    // The backstop is still real: with the cap intentionally lowered, guessing stops.
+    db.query("INSERT OR REPLACE INTO config (key, value, value_type, is_secret, description, updated_at) VALUES ('codes.max_failed_attempts', '3', 'int', 0, 'test override', ?)").run(new Date().toISOString())
+    db.query('DELETE FROM secret_code_attempts WHERE user_id = ?').run('u_jackson')
+    for (let i = 0; i < 3; i++) {
+      const res = await api('/api/v1/codes/redeem', {
+        method: 'POST',
+        token: tokens.jackson,
+        key: `code-guess-${i}`,
+        body: { code: `GUESS${i}` },
+      })
+      expect(res.status).toBe(404)
+    }
+    const blocked = await api('/api/v1/codes/redeem', {
+      method: 'POST',
+      token: tokens.jackson,
+      key: 'code-guess-9',
+      body: { code: '500' },
     })
     expect(blocked.status).toBe(429)
     expect(blocked.json.error.code).toBe('CODE_RATE_LIMITED')
+    db.query("DELETE FROM config WHERE key = 'codes.max_failed_attempts'").run()
+    db.query('DELETE FROM secret_code_attempts').run()
+  })
+
+  test('a short code like "500" is a valid slip (Joe item 7)', async () => {
+    const stepToken = await stepUp('code.create')
+    const created = await api('/api/v1/admin/codes', {
+      method: 'POST',
+      token: tokens.joseph,
+      key: 'code-create-500',
+      headers: { 'x-step-up': stepToken },
+      body: {
+        code: '500',
+        label: 'Under the Xbox',
+        rewards: { sc: 40 },
+        redemptionMode: 'multi',
+        maxRedemptions: 3,
+      },
+    })
+    expect(created.status).toBe(201)
+    expect(created.json.data.code).toBe('500')
+
+    const redeemed = await api('/api/v1/codes/redeem', {
+      method: 'POST',
+      token: tokens.jackson,
+      key: 'code-redeem-500',
+      body: { code: '500' },
+    })
+    expect(redeemed.status).toBe(200)
+    expect(redeemed.json.data.awards.sc).toBe(40)
+
+    // One character is enough too.
+    const stepToken2 = await stepUp('code.create')
+    const one = await api('/api/v1/admin/codes', {
+      method: 'POST',
+      token: tokens.joseph,
+      key: 'code-create-x',
+      headers: { 'x-step-up': stepToken2 },
+      body: { code: 'X', label: 'Behind the hamper', rewards: { ep: 5 }, redemptionMode: 'multi', maxRedemptions: 2 },
+    })
+    expect(one.status).toBe(201)
+    expect(one.json.data.code).toBe('X')
   })
 
   test('admin can list codes with redemption counts', async () => {

@@ -12,6 +12,7 @@ import { ensureLoginTables, migrateLoginModel } from './household'
 import { seedDatabase } from './seed'
 import { ensureMarketplaceFull } from './marketplace'
 import { ensureDualReward, ensurePenaltyDayScope } from './rewardMode'
+import { ensureCodeFreedom } from './codeFreedom'
 import { ensureSpeciesWave2 } from './speciesWave2'
 import { runMonthlyResetIfNeeded } from './tz'
 
@@ -51,6 +52,8 @@ export function getDb(): Database {
   ensureReminderTables(conn)
   // 005: eight new draw-pool species (additive, idempotent).
   ensureSpeciesWave2(conn)
+  // 006: secret codes of ANY length (1-24), no 5-try cap (Joe item 7). Rebuilds once.
+  ensureCodeFreedom(conn)
   // Non-destructive, once: existing installs move to the invite login model (see household.ts).
   migrateLoginModel(conn)
   applyConfigFixes(conn)

@@ -139,11 +139,13 @@ export const rewardRoutes: Route[] = [
     const auth = requireAuth(ctx)
     const raw = requireString(ctx.body, 'code', { min: 1, max: 40 })
     const normalized = raw.toUpperCase().replace(/[^A-Z0-9]/g, '')
-    if (normalized.length < 6 || normalized.length > 24) {
+    if (normalized.length < 1) {
       throw new ApiError(404, 'NOT_FOUND', "That code doesn't look right. Check the slip again.")
     }
 
-    const maxFails = getConfigInt(ctx.db, 'codes.max_failed_attempts', 5)
+    // Joe item 7: no 5-try box. The cap is config-driven and set high enough that a kid retyping
+    // a long slip never hits it; it exists only to stop a curl loop guessing codes.
+    const maxFails = getConfigInt(ctx.db, 'codes.max_failed_attempts', 50)
     const windowMin = getConfigInt(ctx.db, 'codes.attempt_window_minutes', 30)
     const cutoff = new Date(Date.now() - windowMin * 60_000).toISOString()
 
@@ -308,10 +310,11 @@ export const rewardRoutes: Route[] = [
     const auth = requireRole(ctx, ['admin', 'coadmin'])
     requireStepUp(ctx.db, auth, ctx.req, 'code.create')
 
-    const code = requireString(ctx.body, 'code', { min: 6, max: 24 }).toUpperCase().replace(/[^A-Z0-9]/g, '')
-    if (!/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6,24}$/.test(code)) {
-      throw new ApiError(422, 'VALIDATION_FAILED', 'Codes use 6–24 letters/numbers (no 0/O/1/I).', {
-        fields: { code: 'uppercase alnum 6..24' },
+    // Joe item 7: any length, any letters/numbers. A slip that says "500" is a valid slip.
+    const code = requireString(ctx.body, 'code', { min: 1, max: 40 }).toUpperCase().replace(/[^A-Z0-9]/g, '')
+    if (!/^[A-Z0-9]{1,24}$/.test(code)) {
+      throw new ApiError(422, 'VALIDATION_FAILED', 'Codes are 1–24 letters or numbers.', {
+        fields: { code: 'uppercase alnum 1..24' },
       })
     }
     const label = requireString(ctx.body, 'label', { min: 1, max: 80 })
