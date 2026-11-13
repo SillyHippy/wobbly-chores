@@ -214,6 +214,54 @@ export const safeJson = <T>(raw: string | null | undefined, fallback: T): T => {
 }
 
 // ---------------------------------------------------------------------------
+// Security headers (every response: API, SPA HTML, static assets, errors)
+// ---------------------------------------------------------------------------
+
+/**
+ * Self-only CSP checked against the real hashed Vite build:
+ * - script-src 'self': the build emits one external module script, no inline script.
+ * - style-src 'unsafe-inline': the app shell renders a <style> element (App.tsx SHELL_CSS)
+ *   and components use style attributes. No inline SCRIPT is ever allowed.
+ * - font-src 'self': fonts are self-hosted (@fontsource, bundled), never a third-party host.
+ * - img-src data:: small inline SVG/data images.
+ * - connect-src/manifest-src/worker-src 'self': same-origin API, PWA manifest, /sw.js.
+ * HSTS is deliberately not set here (Cloudflare edge owns TLS).
+ */
+export const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "font-src 'self'",
+  "connect-src 'self'",
+  "manifest-src 'self'",
+  "worker-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ')
+
+export const SECURITY_HEADERS: Record<string, string> = {
+  'content-security-policy': CONTENT_SECURITY_POLICY,
+  'x-content-type-options': 'nosniff',
+  'x-frame-options': 'DENY',
+  'referrer-policy': 'strict-origin-when-cross-origin',
+}
+
+/** Adds the security headers to a response (copies it if its headers are immutable). */
+export function withSecurityHeaders(res: Response): Response {
+  try {
+    for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.headers.set(k, v)
+    return res
+  } catch {
+    const headers = new Headers(res.headers)
+    for (const [k, v] of Object.entries(SECURITY_HEADERS)) headers.set(k, v)
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers })
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Static SPA serving
 // ---------------------------------------------------------------------------
 

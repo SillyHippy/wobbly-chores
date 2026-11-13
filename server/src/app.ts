@@ -13,6 +13,7 @@ import {
   requestIdFor,
   serveStatic,
   sha256Hex,
+  withSecurityHeaders,
 } from './http'
 import { adminRoutes } from './admin.routes'
 import { adminParityRoutes } from './adminparity.routes'
@@ -86,7 +87,12 @@ function corsHeaders(req: Request): Record<string, string> {
   }
 }
 
+/** Every response (API, SPA, static assets, errors, preflight) carries the security headers. */
 export async function handleRequest(req: Request): Promise<Response> {
+  return withSecurityHeaders(await dispatch(req))
+}
+
+async function dispatch(req: Request): Promise<Response> {
   const url = new URL(req.url)
 
   if (req.method === 'OPTIONS') {
