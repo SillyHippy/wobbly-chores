@@ -20,6 +20,7 @@ import { errorMessage, PREVIEW_MODE } from './api';
 import { kidsOf, useAdmin } from './context';
 import { demoNudgeTemplates, demoPrizes, demoRedemptions, demoUsers } from './demo';
 import { useAsync } from './hooks';
+import { CashMonthCard } from './CashMonthCard';
 import type { NudgeTemplate, Prize, PrizeType, Redemption, SentNudge, TierKey } from './types';
 import {
   Avatar,
@@ -391,6 +392,7 @@ export function PrizesAndNudgesTab({ query }: { query: string }) {
 
       {section === 'fulfill' ? (
         <>
+          {!isDemo ? <CashMonthCard /> : null}
           {cashPending.length ? (
             <Card class="wc-cashbar">
               <div class="wc-cashbar__icon"><Wallet size={20} /></div>

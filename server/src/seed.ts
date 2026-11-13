@@ -431,7 +431,7 @@ const PRIZES: SeedPrize[] = [
     slug: 'bookstore-voucher-15',
     name: '$15 Bookstore / Art Supply Voucher',
     description: "Tristan's pick — books or art supplies, up to $15.",
-    section: 'real_life', kind: 'physical', price: 400, minTier: 'silver', cashCents: 1500, perUserLimit: 2, emoji: '📚', sort: 21,
+    section: 'real_life', kind: 'physical', price: 1500, minTier: 'silver', cashCents: 1500, perUserLimit: 2, emoji: '📚', sort: 21,
   },
   {
     id: 'pr_cash_5',

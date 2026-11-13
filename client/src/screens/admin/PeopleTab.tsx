@@ -34,6 +34,20 @@ interface PeopleUser {
   rewardMode?: RewardMode;
 }
 
+interface RewardsView {
+  cashMonthlyCapCents: number | null;
+  effectiveCashCapCents: number;
+  cashThisMonth: { promisedCents: number; fulfilledCents: number };
+}
+
+/** "$15" -> 1500 cents; blank -> null (use the household default). */
+export function parseCapDollars(raw: string): number | null | 'invalid' {
+  const t = raw.trim().replace(/^\$/, '');
+  if (t === '') return null;
+  if (!/^\d{1,5}(\.\d{1,2})?$/.test(t)) return 'invalid';
+  return Math.round(Number(t) * 100);
+}
+
 export type RewardMode = 'internal' | 'both' | 'external';
 
 /** One setting, three cards (blue-team §2.8). Visibility only: one currency, two shelves. */
@@ -178,6 +192,24 @@ export function PeopleTab() {
       admin.toast(`${u.displayName}: ${card.title}`, { tone: 'success', ...(res?.warning ? { body: res.warning } : {}) });
     });
 
+  const setCashCap = (u: PeopleUser, raw: string) =>
+    act(`cap:${u.id}`, async () => {
+      const cents = parseCapDollars(raw);
+      if (cents === 'invalid') {
+        admin.toast('Type a dollar amount like 15 or 7.50', { tone: 'error' });
+        return;
+      }
+      const token = await admin.requestStepUp({
+        action: 'people.rewards',
+        entityType: 'user',
+        entityId: u.id,
+        summary: cents === null ? `Use the household money cap for ${u.displayName}` : `Cap ${u.displayName}'s real money at $${(cents / 100).toFixed(2)} a month`
+      });
+      if (!token) return;
+      await admin.api.patch(`/admin/users/${u.id}/rewards`, { cashMonthlyCapCents: cents }, { stepUp: token });
+      admin.toast('Money cap saved', { tone: 'success' });
+    });
+
   const rotateCodes = () =>
     act('codes', async () => {
       const token = await admin.requestStepUp({ action: 'people.recovery_codes', entityType: 'household', summary: 'Make new owner recovery codes (old ones stop working)', danger: true });
@@ -243,6 +275,7 @@ export function PeopleTab() {
           {(u.rewardMode ?? 'both') === 'internal' ? (
             <p class="wc-people__muted">{u.displayName}'s rewards are set to in-app only. You can change this any time here.</p>
           ) : null}
+          {(u.rewardMode ?? 'both') !== 'internal' ? <CashCap user={u} isOwner={isOwner} busy={busy === `cap:${u.id}`} onSave={(raw) => void setCashCap(u, raw)} /> : null}
           {!isOwner ? <p class="wc-people__muted">Only the household owner can change this.</p> : null}
         </div>
       ) : null}
@@ -351,6 +384,42 @@ export function PeopleTab() {
         <p class="wc-people__muted">None.</p>
       )}
       {loading ? <span class="wc-people__muted"><Spinner size={14} /> Refreshing…</span> : null}
+    </div>
+  );
+}
+
+function CashCap(props: { user: PeopleUser; isOwner: boolean; busy: boolean; onSave: (raw: string) => void }) {
+  const admin = useAdmin();
+  const view = useAsync<RewardsView>(() => admin.api.get<RewardsView>(`/admin/users/${props.user.id}/rewards`), [admin.api, props.user.id, props.busy]);
+  const [draft, setDraft] = useState('');
+  const v = view.data;
+  if (!v) return null;
+  const dollars = (c: number) => `$${(c / 100).toFixed(2)}`;
+  return (
+    <div class="wc-people__cap" data-testid={`cash-cap-${props.user.id}`}>
+      <span class="wc-people__muted">
+        Real money this month: {dollars(v.cashThisMonth.promisedCents + v.cashThisMonth.fulfilledCents)} of {dollars(v.effectiveCashCapCents)} cap
+        {v.cashMonthlyCapCents === null ? ' (household default)' : ''}
+      </span>
+      {props.isOwner ? (
+        <form
+          class="wc-people__actions"
+          onSubmit={(e) => {
+            e.preventDefault();
+            props.onSave(draft);
+          }}
+        >
+          <input
+            aria-label={`${props.user.displayName}'s monthly money cap in dollars`}
+            inputMode="decimal"
+            placeholder={`${(v.effectiveCashCapCents / 100).toFixed(0)}`}
+            value={draft}
+            onInput={(e) => setDraft((e.target as HTMLInputElement).value)}
+            style={{ width: '88px', minHeight: '44px', fontSize: '16px', padding: '0 8px', borderRadius: '10px', border: '1px solid var(--wc-border, #e4e1f0)' }}
+          />
+          <Btn size="sm" type="submit" loading={props.busy}>Set cap</Btn>
+        </form>
+      ) : null}
     </div>
   );
 }

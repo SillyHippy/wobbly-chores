@@ -4,6 +4,8 @@
  *   GET   /api/v1/admin/users/:id/rewards      what this child sees + money in progress (parent)
  *   PATCH /api/v1/admin/users/:id/rewards      { rewardMode?, cashMonthlyCapCents? } (owner + step-up 'people.rewards')
  *   PUT   /api/v1/admin/prizes/:id/audience    { userId, state: visible|hidden|only } (owner + step-up 'prize.audience')
+ *   GET   /api/v1/admin/cash?month=YYYY-MM     cash promised / fulfilled this month, per child, budget, batches (parent)
+ *   POST  /api/v1/admin/cash/batches/:id/settle  close a batch once every item in it is paid or declined (owner + step-up 'cash.settle')
  *
  * Turning external ON is announced to the child once (good news); turning it OFF is silent:
  * no notification, no banner, no inbox row (blue-team §2.9 rule 5).
@@ -15,6 +17,7 @@ import { ApiError, isoNow, jsonResponse, requireString } from './http'
 import { route, type Route } from './router'
 import { audienceIndex, isExternalPrize, normaliseMode, prizeGate, REWARD_MODES, type RewardMode } from './rewardMode'
 import { gateSubject } from './rewards.routes'
+import { cashSummary, childCapCents } from './cash'
 
 const PARENT = { parent: true } as const
 
@@ -33,9 +36,8 @@ export function monthCashCents(db: Database, userId: string | null, monthKey: st
   return (db.query(sql).get(...(args as any[])) as { c: number }).c
 }
 
-export function effectiveCashCap(db: Database, user: { cash_monthly_cap_cents?: number | null }): number {
-  if (user.cash_monthly_cap_cents !== null && user.cash_monthly_cap_cents !== undefined) return user.cash_monthly_cap_cents
-  return getConfigInt(db, 'cash.monthly_cap_cents_per_child', 1500)
+export function effectiveCashCap(db: Database, user: { id: string }): number {
+  return childCapCents(db, user.id)
 }
 
 function rewardsView(db: Database, u: any, localDay: string) {
@@ -96,6 +98,52 @@ function rewardsView(db: Database, u: any, localDay: string) {
 }
 
 export const rewardAdminRoutes: Route[] = [
+  route(
+    'GET',
+    '/api/v1/admin/cash',
+    (ctx) => {
+      requireRole(ctx, ['admin', 'coadmin'])
+      const month = ctx.url.searchParams.get('month') || ctx.localDay.slice(0, 7)
+      if (!/^\d{4}-\d{2}$/.test(month)) throw new ApiError(422, 'VALIDATION_FAILED', 'month must be YYYY-MM.', { fields: { month: 'YYYY-MM' } })
+      return jsonResponse(cashSummary(ctx.db, month), ctx.requestId)
+    },
+    PARENT,
+  ),
+
+  route(
+    'POST',
+    '/api/v1/admin/cash/batches/:id/settle',
+    (ctx) => {
+      const auth = requireSuperAdmin(ctx)
+      const batch = ctx.db.query('SELECT * FROM cashout_batches WHERE id = ?').get(ctx.params.id) as any | null
+      if (!batch) throw new ApiError(404, 'NOT_FOUND', 'That payout batch is not here.')
+      requireStepUp(ctx.db, auth, ctx.req, 'cash.settle', batch.id)
+      if (batch.status === 'settled') return jsonResponse({ id: batch.id, status: 'settled', replay: true }, ctx.requestId)
+      if (batch.status !== 'open') throw new ApiError(409, 'CONFLICT', 'That batch is closed.')
+      const open = (ctx.db
+        .query("SELECT COUNT(*) AS c FROM store_redemptions WHERE batch_id = ? AND status IN ('requested','approved')")
+        .get(batch.id) as { c: number }).c
+      if (open > 0) {
+        throw new ApiError(409, 'BATCH_HAS_OPEN_ITEMS', `${open} item${open === 1 ? '' : 's'} in this batch still need to be handed over or declined.`, { openItems: open })
+      }
+      const now = isoNow()
+      ctx.db.query("UPDATE cashout_batches SET status = 'settled', settled_at = ?, settled_by = ? WHERE id = ? AND status = 'open'").run(now, auth.user.id, batch.id)
+      audit(ctx.db, {
+        actorId: auth.user.id,
+        actorRole: auth.user.role,
+        action: 'cash.settle',
+        entityType: 'cashout_batch',
+        entityId: batch.id,
+        before: { status: batch.status, totalCents: batch.total_cents, itemCount: batch.item_count },
+        after: { status: 'settled' },
+        requestId: ctx.requestId,
+        localDay: ctx.localDay,
+      })
+      return jsonResponse({ id: batch.id, status: 'settled', settledAt: now, totalCents: batch.total_cents }, ctx.requestId)
+    },
+    PARENT,
+  ),
+
   route(
     'GET',
     '/api/v1/admin/users/:id/rewards',

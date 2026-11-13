@@ -22,6 +22,7 @@ import { ApiError, intField, isoNow, jsonResponse, newId, requireString, sha256H
 import { route, type Route } from './router'
 import { gateSubject, grantOutfitToUser } from './rewards.routes'
 import { audienceIndex, isExternalPrize, prizeGate } from './rewardMode'
+import { attachToBatch, detachFromBatch } from './cash'
 
 const PARENT = { parent: true } as const
 
@@ -607,6 +608,8 @@ export const adminParityRoutes: Route[] = [
             .query("UPDATE store_redemptions SET status = 'denied', decided_at = ?, decided_by = ?, decision_note = ? WHERE id = ? AND status = 'requested'")
             .run(now, auth.user.id, reason, redemption.id)
           if (res.changes === 0) throw new ApiError(409, 'CONFLICT', 'That redemption is already settled.')
+          // A declined cash request is no longer owed: it leaves its open batch.
+          detachFromBatch(ctx.db, redemption)
           if (redemption.sc_spent > 0) {
             refundLedgerId = postLedger(ctx.db, {
               userId: redemption.user_id,
@@ -860,6 +863,8 @@ export const adminParityRoutes: Route[] = [
               cosmetic ? now : null,
               cosmetic ? auth.user.id : null,
             )
+          // A granted dollar prize is still money owed: it joins the weekly batch like any other.
+          if (!cosmetic) attachToBatch(ctx.db, redemptionId, 'weekly', ctx.localDay, prize.cash_value_cents ?? null)
           if (cosmetic) {
             const slugPack = prize.slug === 'giant-wobbly-starter-pack'
             const ids = slugPack ? ['of_wobbly_avatar', 'of_jetpack', 'of_moon_boots', 'of_cheese_hat'] : [prize.outfit_id]

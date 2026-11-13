@@ -19,6 +19,7 @@ import { ApiError, isoNow, jsonResponse, newId, requireString, safeJson, sha256H
 import { activePet, getSpecies, hydratePet } from './pets'
 import { route, type Ctx, type Route } from './router'
 import { effectiveTier, tierByKey } from './tz'
+import { assertCashLimits, assertSkuLimit, attachToBatch } from './cash'
 import { audienceIndex, isExternalPrize, prizeGate, shelfVisible, rewardModeFor, type GateSubject } from './rewardMode'
 
 /** Who is looking at the shelf, for the dual-reward gate (audience -> mode -> tier). */
@@ -728,22 +729,16 @@ export const rewardRoutes: Route[] = [
     if (prize.stock !== null && prize.stock <= 0) {
       throw new ApiError(409, 'PRIZE_OUT_OF_STOCK', 'That prize is out of stock right now.')
     }
-    if (prize.per_user_limit !== null) {
-      const used = ctx.db
-        .query(
-          "SELECT COUNT(*) AS c FROM store_redemptions WHERE user_id = ? AND prize_id = ? AND status NOT IN ('denied','cancelled','refunded')",
-        )
-        .get(auth.user.id, prize.id) as { c: number }
-      if (used.c >= prize.per_user_limit) {
-        throw new ApiError(409, 'PRIZE_LIMIT_REACHED', 'You already redeemed that as many times as allowed.')
-      }
-    }
+    // Per-SKU limit (lifetime, or per calendar month for cash SKUs: limit_period = 'month').
+    assertSkuLimit(ctx.db, prize, auth.user.id, ctx.localDay)
 
     const snapshot = tierSnapshotForUser(ctx.db, auth.user.id, ctx.localDay)
     // H6: gate on "external" (section, cash, or a dollar value), not on section === 'cash' alone.
     if (isExternalPrize(prize) && snapshot.allowsRealStore !== true) {
       throw new ApiError(403, 'TIER_REQUIRED', 'Real-life prizes unlock at Silver.', { required: 'silver' })
     }
+    // B2: real money is capped per child per month and against the household budget.
+    if (prize.cash_value_cents) assertCashLimits(ctx.db, auth.user.id, prize.cash_value_cents, ctx.localDay)
 
     const price = discountedPrice(tier.store_discount_pct, prize.price_sc)
     const payoutMode = tier.allows_daily_cashout === 1 ? 'daily' : 'weekly'
@@ -784,6 +779,8 @@ export const rewardRoutes: Route[] = [
         status === 'approved' ? isoNow() : null,
         status === 'approved' ? auth.user.id : null,
       )
+      // Cash liability ledger: every dollar-bearing redemption joins the open daily/weekly batch.
+      attachToBatch(ctx.db, id, payoutMode, ctx.localDay, prize.cash_value_cents ?? null)
 
       if (prize.kind === 'cosmetic' && prize.outfit_id) {
         // Giant Wobbly pack grants the full bundle, not just the avatar layer.
