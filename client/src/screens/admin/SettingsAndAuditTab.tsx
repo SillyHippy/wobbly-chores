@@ -306,8 +306,9 @@ export function SettingsAndAuditTab({ query }: { query: string }) {
             });
             if (!stepUp) return false;
             try {
+              let saved: AiConfig | null = null;
               if (!isDemo) {
-                await api.put('/admin/ai/config', {
+                saved = await api.put<AiConfig>('/admin/ai/config', {
                   enabled: draft.enabled,
                   baseUrl: draft.baseUrl,
                   apiKey: draft.apiKey,
@@ -319,7 +320,8 @@ export function SettingsAndAuditTab({ query }: { query: string }) {
                   perChildOptIn: optIn
                 }, { stepUp });
               }
-              aiState.setData({ ...draft });
+              // Show what the server stored (key masked / env ref), never the raw key that was typed.
+              aiState.setData(saved ?? { ...draft });
               toast('AI settings saved', {
                 body: draft.enabled ? 'Chat is live for opted-in kids.' : 'Chat is dormant — no calls leave the server.',
                 tone: 'success'
@@ -931,7 +933,7 @@ function AiSection({
   const toast = useToast();
   const [draft, setDraft] = useState<AiConfig>(config);
   const [optIn, setOptIn] = useState<Record<string, boolean>>(
-    Object.fromEntries(kids.map((kid) => [kid.id, Boolean(kid.chatOptIn)]))
+    Object.fromEntries(kids.map((kid) => [kid.id, config.perChildOptIn?.[kid.id] ?? Boolean(kid.chatOptIn)]))
   );
   const [models, setModels] = useState<string[]>(modelsAvailable);
   const [fetching, setFetching] = useState(false);

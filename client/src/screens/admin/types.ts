@@ -286,6 +286,10 @@ export interface AiConfig {
   model: string;
   maxReplyChars: number;
   logRetentionDays: number;
+  /** Server-side key reference (masked or env:NAME); the raw key is never returned. */
+  keyRef?: string;
+  hasKey?: boolean;
+  perChildOptIn?: Record<string, boolean>;
 }
 
 export interface ChatLogEntry {

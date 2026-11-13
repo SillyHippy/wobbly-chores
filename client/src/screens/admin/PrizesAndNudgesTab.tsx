@@ -132,17 +132,17 @@ function draftFromPrize(prize?: Prize): PrizeDraft {
 }
 
 export function PrizesAndNudgesTab({ query }: { query: string }) {
-  const { api, demo, users, settings, requestStepUp } = useAdmin();
+  const { api, demo, user, users, settings, requestStepUp } = useAdmin();
   const toast = useToast();
 
-  const [section, setSection] = useState<'fulfill' | 'prizes' | 'nudges'>('fulfill');
+  const [section, setSection] = useState<'fulfill' | 'prizes' | 'grant' | 'nudges'>('fulfill');
 
   const redemptionsState = useAsync(
-    () => api.get<Redemption[]>('/admin/redemptions', { limit: 50, status: 'requested' }),
+    () => api.get<Redemption[]>('/admin/redemptions', { limit: 50, status: 'requested,approved' }),
     [],
     demoRedemptions
   );
-  const prizesState = useAsync(() => api.get<Prize[]>('/store/prizes'), [], demoPrizes);
+  const prizesState = useAsync(() => api.get<Prize[]>('/admin/prizes'), [], demoPrizes);
 
   const isDemo = demo || redemptionsState.demo || prizesState.demo;
   const redemptions = redemptionsState.data ?? [];
@@ -331,6 +331,26 @@ export function PrizesAndNudgesTab({ query }: { query: string }) {
     }
   }, [api, isDemo, prizesState, requestStepUp, toast]);
 
+  const removePrize = useCallback(async (prize: Prize) => {
+    const stepUp = await requestStepUp({
+      action: 'prize.delete',
+      entityType: 'prize',
+      entityId: prize.id,
+      summary: `Remove “${prize.name}” from the shelf`,
+      detail: 'Prizes that were ever redeemed are retired (history is kept); unused ones are deleted.',
+      danger: true
+    });
+    if (!stepUp) return;
+    try {
+      const result = isDemo ? { mode: 'deleted' } : await api.del<{ id: string; mode: 'deleted' | 'retired' }>(`/admin/prizes/${prize.id}`, undefined, { stepUp });
+      if (result.mode === 'deleted') prizesState.setData((current) => current?.filter((item) => item.id !== prize.id));
+      else prizesState.setData((current) => current?.map((item) => (item.id === prize.id ? { ...item, active: false } : item)));
+      toast(result.mode === 'deleted' ? 'Prize removed' : 'Prize retired', { body: prize.name, tone: 'info' });
+    } catch (caught) {
+      toast('Could not remove the prize', { body: errorMessage(caught), tone: 'error' });
+    }
+  }, [api, isDemo, prizesState, requestStepUp, toast]);
+
   const outstanding = pending.reduce((sum, redemption) => sum + redemption.scSpent, 0);
 
   return (
@@ -363,6 +383,7 @@ export function PrizesAndNudgesTab({ query }: { query: string }) {
         options={[
           { value: 'fulfill', label: 'Fulfilment', badge: pending.length, icon: <Package size={15} /> },
           { value: 'prizes', label: 'Prize shelf', icon: <Gift size={15} /> },
+          { value: 'grant', label: 'Grant', icon: <HandCoins size={15} /> },
           { value: 'nudges', label: 'Nudges', icon: <Bell size={15} /> }
         ]}
         ariaLabel="Prizes and nudges sections"
@@ -499,6 +520,7 @@ export function PrizesAndNudgesTab({ query }: { query: string }) {
                   <div class="wc-prize__actions">
                     <Btn size="sm" variant="secondary" onClick={() => setPrizeEditor(draftFromPrize(prize))}>Edit</Btn>
                     <Btn size="sm" variant="ghost" onClick={() => void togglePrize(prize)}>{prize.active ? 'Pause' : 'Resume'}</Btn>
+                    <Btn size="sm" variant="ghost" onClick={() => void removePrize(prize)}>Remove</Btn>
                   </div>
                 </Card>
               );
@@ -509,6 +531,19 @@ export function PrizesAndNudgesTab({ query }: { query: string }) {
             redemption — the effective price is snapshotted when the kid requests it.
           </p>
         </>
+      ) : null}
+
+      {section === 'grant' ? (
+        <GrantPanel
+          users={users}
+          me={user}
+          prizes={prizes}
+          isDemo={isDemo}
+          onGrant={async (body, stepUp) => (isDemo ? null : await api.post<GrantResult>('/admin/grants', body, { stepUp }))}
+          requestStepUp={requestStepUp}
+          toast={toast}
+          refresh={() => { redemptionsState.reload(); }}
+        />
       ) : null}
 
       {section === 'nudges' ? (
@@ -1082,6 +1117,133 @@ function NudgeComposer({
         </p>
         {demo ? <Badge tone="neutral">preview mode</Badge> : null}
       </aside>
+    </div>
+  );
+}
+
+
+/* ------------------------------------------------------------------- grants */
+
+interface GrantResult {
+  grantId: string;
+  userId: string;
+  self: boolean;
+  granted: { cp: number; ep: number; sc: number; drawTickets: number; prize: { name: string; status: string } | null };
+  balances: { scBalance: number; cpEarned: number; epEarned: number; drawTickets: number };
+  replay?: boolean;
+}
+
+function GrantPanel({
+  users,
+  me,
+  prizes,
+  isDemo,
+  onGrant,
+  requestStepUp,
+  toast,
+  refresh
+}: {
+  users: ReturnType<typeof useAdmin>['users'];
+  me: ReturnType<typeof useAdmin>['user'];
+  prizes: Prize[];
+  isDemo: boolean;
+  onGrant: (body: Record<string, unknown>, stepUp: string) => Promise<GrantResult | null>;
+  requestStepUp: ReturnType<typeof useAdmin>['requestStepUp'];
+  toast: ReturnType<typeof useAdmin>['toast'];
+  refresh: () => void;
+}) {
+  const people = users.filter((candidate) => candidate.isActive !== false);
+  const [userId, setUserId] = useState<string>(me.id);
+  const [cp, setCp] = useState(0);
+  const [sc, setSc] = useState(0);
+  const [tickets, setTickets] = useState(0);
+  const [prizeId, setPrizeId] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ name: string; data: GrantResult } | null>(null);
+  const [attempt, setAttempt] = useState(() => uid());
+
+  const target = people.find((candidate) => candidate.id === userId) ?? people[0];
+  const nothing = cp === 0 && sc === 0 && tickets === 0 && !prizeId;
+  const isSelf = target?.id === me.id;
+
+  const submit = async () => {
+    if (!target || nothing) return;
+    const bits = [cp && `${cp} CP`, sc && `${sc} Store Coins`, tickets && `${tickets} draw ticket${tickets === 1 ? '' : 's'}`, prizeId && `prize “${prizes.find((p) => p.id === prizeId)?.name ?? ''}”`].filter(Boolean);
+    const stepUp = await requestStepUp({
+      action: 'grant.create',
+      entityType: 'user',
+      entityId: target.id,
+      summary: `Give ${isSelf ? 'yourself' : target.displayName} ${bits.join(' + ')}`,
+      detail: `${isSelf ? 'A self-grant for testing/ops. ' : ''}Writes an audit row; nothing is deducted from anyone.`,
+      fast: false
+    });
+    if (!stepUp) return;
+    setBusy(true);
+    try {
+      const data = await onGrant(
+        { userId: target.id, cp, sc, drawTickets: tickets, prizeId: prizeId || undefined, note: note.trim() || undefined, clientRequestId: attempt },
+        stepUp
+      );
+      if (data) setResult({ name: target.displayName, data });
+      setAttempt(uid());
+      setCp(0);
+      setSc(0);
+      setTickets(0);
+      setPrizeId('');
+      toast(isSelf ? 'Granted to yourself' : `Granted to ${target.displayName}`, { body: bits.join(' · '), tone: 'success' });
+      refresh();
+    } catch (caught) {
+      toast('Could not grant that', { body: errorMessage(caught), tone: 'error' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div class="wc-grantpanel">
+      <Card>
+        <SectionLabel>Grant a reward</SectionLabel>
+        <p class="wc-muted wc-small">For testing and ops. Any household member, including you. Every grant is audited.</p>
+        <Select
+          label="Who gets it"
+          value={target?.id ?? ''}
+          onChange={(value) => setUserId(value)}
+          options={people.map((person) => ({ value: person.id, label: `${person.displayName}${person.id === me.id ? ' (you)' : ''}${person.role === 'member' ? '' : ' · grown-up'}` }))}
+        />
+        <Stepper label="Character Points (CP)" value={cp} onChange={setCp} min={0} max={100000} step={10} />
+        <Stepper label="Store Coins (SC)" value={sc} onChange={setSc} min={0} max={100000} step={10} />
+        <Stepper label="Draw tickets" value={tickets} onChange={setTickets} min={0} max={50} />
+        <Select
+          label="Prize (optional)"
+          value={prizeId}
+          onChange={setPrizeId}
+          options={[{ value: '', label: 'No prize' }, ...prizes.map((prize) => ({ value: prize.id, label: `${prize.emoji} ${prize.name}` }))]}
+        />
+        <TextField label="Note (shows in the ledger)" value={note} onInput={setNote} maxLength={200} placeholder="QA grant" />
+        <div class="wc-row-actions wc-row-actions--end">
+          <Btn variant="ink" icon={<HandCoins size={15} />} loading={busy} disabled={nothing || !target} onClick={() => void submit()}>
+            {isSelf ? 'Grant to myself' : `Grant to ${target?.displayName ?? ''}`}
+          </Btn>
+        </div>
+      </Card>
+
+      {result ? (
+        <Card class="wc-grantresult">
+          <h3 role="status">Granted to {result.data.self ? 'you' : result.name}</h3>
+          <KeyValue
+            rows={[
+              { key: 'Given', value: [result.data.granted.cp && `${result.data.granted.cp} CP`, result.data.granted.sc && `${result.data.granted.sc} SC`, result.data.granted.drawTickets && `${result.data.granted.drawTickets} tickets`, result.data.granted.prize?.name].filter(Boolean).join(' · ') || '—' },
+              { key: 'New SC balance', value: `${result.data.balances.scBalance.toLocaleString()} SC` },
+              { key: 'CP earned', value: `${result.data.balances.cpEarned.toLocaleString()} CP` },
+              { key: 'Draw tickets', value: String(result.data.balances.drawTickets) },
+              { key: 'Audit', value: result.data.grantId }
+            ]}
+            dense
+          />
+        </Card>
+      ) : null}
+      {isDemo ? <p class="wc-fineprint">Preview mode: grants are not sent.</p> : null}
     </div>
   );
 }
