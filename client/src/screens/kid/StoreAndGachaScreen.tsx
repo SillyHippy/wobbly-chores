@@ -24,6 +24,7 @@ import {
 } from '../../lib/format';
 import { speciesEmoji, speciesName } from '../../lib/species';
 import { rewardModeOf, showsRealLife, storeSubtitle } from '../../lib/rewardCopy';
+import { countText, SHOP_SECTIONS, sectionOf } from '../../lib/shopSections';
 import { playSound, primeAudio } from '../../lib/sound';
 import type { MePayload, Rarity } from '../../lib/types';
 import { useMe, useOnline, useToasts } from '../../lib/use-kid-data';
@@ -123,7 +124,14 @@ export function StoreAndGachaScreen(props: StoreAndGachaScreenProps) {
               onAutoDailyStarted={props.onAutoDailyDrawStarted}
             />
           )}
-          {activeTab === 'shop' && <ShopTab me={me} push={push} onRefresh={() => void hook.refresh()} />}
+          {activeTab === 'shop' && (
+            <ShopTab
+              me={me}
+              push={push}
+              onRefresh={() => void hook.refresh()}
+              onOpenDraw={() => setTab('draw')}
+            />
+          )}
           {activeTab === 'real' && realLife && <RealTab me={me} push={push} onRefresh={() => void hook.refresh()} />}
         </div>
       </div>
@@ -424,29 +432,45 @@ function RevealCard(props: { result: DrawResult; onClose: () => void; onAgain?: 
 
 /* ================================================================== shop tab */
 
-const SHOP_FILTERS: Array<{ key: string; label: string }> = [
-  { key: 'all', label: 'All' },
-  { key: 'hat', label: 'Hats' },
-  { key: 'face', label: 'Faces' },
-  { key: 'outfit', label: 'Outfits' },
-  { key: 'back', label: 'Capes' },
-  { key: 'aura', label: 'Auras' },
-  { key: 'house', label: 'Houses' },
-  { key: 'consumable', label: 'Pet treats' },
-  { key: 'perk', label: 'Perks' }
-];
-
-/** Which shop shelf a prize belongs on. Perks are the non-cosmetic digital prizes. */
-function filterOf(p: Prize): string {
-  return p.kind === 'cosmetic' ? p.category ?? 'perk' : 'perk';
+/** One shelf tile. Shared by every section so a locked price never renders two ways. */
+function PrizeButton(props: { prize: Prize; tier?: string | null; balance: number; onPick: (p: Prize) => void }) {
+  const { prize } = props;
+  const locked = prize.locked || !tierAtLeast(props.tier, prize.minTier);
+  const affordable = props.balance >= prize.priceSc;
+  return (
+    <button
+      type="button"
+      class={cn('kc-prize', (locked || prize.owned) && 'is-locked')}
+      onClick={() => !locked && !prize.owned && props.onPick(prize)}
+      aria-label={`${prize.name}, ${prize.priceSc} coins${locked ? ', locked' : ''}`}
+    >
+      <span class="kc-prize__emoji" aria-hidden="true">{prize.emoji}</span>
+      <span class="kc-prize__name">{prize.name}</span>
+      <span class="kc-prize__desc">{prize.description}</span>
+      {prize.owned ? (
+        <span class="kc-prize__price">Owned ✓</span>
+      ) : locked ? (
+        <span class="kc-prize__lock"><Glyph name="lock" size={14} /> {prize.lockedReason === 'tier' ? `${tierLabel(prize.minTier ?? 'silver')}+` : 'Locked'}</span>
+      ) : (
+        <span class="kc-prize__price" style={{ opacity: affordable ? 1 : 0.6 }}>
+          {prize.priceSc === 0 ? 'Free' : `${formatNumber(prize.priceSc)} 🪙`}
+        </span>
+      )}
+    </button>
+  );
 }
 
-function ShopTab(props: { me: MePayload | null; push: (m: string, tone?: 'success' | 'info' | 'warn') => void; onRefresh: () => void }) {
+function ShopTab(props: {
+  me: MePayload | null;
+  push: (m: string, tone?: 'success' | 'info' | 'warn') => void;
+  onRefresh: () => void;
+  onOpenDraw: () => void;
+}) {
   // Only what the server returns. Never an invented catalogue: loading and failure are shown honestly.
   const [prizes, setPrizes] = useState<Prize[] | null>(null);
+  const [drawState, setDrawState] = useState<DrawState | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [reloadTick, setReloadTick] = useState(0);
-  const [filter, setFilter] = useState<string>('all');
   const [selected, setSelected] = useState<Prize | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -455,10 +479,13 @@ function ShopTab(props: { me: MePayload | null; push: (m: string, tone?: 'succes
 
   useEffect(() => {
     let cancelled = false;
-    api.prizes('digital')
-      .then((res) => {
+    // The shelf and the draw counters together: the Pets & Eggs section states
+    // the real free-draw/ticket numbers, so it must not invent them.
+    Promise.all([api.prizes('digital'), api.drawState().catch(() => null)])
+      .then(([res, state]) => {
         if (cancelled) return;
         setPrizes(res.prizes);
+        setDrawState(state);
         setLoadFailed(false);
       })
       .catch(() => {
@@ -543,49 +570,66 @@ function ShopTab(props: { me: MePayload | null; push: (m: string, tone?: 'succes
       )}
       {prizes === null && !loadFailed && <p class="kc-prize__desc" style={{ textAlign: 'center' }}>Loading the shop…</p>}
       {prizes && prizes.length > 0 && (
-        <div class="kc-filter-row" role="tablist" aria-label="Shop categories">
-          {SHOP_FILTERS.filter((f) => f.key === 'all' || prizes.some((p) => filterOf(p) === f.key)).map((f) => (
-            <button
-              key={f.key}
-              type="button"
-              role="tab"
-              aria-selected={filter === f.key}
-              class={cn('kc-filter-chip', filter === f.key && 'is-active')}
-              onClick={() => setFilter(f.key)}
-            >
-              {f.label}
-            </button>
-          ))}
+        <div class="kc-shop-sections" data-testid="shop-sections">
+          {SHOP_SECTIONS.map((section) => {
+            const items = prizes.filter((p) => sectionOf(p) === section.key);
+            if (section.key === 'eggs') {
+              const petsOwned = props.me?.pets?.length ?? null;
+              return (
+                <section class="kc-shop-section" data-testid="shop-section-eggs" key={section.key}>
+                  <div class="kc-shop-section__head">
+                    <h2 class="kc-shop-section__title">🥚 {section.label}</h2>
+                    {/* Honest count: pets the server says this kid has, or nothing at all. */}
+                    <span class="kc-shop-section__count" data-testid="shop-count-eggs">
+                      {petsOwned === null ? 'from draws' : `${petsOwned} ${petsOwned === 1 ? 'pet' : 'pets'}`}
+                    </span>
+                  </div>
+                  <p class="kc-shop-section__blurb">{section.blurb}</p>
+                  <div class="kc-shop-eggs" data-testid="shop-eggs-state">
+                    <p class="kc-shop-eggs__line">
+                      {drawState
+                        ? drawState.dailyFree.remaining > 0
+                          ? 'Your free draw is ready today.'
+                          : 'Free draw used today — it comes back at midnight.'
+                        : "Draw status isn't loading right now."}
+                    </p>
+                    <p class="kc-shop-eggs__line">
+                      {drawState
+                        ? `${drawState.tickets} bonus ${drawState.tickets === 1 ? 'ticket' : 'tickets'} · guaranteed rare in ${drawState.pity.guaranteedRareIn} draws`
+                        : 'Bonus tickets and pity show on the Card Machine.'}
+                    </p>
+                    <Button size="md" full variant="secondary" onClick={props.onOpenDraw}>
+                      Open the Card Machine
+                    </Button>
+                  </div>
+                </section>
+              );
+            }
+            return (
+              <section class="kc-shop-section" data-testid={`shop-section-${section.key}`} key={section.key}>
+                <div class="kc-shop-section__head">
+                  <h2 class="kc-shop-section__title">{section.label}</h2>
+                  <span class="kc-shop-section__count" data-testid={`shop-count-${section.key}`}>
+                    {countText(items.length)}
+                  </span>
+                </div>
+                <p class="kc-shop-section__blurb">{section.blurb}</p>
+                {items.length > 0 ? (
+                  <div class="kc-prize-grid">
+                    {items.map((prize) => (
+                      <PrizeButton key={prize.id} prize={prize} tier={balances?.tier} balance={balances?.scBalance ?? 0} onPick={choose} />
+                    ))}
+                  </div>
+                ) : (
+                  <p class="kc-shop-section__empty" data-testid={`shop-empty-${section.key}`}>
+                    Nothing here yet.
+                  </p>
+                )}
+              </section>
+            );
+          })}
         </div>
       )}
-      <div class="kc-prize-grid">
-        {(prizes ?? []).filter((p) => filter === 'all' || filterOf(p) === filter).map((prize) => {
-          const locked = prize.locked || !tierAtLeast(balances?.tier, prize.minTier);
-          const affordable = (balances?.scBalance ?? 0) >= prize.priceSc;
-          return (
-            <button
-              key={prize.id}
-              type="button"
-              class={cn('kc-prize', (locked || prize.owned) && 'is-locked')}
-              onClick={() => !locked && !prize.owned && choose(prize)}
-              aria-label={`${prize.name}, ${prize.priceSc} coins${locked ? ', locked' : ''}`}
-            >
-              <span class="kc-prize__emoji" aria-hidden="true">{prize.emoji}</span>
-              <span class="kc-prize__name">{prize.name}</span>
-              <span class="kc-prize__desc">{prize.description}</span>
-              {prize.owned ? (
-                <span class="kc-prize__price">Owned ✓</span>
-              ) : locked ? (
-                <span class="kc-prize__lock"><Glyph name="lock" size={14} /> {prize.lockedReason === 'tier' ? `${tierLabel(prize.minTier ?? 'silver')}+` : 'Locked'}</span>
-              ) : (
-                <span class="kc-prize__price" style={{ opacity: affordable ? 1 : 0.6 }}>
-                  {prize.priceSc === 0 ? 'Free' : `${formatNumber(prize.priceSc)} 🪙`}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
 
       <p style={{ margin: 0, fontSize: 'var(--kc-text-micro)', color: 'var(--kc-text-subtle)', textAlign: 'center' }}>
         Items under 100 🪙 buy in one tap. Bigger ones ask first.

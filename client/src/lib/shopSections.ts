@@ -1,0 +1,66 @@
+/* ==========================================================================
+   shopSections.ts — which shelf a prize belongs on (item 3).
+
+   The Shop is sections with headers, not one grid behind a chip row. The
+   mapping lives here, apart from the screen, so it can be tested against the
+   categories the server actually ships instead of being eyeballed in JSX.
+
+   Rule: a section never invents an item and never hides a real one. Every prize
+   the server returns lands in exactly one section, and a section with nothing on
+   it says so instead of disappearing quietly.
+   ========================================================================== */
+
+export type ShopSection = 'eggs' | 'clothes' | 'houses' | 'food' | 'fun';
+
+export interface ShopSectionSpec {
+  key: ShopSection;
+  label: string;
+  blurb: string;
+}
+
+/**
+ * Presentation order is deliberate: eggs first (that is where pets come from),
+ * then what the pet wears, where it lives, what it eats, and the odds and ends.
+ * `eggs` is not a purchasable shelf — it states the live draw counters.
+ */
+export const SHOP_SECTIONS: ShopSectionSpec[] = [
+  { key: 'eggs', label: 'Pets & Eggs', blurb: 'Pets hatch out of eggs, and eggs come from the Card Machine.' },
+  { key: 'clothes', label: 'Clothes & Hats', blurb: 'Hats, faces, outfits, capes and auras. Every item fits every creature.' },
+  { key: 'houses', label: 'Houses', blurb: 'A room of your own. Buying one moves you in.' },
+  { key: 'food', label: 'Food & Snacks', blurb: 'Treats for a hungry pet.' },
+  { key: 'fun', label: 'Fun Stuff', blurb: 'Privileges and one-offs that are not something you wear.' }
+];
+
+/** The minimum a prize must say about itself to be filed correctly. */
+export interface ShelfPrize {
+  kind: string;
+  category?: string | null;
+}
+
+/**
+ * From the server's own `kind` (and, for cosmetics, the outfit's `category`).
+ * Unknown shapes go to 'fun' rather than vanishing: a prize the server sent is
+ * always shown somewhere.
+ */
+export function sectionOf(p: ShelfPrize): ShopSection {
+  if (p.kind === 'cosmetic') {
+    if (p.category === 'house') return 'houses';
+    if (p.category === 'consumable') return 'food';
+    return 'clothes';
+  }
+  if (p.kind === 'pet_food') return 'food';
+  return 'fun';
+}
+
+/** Honest count text — "1 item" / "3 items", or null when there is nothing to count. */
+export function countText(n: number): string {
+  return `${n} ${n === 1 ? 'item' : 'items'}`;
+}
+
+/** Section buckets for a server response, in presentation order, empty sections kept. */
+export function bucketPrizes<T extends ShelfPrize>(prizes: T[]): Array<{ spec: ShopSectionSpec; items: T[] }> {
+  return SHOP_SECTIONS.filter((s) => s.key !== 'eggs').map((spec) => ({
+    spec,
+    items: prizes.filter((p) => sectionOf(p) === spec.key)
+  }));
+}
