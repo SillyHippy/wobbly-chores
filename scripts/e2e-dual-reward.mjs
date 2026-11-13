@@ -124,10 +124,14 @@ async function adoptPet(page, label) {
   check(true, `${label}: L1 adopt success panel "Welcome home!" is visible`);
 }
 
+const recent = [];
+const watch = (page, who) => page.on('response', async (r) => { if (r.url().includes('/api/') && r.request().method() !== 'GET') { let extra = ''; if (r.status() >= 400 && r.status() !== 403) { try { const j = JSON.parse(await r.text()); extra = ` ${j?.error?.code} ${j?.error?.message} req=${r.request().postData()}`; } catch {} } recent.push(`${who} ${r.request().method()} ${new URL(r.url()).pathname} -> ${r.status()}${extra}`); } });
+
 async function main(browser) {
   // ---- owner claims the throwaway household (D4 on the claim panel)
   const ownerCtx = await phone(browser);
   const owner = await ownerCtx.newPage();
+  watch(owner, 'owner');
   await owner.goto(`${BASE}/`);
   await owner.getByTestId('door-owner').click({ timeout: 15000 });
   await owner.locator('#au-setup').fill(readCode(process.env.SETUP_FILE));
@@ -343,7 +347,8 @@ async function main(browser) {
     await owner.waitForTimeout(1500);
     const claim = await api(owner, `/api/v1/claims/${sub.data.claim.id}`);
     const pts = claim.data?.claim?.pointsTotal ?? claim.data?.pointsTotal;
-    check(pts === 10, 'P4/H3: approving without the tick paid base points only (10)', `pointsTotal=${pts}`);
+    const st = claim.data?.claim?.status ?? claim.data?.status;
+    check(pts === 10 && st === 'approved', 'P4/H3: approving without the tick paid base points only (10)', `status=${st} pointsTotal=${pts} posts=${recent.slice(-4).join(' ; ')}`);
   });
 
   const fails = results.filter((r) => r.status === 'FAIL').length;

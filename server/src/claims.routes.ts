@@ -651,7 +651,10 @@ export const claimRoutes: Route[] = [
 
         const dedupe = `bundle:${claim.user_id}:${bundle.id}:${claim.local_day}`
         const already = ctx.db.query('SELECT id FROM points_ledger WHERE dedupe_key = ?').get(dedupe)
-        if (progress.total > 0 && progress.done >= progress.total && !already) {
+        // A room created on the fly has a 0/0/0 bundle: completing it must not post an all-zero ledger
+        // row (the ledger CHECK refuses it and the whole approval would fail with a 422).
+        const hasBonus = (bundle.bonus_cp ?? 0) > 0 || (bundle.bonus_ep ?? 0) > 0 || (bundle.bonus_sc ?? 0) > 0
+        if (hasBonus && progress.total > 0 && progress.done >= progress.total && !already) {
           postLedger(ctx.db, {
             userId: claim.user_id,
             kind: 'bundle_bonus',

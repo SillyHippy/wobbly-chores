@@ -230,6 +230,17 @@ describe('H3: deep clean is opt-in', () => {
   })
 })
 
+describe('regression: approving the only chore in a brand-new room (zero-bonus bundle)', () => {
+  test('approval succeeds and posts no empty bundle row', async () => {
+    const ch = await mkChore({ title: 'QA lone room chore', roomTag: 'qa_lone_room' })
+    const c = await submit('isabella', ch.json.data.id)
+    expect(c.status).toBe(201)
+    const ok = await approve(c.json.data.claim.id)
+    expect(ok.status).toBe(200)
+    expect(ok.json.data.effects.bundleBonus).toBeNull()
+  })
+})
+
 describe('H4: one payer per physical chore unless shared', () => {
   test('a sibling cannot claim a taken chore; the board says who has it; shared chores pay both; approve refuses a duplicate payout', async () => {
     const ch = await mkChore({ title: 'QA H4 chore' })
