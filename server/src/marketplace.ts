@@ -24,6 +24,8 @@ export interface NewOutfit {
   sort: number
   blurb: string
   consumable?: boolean
+  /** Row exists but is NOT sold: the client has no avatar-skin renderer yet, and we never sell what cannot be seen. */
+  hidden?: boolean
 }
 
 export const NEW_OUTFITS: NewOutfit[] = [
@@ -45,8 +47,8 @@ export const NEW_OUTFITS: NewOutfit[] = [
   { id: 'of_house_castle_night', slug: 'castle-night', name: 'Castle House — Night', category: 'house', slot: 'house', applies: 'house', rarity: 'purple', price: 210, svg: 'house_castle', color: '#2B2D42', sort: 200, blurb: 'Same castle. Lights off.' },
   { id: 'of_house_dome', slug: 'dome-house', name: 'Underwater Dome', category: 'house', slot: 'house', applies: 'house', rarity: 'gold', price: 165, svg: 'house_dome', color: '#7FD1DE', sort: 201, blurb: 'A glass dome on the sea floor. Fish included.' },
   { id: 'of_food_cake', slug: 'birthday-cake', name: 'Birthday Cake Slice', category: 'consumable', slot: 'none', applies: 'pet', rarity: 'white', price: 12, svg: 'item_cake', color: '#FF9AA2', sort: 220, blurb: 'A tiny cake, just for your pet.', consumable: true },
-  { id: 'of_skin_neon', slug: 'neon-skin', name: 'Neon Skin', category: 'skin', slot: 'skin', applies: 'avatar', rarity: 'gold', price: 125, svg: 'av_neon', color: '#39FF14', sort: 230, blurb: 'Glows in the dark. Sort of.' },
-  { id: 'of_skin_galaxy', slug: 'galaxy-skin', name: 'Galaxy Skin', category: 'skin', slot: 'skin', applies: 'avatar', rarity: 'purple', price: 195, svg: 'av_galaxy', color: '#8B5CF6', sort: 231, blurb: 'You are made of stars now.' },
+  { id: 'of_skin_neon', slug: 'neon-skin', name: 'Neon Skin', category: 'skin', slot: 'skin', applies: 'avatar', rarity: 'gold', price: 125, svg: 'av_neon', color: '#39FF14', sort: 230, blurb: 'Glows in the dark. Sort of.', hidden: true },
+  { id: 'of_skin_galaxy', slug: 'galaxy-skin', name: 'Galaxy Skin', category: 'skin', slot: 'skin', applies: 'avatar', rarity: 'purple', price: 195, svg: 'av_galaxy', color: '#8B5CF6', sort: 231, blurb: 'You are made of stars now.', hidden: true },
 ]
 
 interface NewPrize {
@@ -93,10 +95,10 @@ export function ensureMarketplaceFull(db: Database): { applied: boolean } {
       `INSERT OR IGNORE INTO outfits (id, slug, name, category, layer_slot, applies_to, rarity, price_sc, min_tier,
                                       is_consumable, effect_json, svg_key, color_hex, store_visible, drawable,
                                       is_active, sort_order, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, '{}', ?, ?, 1, 0, 1, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, '{}', ?, ?, ?, 0, 1, ?, ?)`,
     )
     for (const o of NEW_OUTFITS) {
-      ins.run(o.id, o.slug, o.name, o.category, o.slot, o.applies, o.rarity, o.price, o.consumable ? 1 : 0, o.svg, o.color, o.sort, ts)
+      ins.run(o.id, o.slug, o.name, o.category, o.slot, o.applies, o.rarity, o.price, o.consumable ? 1 : 0, o.svg, o.color, o.hidden ? 0 : 1, o.sort, ts)
     }
 
     // 3. price-band tier gating for everything that is actually for sale (only rows that have no gate yet)

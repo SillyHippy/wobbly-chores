@@ -354,46 +354,29 @@ function RevealCard(props: { result: DrawResult; onClose: () => void; onAgain?: 
 
 /* ================================================================ closet tab */
 
-function mkPrize(p: Partial<Prize> & { name: string; slug: string }): Prize {
-  return {
-    id: p.id ?? p.slug,
-    slug: p.slug,
-    name: p.name,
-    emoji: p.emoji ?? '🎁',
-    description: p.description ?? '',
-    section: p.section ?? 'digital',
-    kind: p.kind ?? 'cosmetic',
-    priceSc: p.priceSc ?? 0,
-    minTier: p.minTier ?? null,
-    stock: p.stock ?? null,
-    perUserLimit: p.perUserLimit ?? null,
-    locked: p.locked ?? false,
-    lockedReason: p.lockedReason ?? null,
-    affordable: p.affordable ?? false,
-    outfitId: p.outfitId ?? null,
-    seasonTag: p.seasonTag ?? null,
-    cashCents: p.cashCents ?? null
-  };
-}
-
-const DIGITAL_FALLBACK: Prize[] = [
-  mkPrize({
-    slug: 'wobbly-giant-starter-pack', name: 'Wobbly Giant Starter Pack', emoji: '🚀', priceSc: 2500,
-    description: 'Jetpack, Moon Boots, Cheese Hat, Disco Hat, Jelly Hat, Chef Hat, Miner Hat. The flex.',
-    kind: 'cosmetic', section: 'digital'
-  }),
-  mkPrize({ slug: 'castle-house', name: 'Castle Pet House', emoji: '🏰', priceSc: 600, description: 'A tiny castle for your creature.', kind: 'cosmetic' }),
-  mkPrize({ slug: 'spaceship-house', name: 'Spaceship Pet House', emoji: '🛸', priceSc: 600, description: 'Orbits your bedroom. Quietly.', kind: 'cosmetic' }),
-  mkPrize({ slug: 'treehouse-house', name: 'Treehouse Pet House', emoji: '🌳', priceSc: 450, description: 'Leafy. Cozy. Slightly wobbly.', kind: 'cosmetic' }),
-  mkPrize({ slug: 'gamer-house', name: 'Gamer Room', emoji: '🎮', priceSc: 450, description: 'Tiny RGB desk. Tiny headset.', kind: 'cosmetic' }),
-  mkPrize({ slug: 'moon-boots', name: 'Moon Boots', emoji: '🥾', priceSc: 180, description: 'Worn boots change how your pet moves.', kind: 'cosmetic' }),
-  mkPrize({ slug: 'cheese-hat', name: 'Cheese Hat', emoji: '🧀', priceSc: 90, description: 'Exactly what it sounds like.', kind: 'cosmetic' }),
-  mkPrize({ slug: 'disco-hat', name: 'Disco Hat', emoji: '🪩', priceSc: 140, description: 'Spins when your pet is happy.', kind: 'cosmetic' }),
-  mkPrize({ slug: 'jetpack', name: 'Jetpack', emoji: '🚀', priceSc: 900, description: 'Flight effect when worn. Pure flex.', kind: 'cosmetic' })
+const SHOP_FILTERS: Array<{ key: string; label: string }> = [
+  { key: 'all', label: 'All' },
+  { key: 'hat', label: 'Hats' },
+  { key: 'face', label: 'Faces' },
+  { key: 'outfit', label: 'Outfits' },
+  { key: 'back', label: 'Capes' },
+  { key: 'aura', label: 'Auras' },
+  { key: 'house', label: 'Houses' },
+  { key: 'consumable', label: 'Pet treats' },
+  { key: 'perk', label: 'Perks' }
 ];
 
+/** Which shop shelf a prize belongs on. Perks are the non-cosmetic digital prizes. */
+function filterOf(p: Prize): string {
+  return p.kind === 'cosmetic' ? p.category ?? 'perk' : 'perk';
+}
+
 function ClosetTab(props: { me: MePayload | null; push: (m: string, tone?: 'success' | 'info' | 'warn') => void; onRefresh: () => void }) {
-  const [prizes, setPrizes] = useState<Prize[]>(DIGITAL_FALLBACK);
+  // Only what the server returns. Never an invented catalogue: loading and failure are shown honestly.
+  const [prizes, setPrizes] = useState<Prize[] | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadTick, setReloadTick] = useState(0);
+  const [filter, setFilter] = useState<string>('all');
   const [selected, setSelected] = useState<Prize | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -405,13 +388,16 @@ function ClosetTab(props: { me: MePayload | null; push: (m: string, tone?: 'succ
     api.prizes('digital')
       .then((res) => {
         if (cancelled) return;
-        if (res.prizes.length) setPrizes(res.prizes);
+        setPrizes(res.prizes);
+        setLoadFailed(false);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!cancelled) setLoadFailed(true);
+      });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadTick]);
 
   const buy = async (prize: Prize) => {
     if (!online) {
@@ -424,10 +410,16 @@ function ClosetTab(props: { me: MePayload | null; push: (m: string, tone?: 'succ
       props.push(res.granted ? `${prize.name} is yours — go wear it!` : 'Request sent! A grown-up will hand it over.', 'success');
       playSound(res.granted ? 'coin' : 'approve');
       props.onRefresh();
+      setReloadTick((n) => n + 1);
       setConfirmOpen(false);
       setSelected(null);
     } catch (err) {
-      if (err instanceof ApiError && err.code === 'INSUFFICIENT_SC') props.push("Not enough coins yet — the Job Board is that way!", 'warn');
+      if (err instanceof ApiError && err.details?.code === 'ALREADY_OWNED') {
+        props.push('You already own that one.', 'info');
+        setReloadTick((n) => n + 1);
+        setConfirmOpen(false);
+        setSelected(null);
+      } else if (err instanceof ApiError && err.code === 'INSUFFICIENT_SC') props.push("Not enough coins yet — the Job Board is that way!", 'warn');
       else if (err instanceof ApiError && err.code === 'TIER_REQUIRED') props.push(`That one needs ${tierLabel(String(err.details.required ?? 'silver'))}.`, 'warn');
       else props.push(kidCopy(errorMessage(err), "That didn't go through."), 'warn');
       playSound('error');
@@ -460,22 +452,51 @@ function ClosetTab(props: { me: MePayload | null; push: (m: string, tone?: 'succ
         </div>
       </Card>
 
+      {loadFailed && (
+        <div class="kc-banner" data-testid="closet-load-error">
+          <span class="kc-banner__emoji" aria-hidden="true">📡</span>
+          <div>
+            <strong>Couldn't load the shop</strong>
+            <p>Check your signal, then try again.</p>
+            <Button size="md" onClick={() => setReloadTick((n) => n + 1)}>Try again</Button>
+          </div>
+        </div>
+      )}
+      {prizes === null && !loadFailed && <p class="kc-prize__desc" style={{ textAlign: 'center' }}>Loading the shop…</p>}
+      {prizes && prizes.length > 0 && (
+        <div class="kc-filter-row" role="tablist" aria-label="Shop categories">
+          {SHOP_FILTERS.filter((f) => f.key === 'all' || prizes.some((p) => filterOf(p) === f.key)).map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              role="tab"
+              aria-selected={filter === f.key}
+              class={cn('kc-filter-chip', filter === f.key && 'is-active')}
+              onClick={() => setFilter(f.key)}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+      )}
       <div class="kc-prize-grid">
-        {prizes.map((prize) => {
+        {(prizes ?? []).filter((p) => filter === 'all' || filterOf(p) === filter).map((prize) => {
           const locked = prize.locked || !tierAtLeast(balances?.tier, prize.minTier);
           const affordable = (balances?.scBalance ?? 0) >= prize.priceSc;
           return (
             <button
               key={prize.id}
               type="button"
-              class={cn('kc-prize', locked && 'is-locked')}
-              onClick={() => !locked && choose(prize)}
+              class={cn('kc-prize', (locked || prize.owned) && 'is-locked')}
+              onClick={() => !locked && !prize.owned && choose(prize)}
               aria-label={`${prize.name}, ${prize.priceSc} coins${locked ? ', locked' : ''}`}
             >
               <span class="kc-prize__emoji" aria-hidden="true">{prize.emoji}</span>
               <span class="kc-prize__name">{prize.name}</span>
               <span class="kc-prize__desc">{prize.description}</span>
-              {locked ? (
+              {prize.owned ? (
+                <span class="kc-prize__price">Owned ✓</span>
+              ) : locked ? (
                 <span class="kc-prize__lock"><Glyph name="lock" size={14} /> {prize.lockedReason === 'tier' ? `${tierLabel(prize.minTier ?? 'silver')}+` : 'Locked'}</span>
               ) : (
                 <span class="kc-prize__price" style={{ opacity: affordable ? 1 : 0.6 }}>
@@ -508,7 +529,7 @@ function ClosetTab(props: { me: MePayload | null; push: (m: string, tone?: 'succ
         <div class="kc-closet-preview">
           <span style={{ fontSize: '64px' }} aria-hidden="true">{selected?.emoji}</span>
           <p style={{ margin: 0, color: 'var(--kc-text-muted)', fontSize: 'var(--kc-text-label)' }}>
-            That's about {Math.max(1, Math.round((selected?.priceSc ?? 0) / 40))} good weeks of chores. Wear it?
+            Ready to wear it?
           </p>
           <span class="kc-pill kc-pill--sc">You have {formatNumber(balances?.scBalance ?? 0)} 🪙</span>
         </div>
@@ -519,27 +540,12 @@ function ClosetTab(props: { me: MePayload | null; push: (m: string, tone?: 'succ
 
 /* ================================================================= real tab */
 
-const REAL_FALLBACK: Prize[] = [
-  mkPrize({
-    slug: 'jackson-youtube-month', name: 'YouTube Premium — 1 month', emoji: '📺', priceSc: 900, section: 'real_life',
-    kind: 'subscription', minTier: 'silver', description: 'Ad-free for a whole month. Jackson’s milestone prize.'
-  }),
-  mkPrize({
-    slug: 'tristan-book-credit', name: 'Book store credit — $10', emoji: '📚', priceSc: 1000, section: 'real_life',
-    kind: 'voucher', minTier: 'silver', description: 'Books or art supplies. Your pick.'
-  }),
-  mkPrize({
-    slug: 'cash-5', name: '$5 cashout', emoji: '💵', priceSc: 500, section: 'cash', kind: 'cash',
-    minTier: 'silver', description: 'Real money from Dad. 100 pts = $1.', cashCents: 500
-  }),
-  mkPrize({
-    slug: 'cash-10', name: '$10 cashout', emoji: '💵', priceSc: 1000, section: 'cash', kind: 'cash',
-    minTier: 'silver', description: 'The big one. Weekly batch, or daily at Silver+.', cashCents: 1000
-  })
-];
-
 function RealTab(props: { me: MePayload | null; push: (m: string, tone?: 'success' | 'info' | 'warn') => void; onRefresh: () => void }) {
-  const [prizes, setPrizes] = useState<Prize[]>(REAL_FALLBACK);
+  // Only what the server returns (never a client copy of the shelf): no duplicates, no stale prices.
+  const [prizes, setPrizes] = useState<Prize[] | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadTick, setReloadTick] = useState(0);
+  const [pointsPerDollar, setPointsPerDollar] = useState<number | null>(null);
   const [mode, setMode] = useState<'weekly' | 'daily'>(() => {
     try {
       return (window.localStorage.getItem('kc.cashoutMode') as 'weekly' | 'daily') ?? 'weekly';
@@ -558,20 +564,21 @@ function RealTab(props: { me: MePayload | null; push: (m: string, tone?: 'succes
 
   useEffect(() => {
     let cancelled = false;
-    api.prizes('real_life')
-      .then((res) => {
-        if (cancelled || !res.prizes.length) return;
-        const merged = [...res.prizes];
-        for (const f of REAL_FALLBACK) {
-          if (!merged.some((p) => p.slug === f.slug || p.kind === f.kind && p.priceSc === f.priceSc)) merged.push(f);
-        }
-        setPrizes(merged);
+    // Real-life prizes and the cash ladder live in two sections; one list, straight from the API.
+    Promise.all([api.prizes('real_life'), api.prizes('cash')])
+      .then(([real, cash]) => {
+        if (cancelled) return;
+        setPrizes([...real.prizes, ...cash.prizes]);
+        setPointsPerDollar(real.pointsPerDollar ?? cash.pointsPerDollar);
+        setLoadFailed(false);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!cancelled) setLoadFailed(true);
+      });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadTick]);
 
   const setCashoutMode = (next: 'weekly' | 'daily') => {
     if (next === 'daily' && !canDaily) {
@@ -637,7 +644,9 @@ function RealTab(props: { me: MePayload | null; push: (m: string, tone?: 'succes
         <div class="kc-row" style={{ justifyContent: 'space-between' }}>
           <div>
             <strong style={{ fontFamily: 'var(--kc-font-ui)', fontSize: 'var(--kc-text-body-l)' }}>Cashout schedule</strong>
-            <p class="kc-cashout__rate" style={{ margin: '2px 0 0' }}>100 pts = $1 · paid by Dad, logged like a prize</p>
+            <p class="kc-cashout__rate" style={{ margin: '2px 0 0' }} data-testid="cash-rate">
+              {pointsPerDollar ? `${formatNumber(pointsPerDollar)} pts = $1 · ` : ''}paid by Dad, logged like a prize
+            </p>
           </div>
           <TierBadge tier={tier} size="sm" />
         </div>
@@ -668,8 +677,19 @@ function RealTab(props: { me: MePayload | null; push: (m: string, tone?: 'succes
         </p>
       </div>
 
+      {loadFailed && (
+        <div class="kc-banner" data-testid="real-load-error">
+          <span class="kc-banner__emoji" aria-hidden="true">📡</span>
+          <div>
+            <strong>Couldn't load the shelf</strong>
+            <p>Check your signal, then try again.</p>
+            <Button size="md" onClick={() => setReloadTick((n) => n + 1)}>Try again</Button>
+          </div>
+        </div>
+      )}
+      {prizes === null && !loadFailed && <p class="kc-prize__desc" style={{ textAlign: 'center' }}>Loading the shelf…</p>}
       <div class="kc-prize-grid">
-        {prizes.map((prize) => {
+        {(prizes ?? []).map((prize) => {
           const locked = !unlocked || prize.locked || !tierAtLeast(tier, prize.minTier);
           const affordable = (balances?.scBalance ?? 0) >= prize.priceSc;
           return (

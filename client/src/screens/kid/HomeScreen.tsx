@@ -43,6 +43,7 @@ import {
 } from './ui';
 import { SecretCodeModal } from './SecretCodeModal';
 import { PetChatModal } from './PetChatModal';
+import { RemindersCard } from './RemindersScreen';
 
 const STAGE_LABEL: Record<string, string> = { baby: 'Baby', teen: 'Teen', adult: 'Adult', elite: 'Elite' };
 
@@ -63,6 +64,7 @@ export interface HomeScreenProps {
   onOpenChores?: () => void;
   onOpenStore?: () => void;
   onOpenCloset?: () => void;
+  onOpenReminders?: () => void;
   onOpenChat?: () => void;
   onOpenSecretCode?: () => void;
   onOpenInbox?: () => void;
@@ -749,6 +751,11 @@ export function HomeScreen(props: HomeScreenProps) {
                 );
               })}
             </div>
+          </section>
+
+          {/* Reminders (server-computed due state, per-day done ticks) */}
+          <section aria-label="Reminders">
+            <RemindersCard onOpen={props.onOpenReminders} />
           </section>
 
           {/* Today */}

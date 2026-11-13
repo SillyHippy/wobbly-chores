@@ -318,6 +318,7 @@ export default function App() {
         onOpenChores={() => navigate('jobs')}
         onOpenStore={() => navigate('store')}
         onOpenCloset={() => navigate('closet')}
+        onOpenReminders={() => navigate('reminders')}
         onNeedsOnboarding={() => setOnboarding(true)}
         onLock={handleLock}
       />

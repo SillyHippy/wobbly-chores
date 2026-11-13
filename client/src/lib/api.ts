@@ -367,6 +367,10 @@ export interface Prize {
   outfitId?: string | null;
   seasonTag?: string | null;
   cashCents?: number | null;
+  /** True when the kid already owns this cosmetic (the server refuses a second purchase). */
+  owned?: boolean;
+  /** Outfit category for cosmetics (hat, face, back, outfit, aura, house, consumable, skin). */
+  category?: string | null;
 }
 
 export interface StorePrizesResult {
@@ -374,6 +378,8 @@ export interface StorePrizesResult {
   scBalance: number;
   tier: TierKey;
   discountPct: number;
+  /** The household cash rate (economy.points_per_dollar) straight from the server. */
+  pointsPerDollar: number | null;
 }
 
 export interface StoreRedeemResult {
@@ -436,6 +442,13 @@ export interface Reminder {
   choreId: string | null;
   choreTitle: string | null;
   choreEmoji: string | null;
+  /** Ticked off for today (family local day, decided by the server). */
+  doneToday: boolean;
+  /** Computed on the server from the family clock: done | now | overdue | upcoming. */
+  dueState: 'done' | 'now' | 'overdue' | 'upcoming' | null;
+  minutesUntil: number | null;
+  /** Its time falls in quiet hours: shown in the app, but it never buzzes. */
+  quiet: boolean;
 }
 
 export interface ReminderInput {
@@ -696,7 +709,9 @@ export function normalizePrize(raw: Raw): Prize {
     affordable: Boolean(raw.affordable),
     outfitId: raw.outfitId ?? null,
     seasonTag: raw.seasonTag ?? null,
-    cashCents: raw.cashCents == null ? null : num(raw.cashCents)
+    cashCents: (raw.cashCents ?? raw.cashValueCents) == null ? null : num(raw.cashCents ?? raw.cashValueCents),
+    owned: Boolean(raw.owned),
+    category: raw.category ?? null
   };
 }
 
@@ -911,7 +926,11 @@ function normalizeReminder(r: Raw): Reminder {
     timeOfDay: str(r.timeOfDay, '00:00'),
     choreId: r.choreId ?? null,
     choreTitle: r.choreTitle ?? null,
-    choreEmoji: r.choreEmoji ?? null
+    choreEmoji: r.choreEmoji ?? null,
+    doneToday: Boolean(r.doneToday),
+    dueState: (r.dueState as Reminder['dueState']) ?? null,
+    minutesUntil: r.minutesUntil == null ? null : num(r.minutesUntil),
+    quiet: Boolean(r.quiet)
   };
 }
 
@@ -1161,7 +1180,8 @@ export const api = {
       prizes: asArray<Raw>(env.data).map(normalizePrize),
       scBalance: num(meta.scBalance),
       tier: (meta.tier as TierKey) ?? 'bronze',
-      discountPct: num(meta.discountPct)
+      discountPct: num(meta.discountPct),
+      pointsPerDollar: meta.pointsPerDollar == null ? null : num(meta.pointsPerDollar)
     };
   },
 
@@ -1223,6 +1243,11 @@ export const api = {
   async reminders(): Promise<Reminder[]> {
     const raw = await request<Raw>('GET', '/reminders');
     return asArray<Raw>(raw.reminders).map(normalizeReminder);
+  },
+
+  async setReminderDone(id: string, done: boolean, key = newIdempotencyKey()): Promise<Reminder> {
+    const raw = await request<Raw>(done ? 'POST' : 'DELETE', `/reminders/${encodeURIComponent(id)}/done`, { idempotencyKey: key });
+    return normalizeReminder(raw.reminder);
   },
 
   async createReminder(input: ReminderInput, key = newIdempotencyKey()): Promise<Reminder> {

@@ -42,21 +42,6 @@ const CATEGORIES: { value: Category; label: string; emoji: string }[] = [
   { value: 'skin', label: 'Skins', emoji: '🎨' }
 ];
 
-const CATALOG_FALLBACK: OutfitItem[] = [
-  { id: 'of_cheese_hat', slug: 'cheese-hat', name: 'Cheese Hat', category: 'hat', slot: 'head', rarity: 'white', priceSc: 90, owned: false, appliesTo: 'both', emoji: '🧀' },
-  { id: 'of_disco_hat', slug: 'disco-hat', name: 'Disco Hat', category: 'hat', slot: 'head', rarity: 'blue', priceSc: 140, owned: false, appliesTo: 'both', emoji: '🪩' },
-  { id: 'of_chef_hat', slug: 'chef-hat', name: 'Chef Hat', category: 'hat', slot: 'head', rarity: 'white', priceSc: 70, owned: false, appliesTo: 'both', emoji: '👨‍🍳' },
-  { id: 'of_miner_hat', slug: 'miner-hat', name: 'Miner Hat', category: 'hat', slot: 'head', rarity: 'blue', priceSc: 120, owned: false, appliesTo: 'both', emoji: '⛑️' },
-  { id: 'of_cowboy', slug: 'cowboy-hat', name: 'Cowboy Hat', category: 'hat', slot: 'head', rarity: 'white', priceSc: 40, owned: false, appliesTo: 'both', emoji: '🤠' },
-  { id: 'of_sunnies', slug: 'sunglasses', name: 'Sunglasses', category: 'face', slot: 'face', rarity: 'blue', priceSc: 90, owned: false, appliesTo: 'both', emoji: '🕶️' },
-  { id: 'of_jetpack', slug: 'jetpack', name: 'Jetpack', category: 'back', slot: 'back', rarity: 'gold', priceSc: 900, owned: false, appliesTo: 'both', emoji: '🚀' },
-  { id: 'of_moon_boots', slug: 'moon-boots', name: 'Moon Boots', category: 'outfit', slot: 'feet', rarity: 'gold', priceSc: 180, owned: false, appliesTo: 'both', emoji: '🥾' },
-  { id: 'of_house_castle', slug: 'castle-house', name: 'Castle Pet House', category: 'room', slot: 'room', rarity: 'blue', priceSc: 600, owned: false, appliesTo: 'pet', emoji: '🏰' },
-  { id: 'of_house_space', slug: 'spaceship-house', name: 'Spaceship House', category: 'room', slot: 'room', rarity: 'blue', priceSc: 600, owned: false, appliesTo: 'pet', emoji: '🛸' },
-  { id: 'of_house_tree', slug: 'treehouse-house', name: 'Treehouse', category: 'room', slot: 'room', rarity: 'white', priceSc: 450, owned: false, appliesTo: 'pet', emoji: '🌳' },
-  { id: 'of_house_gamer', slug: 'gamer-house', name: 'Gamer Room', category: 'room', slot: 'room', rarity: 'white', priceSc: 450, owned: false, appliesTo: 'pet', emoji: '🎮' }
-];
-
 export interface ClosetAndPetsScreenProps {
   me?: MePayload | null;
   onBack?: () => void;
@@ -75,7 +60,7 @@ export function ClosetAndPetsScreen(props: ClosetAndPetsScreenProps) {
   const [target, setTarget] = useState<Target>(props.initialTarget ?? 'pet');
   const [category, setCategory] = useState<Category>('all');
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
-  const [catalog, setCatalog] = useState<OutfitItem[]>(CATALOG_FALLBACK);
+  const [catalog, setCatalog] = useState<OutfitItem[]>([]);
   const [pets, setPets] = useState<PetSummary[]>(me?.pets ?? []);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);

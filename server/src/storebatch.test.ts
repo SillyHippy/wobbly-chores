@@ -114,14 +114,15 @@ const fund = (uid: string, n: number) =>
   postLedger(db, { userId: uid, kind: 'admin_adjust', sc: n, localDay: '2026-11-12', note: 'test funding', createdBy: 'u_joseph' } as any)
 
 describe('marketplace fullness migration', () => {
-  test('20 new outfits, 7 new prizes, one shelf SKU per sellable outfit (37 cosmetics, 53 rows, 42 digital)', () => {
+  test('20 new outfits, 7 new prizes, one shelf SKU per sellable outfit (35 sellable cosmetics, 51 rows, 40 digital; 2 skins held back)', () => {
     expect(NEW_OUTFITS.length).toBe(20)
     expect(NEW_PRIZES.length).toBe(7)
     expect(count('SELECT COUNT(*) AS c FROM outfits')).toBe(48)
-    expect(count('SELECT COUNT(*) AS c FROM outfits WHERE store_visible = 1 AND price_sc > 0')).toBe(37)
-    expect(count("SELECT COUNT(*) AS c FROM store_prizes WHERE kind = 'cosmetic' AND id LIKE 'pz\\_%' ESCAPE '\\'")).toBe(37)
-    expect(count('SELECT COUNT(*) AS c FROM store_prizes')).toBe(53)
-    expect(count("SELECT COUNT(*) AS c FROM store_prizes WHERE section = 'digital'")).toBe(42)
+    expect(count('SELECT COUNT(*) AS c FROM outfits WHERE store_visible = 1 AND price_sc > 0')).toBe(35)
+    expect(count("SELECT COUNT(*) AS c FROM outfits WHERE id IN ('of_skin_neon','of_skin_galaxy') AND store_visible = 0")).toBe(2)
+    expect(count("SELECT COUNT(*) AS c FROM store_prizes WHERE kind = 'cosmetic' AND id LIKE 'pz\\_%' ESCAPE '\\'")).toBe(35)
+    expect(count('SELECT COUNT(*) AS c FROM store_prizes')).toBe(51)
+    expect(count("SELECT COUNT(*) AS c FROM store_prizes WHERE section = 'digital'")).toBe(40)
     // the shelf price always equals the outfit price (single source of truth)
     expect(count("SELECT COUNT(*) AS c FROM store_prizes p JOIN outfits o ON o.id = p.outfit_id WHERE p.id LIKE 'pz\\_%' ESCAPE '\\' AND (p.price_sc <> o.price_sc OR p.min_tier <> o.min_tier)")).toBe(0)
     expect(count("SELECT price_sc AS c FROM outfits WHERE id = 'of_house_castle'")).toBe(150)
@@ -138,7 +139,7 @@ describe('marketplace fullness migration', () => {
   test('the shelf (GET /store/prizes) lists every cosmetic exactly once, with the cash rate in meta', async () => {
     const r = await api('/api/v1/store/prizes?section=digital', { token: tok.tristan })
     expect(r.status).toBe(200)
-    expect(r.json.data.length).toBe(42)
+    expect(r.json.data.length).toBe(40)
     const slugs = r.json.data.map((p: any) => p.slug)
     expect(new Set(slugs).size).toBe(slugs.length)
     expect(r.json.meta.pointsPerDollar).toBe(100)
@@ -155,7 +156,7 @@ describe('marketplace fullness migration', () => {
     db.query("UPDATE store_prizes SET min_tier = 'bronze' WHERE kind = 'cosmetic' AND id LIKE 'pz\\_%' ESCAPE '\\'").run()
     fund('u_jackson', 20000)
     const skus = db.query("SELECT * FROM store_prizes WHERE kind = 'cosmetic' AND id LIKE 'pz\\_%' ESCAPE '\\' ORDER BY sort_order").all() as any[]
-    expect(skus.length).toBe(37)
+    expect(skus.length).toBe(35)
     let n = 0
     for (const p of skus) {
       const before = sc('u_jackson')
@@ -176,7 +177,7 @@ describe('marketplace fullness migration', () => {
         expect(before - sc('u_jackson')).toBe(p.price_sc) // not charged twice
       }
     }
-    expect(count("SELECT COUNT(*) AS c FROM inventory WHERE user_id = 'u_jackson'")).toBeGreaterThanOrEqual(37)
+    expect(count("SELECT COUNT(*) AS c FROM inventory WHERE user_id = 'u_jackson'")).toBeGreaterThanOrEqual(35)
   })
 
   test('redeem refuses an item already bought through /store/buy-outfit (no double charge)', async () => {

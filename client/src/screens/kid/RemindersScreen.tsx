@@ -102,6 +102,19 @@ export function RemindersScreen(props: RemindersScreenProps) {
     return entries.map(([id, g]) => ({ id, ...g }));
   }, [reminders, selfId]);
 
+  const toggleDone = async (r: Reminder) => {
+    if (!online) {
+      push('Ticking a reminder needs the internet.', 'warn');
+      return;
+    }
+    try {
+      const next = await api.setReminderDone(r.id, !r.doneToday);
+      setReminders((list) => list.map((x) => (x.id === r.id ? next : x)));
+    } catch (err) {
+      push(errorMessage(err), 'warn');
+    }
+  };
+
   const valid = (f: FormState) => f.title.trim().length > 0 && /^([01]\d|2[0-3]):[0-5]\d$/.test(f.timeOfDay);
 
   const submit = async (e?: Event) => {
@@ -281,7 +294,22 @@ export function RemindersScreen(props: RemindersScreenProps) {
                       <strong>{r.title}</strong>
                       {r.choreTitle && <small>{r.choreEmoji ?? '🧹'} {r.choreTitle}</small>}
                       {r.createdByParent && <small>👨‍👩‍👧 Set by {r.createdByName ?? 'a grown-up'}</small>}
+                      {r.quiet && <small>🔕 Quiet hours — shows here, no buzz</small>}
                     </span>
+                    {r.userId === selfId ? (
+                      <button
+                        type="button"
+                        class={cn('kc-rem-btn kc-rem-done', r.doneToday && 'is-done')}
+                        aria-pressed={r.doneToday}
+                        data-testid="reminder-done"
+                        aria-label={r.doneToday ? `Undo done for ${r.title}` : `Mark ${r.title} done`}
+                        onClick={() => void toggleDone(r)}
+                      >
+                        {r.doneToday ? 'Done ✓' : 'Done?'}
+                      </button>
+                    ) : (
+                      r.doneToday && <span class="kc-rem-chip">Done today ✓</span>
+                    )}
                     {canChange(r) && (
                       <span class="kc-rem-item__actions">
                         <button type="button" class="kc-rem-btn" aria-label={`Edit ${r.title}`} onClick={() => openEdit(r)}>Edit</button>
@@ -316,67 +344,100 @@ export function RemindersScreen(props: RemindersScreenProps) {
   );
 }
 
-/* Home card: today's reminders, soonest first. Honest states only (no invented reminders). */
+/* Home card: today's reminders with per-day done ticks. dueState comes from the server's family clock,
+   never the phone clock. Honest states only: loading shows nothing, a failure says so (no invented reminders). */
 export function RemindersCard(props: { onOpen?: () => void }) {
   const [rows, setRows] = useState<Reminder[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
+  const load = useCallback(() => {
     api
       .reminders()
       .then((list) => {
-        if (cancelled) return;
         setRows(list);
         setFailed(false);
       })
-      .catch(() => {
-        if (!cancelled) setFailed(true);
-      });
-    return () => {
-      cancelled = true;
-    };
+      .catch(() => setFailed(true));
   }, []);
 
+  useEffect(() => {
+    load();
+  }, [load]);
+
   const sorted = useMemo(() => [...(rows ?? [])].sort((a, b) => a.timeOfDay.localeCompare(b.timeOfDay)), [rows]);
-  const nowHm = (() => {
-    const d = new Date();
-    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  })();
-  const nextId = sorted.find((r) => r.timeOfDay >= nowHm)?.id ?? null;
+  const total = sorted.length;
+  const doneCount = sorted.filter((r) => r.doneToday).length;
+  const nextId = sorted.find((r) => !r.doneToday && r.dueState !== 'upcoming')?.id ?? sorted.find((r) => !r.doneToday)?.id ?? null;
+
+  const tick = async (r: Reminder) => {
+    setBusyId(r.id);
+    try {
+      const next = await api.setReminderDone(r.id, !r.doneToday);
+      setRows((list) => (list ?? []).map((x) => (x.id === r.id ? next : x)));
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   if (failed) {
     return (
       <Card>
         <p class="kc-rem-note" data-testid="home-reminders-error">Couldn't load your reminders right now.</p>
+        <button type="button" class="kc-rem-btn" onClick={load}>Try again</button>
       </Card>
     );
   }
   if (rows === null) return null;
+
+  const dueLabel = (r: Reminder) =>
+    r.doneToday ? 'Done' : r.dueState === 'upcoming' && r.minutesUntil != null ? (r.minutesUntil < 60 ? `in ${r.minutesUntil} min` : `in ${Math.round(r.minutesUntil / 60)} h`) : r.dueState === 'now' ? 'now' : r.dueState === 'overdue' ? 'earlier today' : '';
 
   return (
     <Card tone="grape" class="kc-rem-card">
       <div class="kc-row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
         <strong class="kc-rem-heading" data-testid="home-reminders">⏰ Reminders</strong>
         {props.onOpen && (
-          <button type="button" class="kc-rem-btn" onClick={props.onOpen}>{sorted.length ? 'See all' : 'Add one'}</button>
+          <button type="button" class="kc-rem-btn" onClick={props.onOpen}>{total ? 'See all' : 'Add one'}</button>
         )}
       </div>
-      {sorted.length === 0 ? (
+      {total === 0 ? (
         <p class="kc-rem-note">No reminders yet. Make one so you never forget a job.</p>
       ) : (
-        <ul class="kc-rem-list">
-          {sorted.map((r) => (
-            <li key={r.id} class={cn('kc-rem-item', r.id === nextId && 'is-next')} data-testid="home-reminder-row">
-              <span class="kc-rem-item__time">{formatTimeOfDay(r.timeOfDay)}</span>
-              <span class="kc-rem-item__main">
-                <strong>{r.title}</strong>
-                {r.choreTitle && <small>{r.choreEmoji ?? '🧹'} {r.choreTitle}</small>}
-                {r.createdByParent && <small>👨‍👩‍👧 Set by {r.createdByName ?? 'a grown-up'}</small>}
-              </span>
-            </li>
-          ))}
-        </ul>
+        <>
+          {doneCount === total && (
+            <p class="kc-rem-note" data-testid="home-reminders-alldone">
+              {total === 1 ? 'Your reminder is done today. 🎉' : `All ${total} reminders done today. 🎉`}
+            </p>
+          )}
+          <ul class="kc-rem-list">
+            {sorted.map((r) => (
+              <li key={r.id} class={cn('kc-rem-item', r.id === nextId && 'is-next', r.doneToday && 'is-done')} data-testid="home-reminder-row">
+                <span class="kc-rem-item__time">{formatTimeOfDay(r.timeOfDay)}</span>
+                <span class="kc-rem-item__main">
+                  <strong>{r.title}</strong>
+                  {dueLabel(r) && <small>{dueLabel(r)}</small>}
+                  {r.choreTitle && <small>{r.choreEmoji ?? '🧹'} {r.choreTitle}</small>}
+                  {r.createdByParent && <small>👨‍👩‍👧 Set by {r.createdByName ?? 'a grown-up'}</small>}
+                  {r.quiet && <small>🔕 Quiet hours — no buzz</small>}
+                </span>
+                <button
+                  type="button"
+                  class={cn('kc-rem-btn kc-rem-done', r.doneToday && 'is-done')}
+                  aria-pressed={r.doneToday}
+                  disabled={busyId === r.id}
+                  data-testid="home-reminder-done"
+                  aria-label={r.doneToday ? `Undo done for ${r.title}` : `Mark ${r.title} done`}
+                  onClick={() => void tick(r)}
+                >
+                  {r.doneToday ? 'Done ✓' : 'Done?'}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </Card>
   );

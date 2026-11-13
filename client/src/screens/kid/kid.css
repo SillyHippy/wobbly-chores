@@ -2657,3 +2657,13 @@
   cursor: pointer;
 }
 .kc-rem-btn--danger { color: var(--kc-danger, #c0392b); }
+
+.kc-rem-done { min-width: 76px; background: var(--kc-surface); }
+.kc-rem-done.is-done { background: var(--kc-mint, #2fd3b4); color: #06362c; border-color: transparent; }
+.kc-rem-item.is-done .kc-rem-item__main strong { text-decoration: line-through; opacity: 0.7; }
+.kc-rem-chip { flex: 0 0 auto; font-size: var(--kc-text-caption); font-weight: 700; color: var(--kc-text-muted); }
+
+.kc-filter-row { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.kc-filter-row::-webkit-scrollbar { display: none; }
+.kc-filter-chip { flex: 0 0 auto; min-height: 44px; padding: 0 14px; border-radius: var(--kc-radius-pill); border: 1px solid var(--kc-border-strong); background: var(--kc-surface); color: var(--kc-text); font: 700 13px/1 var(--kc-font-body, system-ui, sans-serif); cursor: pointer; }
+.kc-filter-chip.is-active { background: var(--kc-brand-soft); border-color: var(--kc-brand, #6c5ce7); }

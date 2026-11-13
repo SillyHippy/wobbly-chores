@@ -504,8 +504,11 @@ export const rewardRoutes: Route[] = [
     // The kid UI renders its cash-rate line from this, never from a hardcoded number.
     const pointsPerDollar = Number(getConfig(ctx.db, 'economy.points_per_dollar', '100')) || 100
     // Which cosmetics this kid already owns, so the shelf can say so instead of offering a second purchase.
-    const ownedOutfitIds = (ctx.db.query('SELECT outfit_id FROM inventory WHERE user_id = ?').all(auth.user.id) as any[]).map((r) => r.outfit_id)
-    return jsonResponse(filtered.map((p) => ({ ...prizeView(p, balances), owned: !!p.outfit_id && ownedOutfitIds.includes(p.outfit_id) })), ctx.requestId, 200, {
+    const ownedOutfitIds = (
+      ctx.db.query('SELECT i.outfit_id FROM inventory i JOIN outfits o ON o.id = i.outfit_id WHERE i.user_id = ? AND o.is_consumable = 0').all(auth.user.id) as any[]
+    ).map((r) => r.outfit_id)
+    const categories = new Map((ctx.db.query('SELECT id, category FROM outfits').all() as any[]).map((o) => [o.id, o.category]))
+    return jsonResponse(filtered.map((p) => ({ ...prizeView(p, balances), owned: !!p.outfit_id && ownedOutfitIds.includes(p.outfit_id), category: p.outfit_id ? categories.get(p.outfit_id) ?? null : null })), ctx.requestId, 200, {
       scBalance: balances.scBalance,
       tier: balances.tier,
       discountPct: balances.storeDiscountPct,

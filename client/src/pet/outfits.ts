@@ -357,6 +357,43 @@ const body: OutfitArt[] = [
       },
     ],
   },
+  {
+    slug: 'acc_ninja',
+    name: 'Ninja Suit',
+    slot: 'body',
+    z: 58,
+    grip: [50, 0],
+    rarity: 'blue',
+    price: 85,
+    tags: ['body:ninja', 'body:stealth'],
+    excludes: ['body:armor'],
+    blurb: 'You were never here.',
+    svg: `
+      <path d="M18 0 q32 12 64 0 l6 58 q0 14 -10 18 q-28 8 -56 0 q-10 -4 -10 -18 Z" fill="${A}"/>
+      <path d="M16 40 q34 12 68 0 l1 12 q-35 12 -70 0 Z" fill="${B}" opacity=".55"/>
+      <rect x="44" y="42" width="12" height="12" rx="3" fill="${C}"/>
+      <path d="M50 52 l-8 16 M50 52 l8 16" stroke="${C}" stroke-width="3.4" stroke-linecap="round"/>
+      <path d="M26 6 q24 8 48 0" stroke="${D}" stroke-width="2" opacity=".25" fill="none"/>`,
+  },
+  {
+    slug: 'acc_labcoat',
+    name: 'Lab Coat',
+    slot: 'body',
+    z: 58,
+    grip: [50, 0],
+    rarity: 'white',
+    price: 45,
+    tags: ['body:labcoat', 'body:casual'],
+    excludes: ['body:armor'],
+    blurb: 'For experiments. Mostly slime.',
+    svg: `
+      <path d="M16 0 q34 12 68 0 l4 60 q0 12 -8 16 h-60 q-8 -4 -8 -16 Z" fill="${A}"/>
+      <path d="M50 6 v70" stroke="${B}" stroke-width="2" opacity=".3"/>
+      <path d="M34 2 l16 24 l16 -24" fill="none" stroke="${B}" stroke-width="3" stroke-linejoin="round" opacity=".35"/>
+      <rect x="22" y="48" width="16" height="14" rx="2" fill="none" stroke="${B}" stroke-width="2" opacity=".4"/>
+      <rect x="62" y="48" width="16" height="14" rx="2" fill="none" stroke="${B}" stroke-width="2" opacity=".4"/>
+      <circle cx="50" cy="34" r="2.4" fill="${B}" opacity=".4"/><circle cx="50" cy="50" r="2.4" fill="${B}" opacity=".4"/>`,
+  },
 ];
 
 /* ================================================================= back == */
@@ -523,6 +560,29 @@ const aura: OutfitArt[] = [
       </g>`,
   },
   {
+    slug: 'fx_frost_aura',
+    name: 'Frost Aura',
+    slot: 'aura',
+    z: 90,
+    grip: [50, 50],
+    rarity: 'purple',
+    price: 200,
+    tags: ['aura:frost'],
+    excludes: ['aura:fire', 'aura:sparkle'],
+    blurb: 'Snow that follows you around.',
+    svg: `
+      <g>
+        <ellipse cx="50" cy="50" rx="46" ry="46" fill="${A}" opacity=".16"/>
+        <ellipse cx="50" cy="50" rx="46" ry="46" fill="none" stroke="${A}" stroke-width="2.4" opacity=".55"/>
+        <g fill="${A}" opacity=".8">
+          <path d="M50 2 l4 10 h-8 Z"/><path d="M50 98 l4 -10 h-8 Z"/>
+          <path d="M2 50 l10 -4 v8 Z"/><path d="M98 50 l-10 -4 v8 Z"/>
+          <path d="M16 16 l9 3 l-6 6 Z"/><path d="M84 84 l-9 -3 l6 -6 Z"/>
+        </g>
+        <g fill="#FFFFFF" opacity=".85"><circle cx="22" cy="34" r="2"/><circle cx="78" cy="30" r="1.8"/><circle cx="30" cy="78" r="1.6"/><circle cx="72" cy="72" r="2"/></g>
+      </g>`,
+  },
+  {
     slug: 'fx_fire_aura',
     name: 'Fire Aura',
     slot: 'aura',
@@ -622,6 +682,25 @@ export const HOUSES: Record<string, HouseArt> = {
           <path d="M168 118 q-4 -18 8 -22 q10 4 8 22 Z" fill="#7FBF6A"/>
           <rect x="172" y="118" width="8" height="12" rx="2" fill="#C98A4B"/>
         </g>
+      </g>`,
+  },
+  house_dome: {
+    slug: 'house_dome',
+    name: 'Underwater Dome',
+    price: 165,
+    rarity: 'gold',
+    svg: `
+      <g class="${house('dome')}">
+        <rect width="200" height="200" fill="#0E3A5B"/>
+        <rect width="200" height="150" fill="#1B6A8F"/>
+        <path d="M0 150 h200 v50 h-200 Z" fill="#E9D8A6"/>
+        <path d="M20 150 q0 -90 80 -90 q80 0 80 90 Z" fill="#BFEFFF" opacity=".28"/>
+        <path d="M20 150 q0 -90 80 -90 q80 0 80 90" fill="none" stroke="#DDF7FF" stroke-width="4"/>
+        <path d="M46 112 q10 -34 38 -42" fill="none" stroke="#FFFFFF" stroke-width="4" opacity=".5" stroke-linecap="round"/>
+        <g fill="#FF8A5B"><ellipse cx="70" cy="112" rx="10" ry="6"/><path d="M80 112 l10 -6 v12 Z"/></g>
+        <g fill="#FFD166"><ellipse cx="126" cy="96" rx="8" ry="5"/><path d="M134 96 l8 -5 v10 Z"/></g>
+        <g fill="#2E8B57"><path d="M40 150 q-4 -18 4 -26 q2 14 8 26 Z"/><path d="M150 150 q4 -20 -2 -28 q-6 12 -6 28 Z"/></g>
+        <ellipse cx="100" cy="176" rx="60" ry="10" fill="#D9C58C"/>
       </g>`,
   },
   house_castle: {

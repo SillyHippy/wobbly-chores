@@ -5007,3 +5007,20 @@
     display: none;
   }
 }
+
+/* ---- phone: six tabs fit (or scroll), 44px touch targets, safe-area padding ---- */
+@media (max-width: 759.98px) {
+  .wc-botnav {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(58px, 1fr);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    padding-left: calc(4px + env(safe-area-inset-left));
+    padding-right: calc(4px + env(safe-area-inset-right));
+  }
+  .wc-botnav::-webkit-scrollbar { display: none; }
+  .wc-botnav__item { min-height: 48px; min-width: 44px; }
+  .wc-btn--sm { min-height: 44px; min-width: 44px; }
+}
