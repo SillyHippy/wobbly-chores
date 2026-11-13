@@ -303,7 +303,8 @@ export function PetView(props: PetViewProps) {
         animate: !celebrate,
         celebrating: Boolean(celebrate),
         className: cn('kc-pet-art', klass),
-        onClick: interactive ? onTap : undefined
+        /* no onClick here: the wrapper div below owns the tap (it fired twice before) */
+        onClick: undefined
       }) as Record<string, unknown>,
     [pet, mood, size, interactive, onTap, klass, celebrate]
   );

@@ -2641,3 +2641,47 @@
 .kc-filter-row::-webkit-scrollbar { display: none; }
 .kc-filter-chip { flex: 0 0 auto; min-height: 44px; padding: 0 14px; border-radius: var(--kc-radius-pill); border: 1px solid var(--kc-border-strong); background: var(--kc-surface); color: var(--kc-text); font: 700 13px/1 var(--kc-font-body, system-ui, sans-serif); cursor: pointer; }
 .kc-filter-chip.is-active { background: var(--kc-brand-soft); border-color: var(--kc-brand, #6c5ce7); }
+
+/* ------------------------------------------------------------------ pet play (PetInteract) */
+.kc-pi { position: relative; margin: 0 auto; }
+.kc-pi__pet { transform-origin: 50% 90%; }
+.kc-pi--bounce { animation: kc-pi-bounce 420ms var(--kc-ease-spring, ease-out); }
+.kc-pi--wiggle { animation: kc-pi-wiggle 520ms ease-in-out; }
+.kc-pi--hop { animation: kc-pi-hop 640ms var(--kc-ease-spring, ease-out); }
+.kc-pi--giggle { animation: kc-pi-giggle 900ms ease-in-out; }
+.kc-pi--calm { animation: kc-pi-calm 700ms ease-in-out; }
+.kc-pi--chomp { animation: kc-pi-chomp 700ms ease-in-out; }
+.kc-pi--purr { animation: kc-pi-purr 1000ms ease-in-out; }
+@keyframes kc-pi-bounce { 0%,100% { transform: translateY(0); } 40% { transform: translateY(-9px) scale(1.04); } }
+@keyframes kc-pi-wiggle { 0%,100% { transform: rotate(0); } 25% { transform: rotate(-6deg); } 75% { transform: rotate(6deg); } }
+@keyframes kc-pi-hop { 0%,100% { transform: translateY(0); } 30% { transform: translateY(-18px) scale(1.06); } 60% { transform: translateY(0) scale(0.97, 1.03); } 80% { transform: translateY(-6px); } }
+@keyframes kc-pi-giggle { 0%,100% { transform: rotate(0) translateY(0); } 15% { transform: rotate(-7deg) translateY(-8px); } 35% { transform: rotate(7deg) translateY(-12px); } 55% { transform: rotate(-5deg) translateY(-6px); } 75% { transform: rotate(4deg); } }
+@keyframes kc-pi-calm { 0%,100% { transform: scale(1); } 50% { transform: scale(0.97); } }
+@keyframes kc-pi-chomp { 0%,100% { transform: scale(1); } 20% { transform: scale(1.06, 0.94); } 40% { transform: scale(0.96, 1.05); } 60% { transform: scale(1.06, 0.94); } 80% { transform: scale(0.98, 1.02); } }
+@keyframes kc-pi-purr { 0%,100% { transform: scale(1) rotate(0); } 25% { transform: scale(1.04, 0.97) rotate(-2deg); } 50% { transform: scale(0.98, 1.03) rotate(2deg); } 75% { transform: scale(1.03, 0.98) rotate(-1deg); } }
+
+.kc-pi-hearts { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.kc-pi-hearts span { position: absolute; font-size: 22px; opacity: 0; animation: kc-heart-float 1000ms var(--kc-ease-out) forwards; animation-delay: calc(var(--kc-i) * 60ms); }
+.kc-pi-hearts.is-still { top: -4px; bottom: auto; height: 28px; gap: 4px; }
+.kc-pi-hearts.is-still span { position: static; animation: kc-pi-fade 1300ms ease both; }
+
+.kc-pi__badge { position: absolute; top: 4px; right: 10px; font-size: 30px; pointer-events: none; animation: kc-pi-pop 1300ms ease both; }
+@keyframes kc-pi-pop { 0% { opacity: 0; transform: translateY(8px) scale(0.6); } 20% { opacity: 1; transform: translateY(0) scale(1.1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px); } }
+@keyframes kc-pi-fade { 0% { opacity: 0; } 15% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
+
+.kc-pi__ball { position: absolute; left: 62%; bottom: 14px; font-size: 28px; pointer-events: none; animation: kc-pi-ball 1100ms cubic-bezier(.3,.7,.4,1) both; }
+@keyframes kc-pi-ball {
+  0% { transform: translate(0, 0) scale(1); opacity: 1; }
+  45% { transform: translate(90px, -120px) scale(0.8); opacity: 1; }
+  100% { transform: translate(0, 0) scale(1); opacity: 1; }
+}
+.kc-pi__ball.is-still { animation: kc-pi-fade 900ms ease both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .kc-pi--bounce, .kc-pi--wiggle, .kc-pi--hop, .kc-pi--giggle, .kc-pi--calm, .kc-pi--chomp, .kc-pi--purr { animation: none !important; }
+  .kc-pi__badge { animation: kc-pi-fade 1300ms ease both; }
+  .kc-pi__ball { animation: kc-pi-fade 900ms ease both; }
+  .kc-pi-hearts span { animation: kc-pi-fade 1300ms ease both; transform: none; }
+}
+.kc-carebar { grid-template-columns: repeat(5, 1fr); }
+@media (max-width: 420px) { .kc-carebar .kc-care-btn { padding-left: 2px; padding-right: 2px; font-size: 11px; } }

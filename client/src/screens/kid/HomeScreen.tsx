@@ -1,8 +1,9 @@
 // K2 — HOME: the pet is the reason to open the app.
 // Pet first, next action second, numbers third.
 
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState, useRef } from 'preact/hooks';
 import './kid.css';
+import { PetInteract, type PetReactionTrigger } from './PetInteract';
 import {
   api,
   errorMessage,
@@ -95,7 +96,9 @@ export function HomeScreen(props: HomeScreenProps) {
     coins?: number;
     ep?: number;
   } | null>(null);
-  const [hearts, setHearts] = useState(0);
+  const [reaction, setReaction] = useState<PetReactionTrigger | null>(null);
+  const [reactionLine, setReactionLine] = useState<string | null>(null);
+  const reactionTimer = useRef(0);
   const [bubbleOpen, setBubbleOpen] = useState(true);
   const [secretOpen, setSecretOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
@@ -170,11 +173,12 @@ export function HomeScreen(props: HomeScreenProps) {
 
   const speech = useMemo(() => {
     if (!pet) return '';
+    if (reactionLine) return reactionLine;
     if (pet.speechLine) return pet.speechLine;
     const lines = MOOD_LINE[pet.mood] ?? MOOD_LINE.idle;
     const idx = Math.abs(hashCode(pet.id + pet.mood)) % lines.length;
     return lines[idx];
-  }, [pet?.id, pet?.mood, pet?.speechLine]);
+  }, [pet?.id, pet?.mood, pet?.speechLine, reactionLine]);
 
   const parade = useMemo(() => mergeParade(me), [me]);
 
@@ -278,8 +282,8 @@ export function HomeScreen(props: HomeScreenProps) {
       return;
     }
 
-    playSound(kind === 'feed' ? 'coin' : 'tap');
-    if (kind === 'pet') setHearts((h) => h + 1);
+    // sound + the mood reaction (chomp / purr / ball throw) come from PetInteract, instantly and locally
+    setReaction((r) => ({ kind: kind === 'play' ? 'ball' : kind, n: (r?.n ?? 0) + 1 }));
 
     const optimisticPet: Partial<PetSummary> =
       kind === 'snack'
@@ -409,12 +413,18 @@ export function HomeScreen(props: HomeScreenProps) {
     props.onVisitPet?.(member.userId, member.petName ?? member.ownerName);
   };
 
+  /** Revive button + the Pet button fallback. The pet stage itself reacts inside PetInteract. */
   const onPetTap = () => {
     primeAudio();
     playSound('tap');
-    setHearts((h) => h + 1);
     updatePet({ mood: 'happy' });
     setBubbleOpen(true);
+  };
+  const onPetSaid = (line: string) => {
+    setReactionLine(line);
+    setBubbleOpen(true);
+    window.clearTimeout(reactionTimer.current);
+    reactionTimer.current = window.setTimeout(() => setReactionLine(null), 5000);
   };
 
   /* ---------------------------------------------------------------- render */
@@ -610,8 +620,15 @@ export function HomeScreen(props: HomeScreenProps) {
             </div>
 
             <div class="kc-hero__stage" style={{ position: 'relative' }}>
-              <PetView pet={pet} size={232} interactive onTap={onPetTap} celebrate={Boolean(celebrate)} />
-              {hearts > 0 && <HeartBurst key={hearts} />}
+              <PetInteract
+                pet={pet}
+                size={232}
+                celebrate={Boolean(celebrate)}
+                reaction={reaction}
+                onLine={onPetSaid}
+                onTap={() => { updatePet({ mood: 'happy' }); setBubbleOpen(true); }}
+                onRub={() => updatePet({ mood: 'happy' })}
+              />
             </div>
 
             {bubbleOpen && speech && (
@@ -678,9 +695,13 @@ export function HomeScreen(props: HomeScreenProps) {
           {/* Pet care */}
           <section aria-label="Pet care">
             <div class="kc-carebar">
-              <button type="button" class="kc-care-btn" onClick={onPetTap} aria-label={`Pet ${pet.name}`}>
+              <button type="button" class="kc-care-btn" onClick={() => void onCare('pet')} aria-label={`Pet ${pet.name}`}>
                 <span class="kc-care-btn__emoji" aria-hidden="true">🐾</span>
                 Pet
+              </button>
+              <button type="button" class="kc-care-btn" onClick={() => void onCare('play')} aria-label={`Play ball with ${pet.name} (free)`} data-testid="play-btn">
+                <span class="kc-care-btn__emoji" aria-hidden="true">{'\u{1F3BE}'}</span>
+                Play
               </button>
               <button
                 type="button"
@@ -1056,16 +1077,6 @@ function shortDate(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-}
-
-function HeartBurst() {
-  return (
-    <div class="kc-hearts" aria-hidden="true">
-      {Array.from({ length: 6 }, (_, i) => (
-        <span key={i} style={{ '--kc-i': i } as any}>💛</span>
-      ))}
-    </div>
-  );
 }
 
 export default HomeScreen;

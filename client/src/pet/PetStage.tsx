@@ -13,6 +13,7 @@
 import { useMemo } from 'preact/hooks';
 import type { PetMood, PetStage as PetStageKey, PetSummary, Rarity } from '../lib/types';
 import { composePet } from './compose';
+import { blinkTiming } from './interaction';
 
 export interface StageLoadoutItem {
   slug: string;
@@ -51,6 +52,12 @@ const ANIM_CSS = `
 .kc-ps-wrap--anim .kc-pet-rig { transform-origin: 100px 178px; animation: kc-ps-bob 3.4s ease-in-out infinite; }
 .kc-ps-wrap--celebrate .kc-pet-rig { transform-origin: 100px 178px; animation: kc-ps-pop 900ms cubic-bezier(.2,1.4,.4,1) 2; }
 .kc-ps-wrap--hungry .kc-pet-rig { animation-duration: 5.2s; }
+/* A3 eye blink: ~126ms close, 2.8-5s interval, per-pet random start. Squashes the existing .kc-eyes rig group. */
+.kc-ps-wrap--anim .kc-eyes { transform-box: fill-box; transform-origin: center; animation: kc-ps-blink var(--kc-blink-dur, 4s) ease-in-out var(--kc-blink-delay, 1s) infinite; }
+@keyframes kc-ps-blink {
+  0%, 95%, 100% { transform: scaleY(1); }
+  97.5% { transform: scaleY(0.08); }
+}
 @keyframes kc-ps-bob {
   0%, 100% { transform: translateY(0) rotate(-1.1deg); }
   50% { transform: translateY(-5px) rotate(1.1deg); }
@@ -62,7 +69,7 @@ const ANIM_CSS = `
   100% { transform: scale(1); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .kc-ps-wrap--anim .kc-pet-rig, .kc-ps-wrap--celebrate .kc-pet-rig { animation: none; }
+  .kc-ps-wrap--anim .kc-pet-rig, .kc-ps-wrap--celebrate .kc-pet-rig, .kc-ps-wrap--anim .kc-eyes { animation: none; }
 }
 `;
 
@@ -124,10 +131,12 @@ export function PetStage(props: PetStageProps) {
     .filter(Boolean)
     .join(' ');
 
+  const blink = blinkTiming(uid, mood);
+
   return (
     <div
       class={wrapClass}
-      style={{ width: `${width}px`, height: `${height}px` }}
+      style={{ width: `${width}px`, height: `${height}px`, '--kc-blink-dur': `${blink.durS}s`, '--kc-blink-delay': `${blink.delayS}s` } as any}
       role="img"
       aria-label={pet?.name ? `${pet.name} the ${pet.speciesName ?? 'pet'}` : 'Your pet'}
       onClick={props.onClick}
