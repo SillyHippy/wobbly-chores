@@ -24,8 +24,8 @@ const CHROME = process.env.CHROME || '/root/.cache/ms-playwright/chromium_headle
 const FAKE_PORT = Number(process.env.FAKE_PORT || 0);
 const ADMIN_PIN = process.env.ADMIN_PIN || '864209';
 const KID_PIN = process.env.KID_PIN || '270318';
-const ADMIN_NAME = MODE === 'live' ? 'QA-Admin' : 'QA-Owner';
-const KID_NAME = 'QA-Kid';
+const ADMIN_NAME = process.env.ADMIN_NAME || (MODE === 'live' ? 'QA-Admin' : 'QA-Owner');
+const KID_NAME = process.env.KID_NAME || 'QA-Kid';
 const FAKE_KEY = 'sk-qa-fake-0000-NOTREAL';
 mkdirSync(SHOTS, { recursive: true });
 
@@ -68,22 +68,21 @@ async function noOverflow(page, label) {
 const phone = (browser) => browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 
 async function stepUp(page, pin) {
-  const input = page.locator('input[aria-label="Admin PIN"]');
-  try {
-    await input.waitFor({ timeout: 4000 });
-    await input.fill(pin);
-    await page.getByRole('button', { name: 'Continue' }).click();
-  } catch {
-    /* PIN cached for this session */
-  }
+  // The sheet can take several seconds on the live host; wait for either the PIN step or the hold step.
+  const pinInput = page.locator('input[aria-label="Admin PIN"]');
   const hold = page.getByText(/^Hold to (confirm|request approval)$/).first();
   try {
-    await hold.waitFor({ timeout: 5000 });
+    await pinInput.or(hold).first().waitFor({ timeout: 15000 });
   } catch {
     // fast actions mint the token silently while the step-up window is open
     await page.waitForTimeout(800);
     return;
   }
+  if (await pinInput.count()) {
+    await pinInput.fill(pin);
+    await page.getByRole('button', { name: 'Continue' }).click();
+  }
+  await hold.waitFor({ timeout: 10000 });
   const box = await hold.boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();

@@ -19,11 +19,12 @@ import { adminParityRoutes } from './adminparity.routes'
 import { claimRoutes } from './claims.routes'
 import { coreRoutes } from './routes'
 import { peopleRoutes } from './people.routes'
+import { reminderRoutes } from './reminders.routes'
 import { rewardRoutes } from './rewards.routes'
 import { getFamilyTimezone, getLocalDay } from './tz'
 import type { Ctx, Route } from './router'
 
-const ALL_ROUTES: Route[] = [...coreRoutes, ...claimRoutes, ...rewardRoutes, ...adminRoutes, ...peopleRoutes, ...adminParityRoutes]
+const ALL_ROUTES: Route[] = [...coreRoutes, ...claimRoutes, ...rewardRoutes, ...adminRoutes, ...peopleRoutes, ...adminParityRoutes, ...reminderRoutes]
 
 /**
  * Parent-only routes declared in the older route files (they also call requireRole

@@ -19,6 +19,7 @@ export { SecretCodeModal } from './SecretCodeModal';
 export type { SecretCodeModalProps } from './SecretCodeModal';
 
 export { StoreAndGachaScreen } from './StoreAndGachaScreen';
+export { RemindersScreen, RemindersCard } from './RemindersScreen';
 export type { StoreAndGachaScreenProps } from './StoreAndGachaScreen';
 
 export { ClosetAndPetsScreen } from './ClosetAndPetsScreen';

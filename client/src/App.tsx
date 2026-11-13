@@ -18,7 +18,8 @@ import {
   JobBoardScreen,
   LoginScreen,
   StarterPickerModal,
-  StoreAndGachaScreen
+  StoreAndGachaScreen,
+  RemindersScreen
 } from './screens/kid';
 import { AdminDashboard, createAdminApi } from './screens/admin';
 import { SignedOutScreen } from './screens/auth/SignedOutScreen';
@@ -26,7 +27,7 @@ import { canSeeAdmin, isJoinHash, resolveTab, visibleTabs } from './lib/roles';
 import { ForcePinChange } from './screens/kid/ForcePinChange';
 import type { AdminUser } from './screens/admin';
 
-type Tab = 'home' | 'jobs' | 'store' | 'closet' | 'admin';
+type Tab = 'home' | 'jobs' | 'store' | 'closet' | 'reminders' | 'admin';
 
 interface TabDef {
   key: Tab;
@@ -41,6 +42,7 @@ const TABS: TabDef[] = [
   { key: 'jobs', label: 'Jobs', emoji: '🧹' },
   { key: 'store', label: 'Store', emoji: '🎁' },
   { key: 'closet', label: 'Closet', emoji: '🎒' },
+  { key: 'reminders', label: 'Reminders', emoji: '⏰' },
   { key: 'admin', label: 'Grown-ups', emoji: '🛠️', adminOnly: true }
 ];
 
@@ -50,6 +52,7 @@ const HASH_TO_TAB: Record<string, Tab> = {
   jobs: 'jobs',
   store: 'store',
   closet: 'closet',
+  reminders: 'reminders',
   admin: 'admin'
 };
 
@@ -93,12 +96,12 @@ const SHELL_CSS = `
   align-items: center;
   justify-content: center;
   gap: 2px;
-  padding: 6px 2px;
+  padding: 6px 1px;
   border: 0;
   border-radius: var(--kc-radius-pill);
   background: transparent;
   color: var(--kc-text);
-  font: 700 10.5px/1.1 var(--kc-font-body, system-ui, sans-serif);
+  font: 700 10px/1.1 var(--kc-font-body, system-ui, sans-serif);
   opacity: 0.55;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -107,7 +110,9 @@ const SHELL_CSS = `
 .kc-appnav__btn:hover { opacity: 0.85; }
 .kc-appnav__btn[aria-current='page'] { opacity: 1; background: var(--kc-brand-soft); }
 .kc-appnav__emoji { font-size: 19px; line-height: 1; }
-.kc-appnav__label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.kc-appnav__label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; letter-spacing: -0.2px; }
+/* The bottom bar must never sit on top of an open sheet / dialog (it used to cover Buy and Not now). */
+.kc-app:has([role='dialog']) .kc-appnav { display: none; }
 .kc-appnav__lock {
   flex: 0 0 42px;
   min-height: 50px;
@@ -287,6 +292,14 @@ export default function App() {
     );
   } else if (tab === 'store') {
     screen = <StoreAndGachaScreen me={me.me} onBack={() => navigate('home')} onOpenCloset={() => navigate('closet')} />;
+  } else if (tab === 'reminders') {
+    screen = (
+      <RemindersScreen
+        me={me.me}
+        isParent={isAdmin}
+        onBack={() => navigate('home')}
+      />
+    );
   } else if (tab === 'closet') {
     screen = (
       <ClosetAndPetsScreen

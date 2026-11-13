@@ -444,6 +444,56 @@ export const rewardRoutes: Route[] = [
     )
   }),
 
+  // --- closet catalog (the client's /outfits + /inventory + equip aliases) ------
+  route('GET', '/api/v1/outfits', (ctx) => {
+    const auth = requireAuth(ctx)
+    const rows = ctx.db.query('SELECT * FROM outfits WHERE is_active = 1 ORDER BY sort_order ASC').all() as any[]
+    const owned = new Set(
+      (ctx.db.query('SELECT outfit_id FROM inventory WHERE user_id = ?').all(auth.user.id) as any[]).map((r) => r.outfit_id),
+    )
+    return jsonResponse(
+      rows.map((o) => ({
+        id: o.id,
+        slug: o.slug,
+        name: o.name,
+        category: o.category,
+        layerSlot: o.layer_slot,
+        slot: o.layer_slot,
+        appliesTo: o.applies_to,
+        rarity: o.rarity,
+        priceSc: o.store_visible === 1 && o.price_sc > 0 ? o.price_sc : null,
+        minTier: o.min_tier,
+        isConsumable: o.is_consumable === 1,
+        svgKey: o.svg_key,
+        colorHex: o.color_hex,
+        storeVisible: o.store_visible === 1,
+        owned: owned.has(o.id),
+      })),
+      ctx.requestId,
+    )
+  }),
+
+  route('GET', '/api/v1/inventory', (ctx) => {
+    const auth = requireAuth(ctx)
+    const rows = ctx.db
+      .query(
+        `SELECT i.*, o.slug, o.name, o.category, o.layer_slot, o.rarity, o.price_sc, o.svg_key, o.color_hex
+         FROM inventory i JOIN outfits o ON o.id = i.outfit_id WHERE i.user_id = ? ORDER BY i.acquired_at DESC`,
+      )
+      .all(auth.user.id) as any[]
+    return jsonResponse(rows.map(serializeInventoryRow), ctx.requestId)
+  }),
+
+  route('POST', '/api/v1/inventory/:id/equip', (ctx) => {
+    const base = rewardRoutes.find((r) => r.method === 'POST' && r.path === '/api/v1/store/equip')!
+    return base.handler({ ...ctx, body: { ...ctx.body, inventoryId: ctx.params.id, equipped: true } })
+  }),
+
+  route('POST', '/api/v1/inventory/:id/unequip', (ctx) => {
+    const base = rewardRoutes.find((r) => r.method === 'POST' && r.path === '/api/v1/store/equip')!
+    return base.handler({ ...ctx, body: { ...ctx.body, inventoryId: ctx.params.id, action: 'unequip' } })
+  }),
+
   route('GET', '/api/v1/store/prizes', (ctx) => {
     const auth = requireAuth(ctx)
     const balances = computeBalances(ctx.db, auth.user.id, ctx.localDay)
@@ -487,6 +537,18 @@ export const rewardRoutes: Route[] = [
         createdBy: auth.user.id,
       })
       inventoryRow = grantOutfitToUser(ctx.db, auth.user.id, outfit.id, 'store')
+      audit(ctx.db, {
+        actorId: auth.user.id,
+        actorRole: auth.user.role,
+        action: 'store.buy_outfit',
+        entityType: 'outfit',
+        entityId: outfit.id,
+        after: { outfitId: outfit.id, name: outfit.name, category: outfit.category, listPrice: outfit.price_sc, pricePaid: price, inventoryId: inventoryRow.id },
+        requestId: ctx.requestId,
+        localDay: ctx.localDay,
+        ip: ctx.ip,
+        userAgent: ctx.userAgent,
+      })
     })
     tx()
 
@@ -534,12 +596,12 @@ export const rewardRoutes: Route[] = [
     const outfit = ctx.db.query('SELECT * FROM outfits WHERE id = ?').get(inv.outfit_id) as any
 
     const equip = ctx.body.equipped !== false && ctx.body.action !== 'unequip'
-    let targetKind: string = String(ctx.body.targetKind ?? (outfit.applies_to === 'avatar' ? 'avatar' : 'pet'))
+    let targetKind: string = String(ctx.body.targetKind ?? (!equip && inv.target_kind ? inv.target_kind : outfit.applies_to === 'avatar' ? 'avatar' : 'pet'))
     if (outfit.applies_to === 'house') targetKind = 'pet'
     if (!['pet', 'avatar'].includes(targetKind)) {
       throw new ApiError(422, 'VALIDATION_FAILED', 'targetKind must be pet or avatar.')
     }
-    const targetId = targetKind === 'pet' ? String(ctx.body.targetId ?? '') : null
+    const targetId = targetKind === 'pet' ? String(ctx.body.targetId ?? inv.target_id ?? '') : null
     if (targetKind === 'pet' && !targetId) throw new ApiError(422, 'VALIDATION_FAILED', 'Pick which pet wears it.')
 
     if (targetKind === 'pet') {
@@ -680,6 +742,19 @@ export const rewardRoutes: Route[] = [
       if (prize.stock !== null) {
         ctx.db.query('UPDATE store_prizes SET stock = stock - 1, updated_at = ? WHERE id = ?').run(isoNow(), prize.id)
       }
+
+      audit(ctx.db, {
+        actorId: auth.user.id,
+        actorRole: auth.user.role,
+        action: prize.kind === 'cash' ? 'store.cashout_request' : 'store.redeem',
+        entityType: 'store_redemption',
+        entityId: id,
+        after: { prizeId: prize.id, prize: prize.name, kind: prize.kind, scSpent: price, status, cashCents: prize.cash_value_cents ?? null, debitLedgerId: debitId },
+        requestId: ctx.requestId,
+        localDay: ctx.localDay,
+        ip: ctx.ip,
+        userAgent: ctx.userAgent,
+      })
 
       notify(
         ctx.db,
@@ -1010,6 +1085,19 @@ export function rollDraw(ctx: Ctx, auth: AuthContext) {
       sha256Hex(`${drawId}:${pityBefore}:${rarity}:${picked.id}`),
       now,
     )
+
+    audit(ctx.db, {
+      actorId: auth.user.id,
+      actorRole: auth.user.role,
+      action: 'draw.create',
+      entityType: 'card_draw',
+      entityId: drawId,
+      after: { source: dbSource, costSc, rarity, resultKind, speciesId: picked.id, ledgerId, scReward: resultSc, epReward: resultEp },
+      requestId: ctx.requestId,
+      localDay: ctx.localDay,
+      ip: ctx.ip,
+      userAgent: ctx.userAgent,
+    })
 
     if (ticketRow) {
       ctx.db

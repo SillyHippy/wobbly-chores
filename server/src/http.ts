@@ -180,6 +180,18 @@ export function requireString(body: Record<string, any>, field: string, opts: { 
   return v
 }
 
+/** `?limit=` parsing: numeric values are clamped to 1..max; anything non-numeric is a 422, never a 500. */
+export function queryLimit(url: URL, fallback: number, max: number): number {
+  const raw = url.searchParams.get('limit')
+  if (raw === null || raw.trim() === '') return fallback
+  if (!/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(raw.trim())) {
+    throw new ApiError(422, 'VALIDATION_FAILED', 'limit must be a number.', { fields: { limit: `number 1..${max}` } })
+  }
+  const n = Number(raw)
+  if (!Number.isFinite(n)) return max
+  return Math.min(max, Math.max(1, Math.floor(n)))
+}
+
 export function intField(body: Record<string, any>, field: string, fallback: number, min: number, max: number): number {
   const raw = body[field]
   if (raw === undefined || raw === null || raw === '') return fallback

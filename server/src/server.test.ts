@@ -426,6 +426,7 @@ describe('chores, claims and the recheck penalty', () => {
     const first = await api(`/api/v1/claims/${claimId}/sendback`, {
       method: 'POST',
       token: tokens.kimberly,
+      headers: { 'x-step-up': await stepUp('claim.sendback', claimId, 'kimberly', '730222') },
       key: 'sb-vacuum-01',
       body: { note: 'Crumbs under the couch', reasonChips: ['🧹 floor missed'] },
     })
@@ -443,6 +444,7 @@ describe('chores, claims and the recheck penalty', () => {
     const second = await api(`/api/v1/claims/${claimId}/sendback`, {
       method: 'POST',
       token: tokens.kimberly,
+      headers: { 'x-step-up': await stepUp('claim.sendback', claimId, 'kimberly', '730222') },
       key: 'sb-vacuum-02',
       body: { note: 'Still crumbs', reasonChips: ['🧹 floor missed'] },
     })
@@ -459,6 +461,7 @@ describe('chores, claims and the recheck penalty', () => {
     const third = await api(`/api/v1/claims/${claimId}/sendback`, {
       method: 'POST',
       token: tokens.kimberly,
+      headers: { 'x-step-up': await stepUp('claim.sendback', claimId, 'kimberly', '730222') },
       key: 'sb-vacuum-03',
       body: { note: 'Third time', reasonChips: ['🛋️ couch not moved'] },
     })
@@ -471,6 +474,7 @@ describe('chores, claims and the recheck penalty', () => {
     const fourth = await api(`/api/v1/claims/${claimId}/sendback`, {
       method: 'POST',
       token: tokens.kimberly,
+      headers: { 'x-step-up': await stepUp('claim.sendback', claimId, 'kimberly', '730222') },
       key: 'sb-vacuum-04',
       body: { note: 'Fourth time' },
     })
@@ -491,6 +495,7 @@ describe('chores, claims and the recheck penalty', () => {
     const approved = await api(`/api/v1/claims/${claimId}/approve`, {
       method: 'POST',
       token: tokens.joseph,
+      headers: { 'x-step-up': await stepUp('claim.approve', claimId, 'joseph', '730111') },
       key: 'approve-vacuum-01',
       body: { note: 'Nice work', deepCleanVerified: true },
     })
@@ -523,6 +528,7 @@ describe('chores, claims and the recheck penalty', () => {
     const selfApprove = await api(`/api/v1/claims/${claim.json.data.claim.id}/approve`, {
       method: 'POST',
       token: tokens.joseph,
+      headers: { 'x-step-up': await stepUp('claim.approve', claim.json.data.claim.id, 'joseph', '730111') },
       key: 'approve-joseph-01',
       body: {},
     })
@@ -533,6 +539,7 @@ describe('chores, claims and the recheck penalty', () => {
     const approved = await api(`/api/v1/claims/${claim.json.data.claim.id}/approve`, {
       method: 'POST',
       token: tokens.kimberly,
+      headers: { 'x-step-up': await stepUp('claim.approve', claim.json.data.claim.id, 'kimberly', '730222') },
       key: 'approve-joseph-02',
       body: {},
     })
@@ -556,6 +563,7 @@ describe('chores, claims and the recheck penalty', () => {
     const approved = await api(`/api/v1/claims/${secondClaimId}/approve`, {
       method: 'POST',
       token: tokens.joseph,
+      headers: { 'x-step-up': await stepUp('claim.approve', secondClaimId, 'joseph', '730111') },
       key: 'approve-baseboard-01',
       body: { deepCleanVerified: true },
     })

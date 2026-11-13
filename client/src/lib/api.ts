@@ -417,6 +417,37 @@ export interface OutfitItem {
   appliesTo: string;
   emoji?: string | null;
   layerSlot?: string | null;
+  storeVisible?: boolean;
+  isConsumable?: boolean;
+  minTier?: string | null;
+}
+
+export interface Reminder {
+  id: string;
+  userId: string;
+  userName: string | null;
+  createdBy: string;
+  createdByName: string | null;
+  /** True when a parent set it for this member. */
+  createdByParent: boolean;
+  title: string;
+  /** 24-hour HH:MM, repeats daily. */
+  timeOfDay: string;
+  choreId: string | null;
+  choreTitle: string | null;
+  choreEmoji: string | null;
+}
+
+export interface ReminderInput {
+  title?: string;
+  timeOfDay?: string;
+  choreId?: string | null;
+}
+
+export interface HouseholdMember {
+  id: string;
+  displayName: string;
+  role: string;
 }
 
 export interface ChatMessage {
@@ -868,6 +899,22 @@ function defaultMessageFor(status: number): string {
   return 'Something hiccuped. Try again in a sec!';
 }
 
+function normalizeReminder(r: Raw): Reminder {
+  return {
+    id: str(r.id),
+    userId: str(r.userId),
+    userName: r.userName ?? null,
+    createdBy: str(r.createdBy),
+    createdByName: r.createdByName ?? null,
+    createdByParent: Boolean(r.createdByParent),
+    title: str(r.title),
+    timeOfDay: str(r.timeOfDay, '00:00'),
+    choreId: r.choreId ?? null,
+    choreTitle: r.choreTitle ?? null,
+    choreEmoji: r.choreEmoji ?? null
+  };
+}
+
 /* ---------------------------------------------------------------- api surface */
 
 export const api = {
@@ -1158,8 +1205,64 @@ export const api = {
       owned: Boolean(o.owned),
       appliesTo: str(o.appliesTo, 'both'),
       emoji: o.emoji ?? null,
-      layerSlot: o.layerSlot ?? null
+      layerSlot: o.layerSlot ?? null,
+      storeVisible: Boolean(o.storeVisible),
+      isConsumable: Boolean(o.isConsumable),
+      minTier: o.minTier ?? null
     }));
+  },
+
+  async buyOutfit(outfitId: string, key = newIdempotencyKey()): Promise<{ pricePaid: number; balances?: Partial<Balances> }> {
+    return request<{ pricePaid: number; balances?: Partial<Balances> }>('POST', '/store/buy-outfit', {
+      body: { outfitId },
+      idempotencyKey: key
+    });
+  },
+
+  /* ---- reminders (own) + parent-only household management ---- */
+  async reminders(): Promise<Reminder[]> {
+    const raw = await request<Raw>('GET', '/reminders');
+    return asArray<Raw>(raw.reminders).map(normalizeReminder);
+  },
+
+  async createReminder(input: ReminderInput, key = newIdempotencyKey()): Promise<Reminder> {
+    const raw = await request<Raw>('POST', '/reminders', { body: input, idempotencyKey: key });
+    return normalizeReminder(raw.reminder);
+  },
+
+  async updateReminder(id: string, input: ReminderInput, key = newIdempotencyKey()): Promise<Reminder> {
+    const raw = await request<Raw>('PATCH', `/reminders/${encodeURIComponent(id)}`, { body: input, idempotencyKey: key });
+    return normalizeReminder(raw.reminder);
+  },
+
+  async deleteReminder(id: string, key = newIdempotencyKey()): Promise<void> {
+    await request<unknown>('DELETE', `/reminders/${encodeURIComponent(id)}`, { idempotencyKey: key });
+  },
+
+  async householdReminders(): Promise<Reminder[]> {
+    const raw = await request<Raw>('GET', '/admin/reminders');
+    return asArray<Raw>(raw.reminders).map(normalizeReminder);
+  },
+
+  async createReminderFor(userId: string, input: ReminderInput, key = newIdempotencyKey()): Promise<Reminder> {
+    const raw = await request<Raw>('POST', '/admin/reminders', { body: { ...input, userId }, idempotencyKey: key });
+    return normalizeReminder(raw.reminder);
+  },
+
+  async updateHouseholdReminder(id: string, input: ReminderInput, key = newIdempotencyKey()): Promise<Reminder> {
+    const raw = await request<Raw>('PATCH', `/admin/reminders/${encodeURIComponent(id)}`, { body: input, idempotencyKey: key });
+    return normalizeReminder(raw.reminder);
+  },
+
+  async deleteHouseholdReminder(id: string, key = newIdempotencyKey()): Promise<void> {
+    await request<unknown>('DELETE', `/admin/reminders/${encodeURIComponent(id)}`, { idempotencyKey: key });
+  },
+
+  async householdMembers(): Promise<HouseholdMember[]> {
+    const raw = await request<Raw[]>('GET', '/admin/users');
+    return asArray<Raw>(raw)
+      .filter((u) => u.isActive !== false && u.is_active !== 0)
+      .map((u) => ({ id: str(u.id), displayName: str(u.displayName ?? u.display_name, 'Member'), role: str(u.role, 'member') }));
   },
 
   async equip(inventoryId: string, targetKind: 'pet' | 'avatar', targetId: string): Promise<unknown> {

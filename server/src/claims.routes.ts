@@ -4,7 +4,7 @@
  */
 import type { Database } from 'bun:sqlite'
 import type { AuthContext } from './auth'
-import { requireAuth, requireRole } from './auth'
+import { requireAuth, requireRole, requireStepUp } from './auth'
 import {
   audit,
   computeBalances,
@@ -433,6 +433,7 @@ export const claimRoutes: Route[] = [
     if (claim.user_id === auth.user.id && !getConfigBool(ctx.db, 'claims.allow_primary_admin_self_approve', false)) {
       throw new ApiError(403, 'SELF_APPROVAL_BLOCKED', 'A second parent has to approve your own chore.')
     }
+    requireStepUp(ctx.db, auth, ctx.req, 'claim.approve', claim.id)
     if (claim.deep_clean_claimed === 1 && ctx.body.deepCleanVerified === false) {
       throw new ApiError(409, 'CONFLICT', 'Deep clean has to be verified before approving.', { field: 'deepCleanVerified' })
     }
@@ -651,6 +652,7 @@ export const claimRoutes: Route[] = [
     if (claim.user_id === auth.user.id && !getConfigBool(ctx.db, 'claims.allow_primary_admin_self_approve', false)) {
       throw new ApiError(403, 'SELF_APPROVAL_BLOCKED', 'You cannot review your own claim.')
     }
+    requireStepUp(ctx.db, auth, ctx.req, 'claim.sendback', claim.id)
 
     const note = String(ctx.body.note ?? '').trim()
     const chips = Array.isArray(ctx.body.reasonChips) ? ctx.body.reasonChips.map((c: unknown) => String(c)).slice(0, 8) : []
@@ -749,6 +751,8 @@ export const claimRoutes: Route[] = [
     if (claim.status !== 'pending' && claim.status !== 'sent_back') {
       throw new ApiError(409, 'CLAIM_NOT_PENDING', 'Only an open claim can be cancelled.')
     }
+    // A parent cancelling someone else's claim needs the PIN approval; a member withdrawing their own does not.
+    if (claim.user_id !== auth.user.id) requireStepUp(ctx.db, auth, ctx.req, 'claim.cancel', claim.id)
 
     const penalty = penaltyFor(ctx.db, claim)
     let realized = { cp: 0, ep: 0, sc: 0 }

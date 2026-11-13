@@ -98,6 +98,18 @@ function ensureRuntimeTables(conn: Database): void {
       created_at  TEXT NOT NULL
     ) STRICT;
     CREATE INDEX IF NOT EXISTS ix_step_up_expiry ON step_up_tokens(expires_at);
+
+    CREATE TABLE IF NOT EXISTS reminders (
+      id          TEXT PRIMARY KEY,
+      user_id     TEXT NOT NULL,
+      created_by  TEXT NOT NULL,
+      title       TEXT NOT NULL CHECK (length(title) BETWEEN 1 AND 80),
+      time_of_day TEXT NOT NULL CHECK (time_of_day GLOB '[0-2][0-9]:[0-5][0-9]'),
+      chore_id    TEXT,
+      created_at  TEXT NOT NULL,
+      updated_at  TEXT NOT NULL
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS ix_reminders_user ON reminders(user_id, time_of_day);
   `)
 }
 

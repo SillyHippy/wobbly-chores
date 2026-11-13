@@ -23,7 +23,7 @@ import {
   sumLedger,
   unreadCount,
 } from './economy'
-import { ApiError, isoNow, jsonResponse, newId, requireString, safeJson, sha256Hex } from './http'
+import { ApiError, isoNow, jsonResponse, newId, requireString, safeJson, sha256Hex, queryLimit } from './http'
 import { activePet, hydratePet } from './pets'
 import { route, type Ctx, type Route } from './router'
 import { getFamilyTimezone, getLocalClock, getLocalDay } from './tz'
@@ -47,7 +47,7 @@ export const adminRoutes: Route[] = [
     const isReviewer = auth.user.role === 'admin' || auth.user.role === 'coadmin'
     const userId = isReviewer && ctx.url.searchParams.get('userId') ? ctx.url.searchParams.get('userId')! : auth.user.id
     const unreadOnly = ctx.url.searchParams.get('unreadOnly') === 'true'
-    const limit = Math.min(100, Math.max(1, Number(ctx.url.searchParams.get('limit') || 50)))
+    const limit = queryLimit(ctx.url, 50, 100)
     const rows = ctx.db
       .query(
         `SELECT * FROM notifications WHERE user_id = ? AND dismissed_at IS NULL
@@ -173,7 +173,7 @@ export const adminRoutes: Route[] = [
     const auth = requireAuth(ctx)
     const isReviewer = auth.user.role === 'admin' || auth.user.role === 'coadmin'
     const userId = isReviewer && ctx.url.searchParams.get('userId') ? ctx.url.searchParams.get('userId')! : auth.user.id
-    const limit = Math.min(200, Math.max(1, Number(ctx.url.searchParams.get('limit') || 100)))
+    const limit = queryLimit(ctx.url, 100, 200)
     const rows = ctx.db
       .query('SELECT * FROM points_ledger WHERE user_id = ? ORDER BY created_at DESC LIMIT ?')
       .all(userId, limit) as any[]
@@ -296,7 +296,7 @@ export const adminRoutes: Route[] = [
       clauses.push('local_day <= ?')
       args.push(to)
     }
-    const limit = Math.min(500, Math.max(1, Number(ctx.url.searchParams.get('limit') || 100)))
+    const limit = queryLimit(ctx.url, 100, 500)
     const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : ''
     const rows = ctx.db
       .query(`SELECT * FROM audit_log ${where} ORDER BY created_at DESC LIMIT ?`)
