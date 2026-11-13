@@ -177,6 +177,19 @@ export function requireRole(ctx: { auth: AuthContext | null }, roles: Array<'adm
   return auth
 }
 
+/**
+ * Admin power split (red-team B3). The household owner (role 'admin') is the super admin: economy
+ * config, grants (including to self, audited), people / reward settings, prize CRUD, cash settlement.
+ * A co-admin runs the day-to-day (review queue, chores, codes, reminders, fulfilment) and is refused here.
+ */
+export function requireSuperAdmin(ctx: { auth: AuthContext | null }): AuthContext {
+  const auth = requireRole(ctx, ['admin', 'coadmin'])
+  if (auth.user.role !== 'admin') {
+    throw new ApiError(403, 'OWNER_ONLY', 'Only the household owner can do that.')
+  }
+  return auth
+}
+
 /** Does this session currently carry a step-up window? */
 export function hasStepUpWindow(auth: AuthContext): boolean {
   return !!(auth.session.admin_step_up_until && auth.session.admin_step_up_until > isoNow())

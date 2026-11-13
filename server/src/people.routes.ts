@@ -438,6 +438,7 @@ export const peopleRoutes: Route[] = [
         chatOptIn: u.chat_opt_in === 1,
         loginState: u.login_state ?? 'active',
         isOwner: hh?.owner_user_id === u.id,
+        rewardMode: (u as any).reward_mode ?? 'both',
         lastLoginAt: u.last_login_at,
       })),
       ctx.requestId,
@@ -481,6 +482,7 @@ export const peopleRoutes: Route[] = [
           isActive: u.is_active === 1,
           loginState: u.login_state ?? 'active',
           isOwner: hh?.owner_user_id === u.id,
+        rewardMode: (u as any).reward_mode ?? 'both',
           lastLoginAt: u.last_login_at,
           sessions: sessions
             .filter((s) => s.user_id === u.id)

@@ -20,7 +20,8 @@ import { requireRole, requireStepUp } from './auth'
 import { audit, computeBalances, getConfig, grantDrawTicket, notify, postLedger } from './economy'
 import { ApiError, intField, isoNow, jsonResponse, newId, requireString, sha256Hex } from './http'
 import { route, type Route } from './router'
-import { grantOutfitToUser } from './rewards.routes'
+import { gateSubject, grantOutfitToUser } from './rewards.routes'
+import { audienceIndex, isExternalPrize, prizeGate } from './rewardMode'
 
 const PARENT = { parent: true } as const
 
@@ -221,6 +222,9 @@ function prizeAdminView(p: any) {
     outfitId: p.outfit_id,
     active: p.is_active === 1,
     waitingCount: waiting,
+    audience: p.audience ?? 'auto',
+    external: isExternalPrize(p),
+    limitPeriod: p.limit_period ?? 'lifetime',
   }
 }
 
@@ -247,6 +251,22 @@ interface PrizeFields {
   cashValueCents: number | null
   outfitId: string | null
   isActive: number
+}
+
+/** Dual-reward + cash-limit fields, applied after the main insert/update (columns from migration 003). */
+function applyPrizeExtras(db: Database, id: string, body: Record<string, any>): void {
+  if (body.audience !== undefined) {
+    if (!['auto', 'internal', 'external'].includes(String(body.audience))) {
+      throw new ApiError(422, 'VALIDATION_FAILED', 'audience must be auto, internal or external.', { fields: { audience: 'auto|internal|external' } })
+    }
+    db.query('UPDATE store_prizes SET audience = ? WHERE id = ?').run(String(body.audience), id)
+  }
+  if (body.limitPeriod !== undefined) {
+    if (!['lifetime', 'month'].includes(String(body.limitPeriod))) {
+      throw new ApiError(422, 'VALIDATION_FAILED', 'limitPeriod must be lifetime or month.', { fields: { limitPeriod: 'lifetime|month' } })
+    }
+    db.query('UPDATE store_prizes SET limit_period = ? WHERE id = ?').run(String(body.limitPeriod), id)
+  }
 }
 
 function normalisePrize(db: Database, body: Record<string, any>, existing: any | null): PrizeFields {
@@ -671,6 +691,7 @@ export const adminParityRoutes: Route[] = [
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(id, slug, f.name, f.description, f.section, f.kind, f.outfitId, f.priceSc, f.minTier, f.cashValueCents, f.stock, f.perUserLimit, f.requiresFulfillment, f.emoji, sort, f.isActive, now, now)
+      applyPrizeExtras(ctx.db, id, ctx.body)
       const row = ctx.db.query('SELECT * FROM store_prizes WHERE id = ?').get(id)
       audit(ctx.db, {
         actorId: auth.user.id,
@@ -703,6 +724,7 @@ export const adminParityRoutes: Route[] = [
            WHERE id = ?`,
         )
         .run(f.name, f.description, f.section, f.kind, f.outfitId, f.priceSc, f.minTier, f.cashValueCents, f.stock, f.perUserLimit, f.requiresFulfillment, f.emoji, f.isActive, isoNow(), existing.id)
+      applyPrizeExtras(ctx.db, existing.id, ctx.body)
       const row = ctx.db.query('SELECT * FROM store_prizes WHERE id = ?').get(existing.id)
       audit(ctx.db, {
         actorId: auth.user.id,
@@ -773,6 +795,14 @@ export const adminParityRoutes: Route[] = [
         ? (ctx.db.query('SELECT * FROM store_prizes WHERE id = ? OR slug = ?').get(prizeRef, prizeRef) as any | null)
         : null
       if (prizeRef && !prize) throw new ApiError(404, 'NOT_FOUND', 'That prize does not exist.')
+      // Grants must not bypass the child's reward mode or a prize's audience (blue-team §2.4 last row).
+      const forced = ctx.body.force === true
+      if (prize) {
+        const gate = prizeGate(prize, gateSubject(ctx.db, userId, ctx.localDay), audienceIndex(ctx.db, userId))
+        if ((gate === 'MODE_INTERNAL' || gate === 'NOT_AVAILABLE') && !forced) {
+          throw new ApiError(403, gate, "That prize is outside this child's reward settings. Send force: true to grant it anyway.", { gate })
+        }
+      }
       const note = String(ctx.body.note ?? 'Admin grant').trim().slice(0, 440) || 'Admin grant'
 
       const crid = ctx.body.clientRequestId ? String(ctx.body.clientRequestId).slice(0, 80) : null
@@ -854,6 +884,7 @@ export const adminParityRoutes: Route[] = [
             self: userId === auth.user.id,
             granted: { cp, ep, sc, drawTickets: tickets, prize: prizeResult },
             note,
+            forced: forced || undefined,
             ledgerId,
             cp: after.cpEarned,
             ep: after.epEarned,

@@ -19,6 +19,20 @@ import { ApiError, isoNow, jsonResponse, newId, requireString, safeJson, sha256H
 import { activePet, getSpecies, hydratePet } from './pets'
 import { route, type Ctx, type Route } from './router'
 import { effectiveTier, tierByKey } from './tz'
+import { audienceIndex, isExternalPrize, prizeGate, shelfVisible, rewardModeFor, type GateSubject } from './rewardMode'
+
+/** Who is looking at the shelf, for the dual-reward gate (audience -> mode -> tier). */
+export function gateSubject(db: Database, userId: string, localDay: string): GateSubject {
+  const snap = tierSnapshotForUser(db, userId, localDay) as any
+  return { userId, mode: rewardModeFor(db, userId), tierKey: String(snap.key), tierAllowsRealStore: snap.tierAllowsRealStore === true }
+}
+
+/** Prizes this child may see on a shelf: audience- and mode-hidden prizes are removed entirely (never a locked teaser). */
+export function visiblePrizes(db: Database, userId: string, localDay: string, rows: any[]): any[] {
+  const who = gateSubject(db, userId, localDay)
+  const idx = audienceIndex(db, userId)
+  return rows.filter((p) => shelfVisible(prizeGate(p, who, idx)))
+}
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -381,7 +395,12 @@ export const rewardRoutes: Route[] = [
   route('GET', '/api/v1/store', (ctx) => {
     const auth = requireAuth(ctx)
     const balances = computeBalances(ctx.db, auth.user.id, ctx.localDay)
-    const prizes = ctx.db.query('SELECT * FROM store_prizes WHERE is_active = 1 ORDER BY section ASC, sort_order ASC').all() as any[]
+    const prizes = visiblePrizes(
+      ctx.db,
+      auth.user.id,
+      ctx.localDay,
+      ctx.db.query('SELECT * FROM store_prizes WHERE is_active = 1 ORDER BY section ASC, sort_order ASC').all() as any[],
+    )
     const outfits = ctx.db
       .query('SELECT * FROM outfits WHERE is_active = 1 ORDER BY sort_order ASC')
       .all() as any[]
@@ -438,6 +457,7 @@ export const rewardRoutes: Route[] = [
           discountPct: balances.storeDiscountPct,
           allowsRealStore: balances.allowsRealStore,
           allowsDailyCashout: balances.allowsDailyCashout,
+          rewardMode: balances.rewardMode,
         },
         tier: tierSnapshotForUser(ctx.db, auth.user.id, ctx.localDay),
       },
@@ -499,10 +519,18 @@ export const rewardRoutes: Route[] = [
     const auth = requireAuth(ctx)
     const balances = computeBalances(ctx.db, auth.user.id, ctx.localDay)
     const section = ctx.url.searchParams.get('section')
-    const rows = ctx.db.query('SELECT * FROM store_prizes WHERE is_active = 1 ORDER BY sort_order ASC').all() as any[]
+    const rows = visiblePrizes(
+      ctx.db,
+      auth.user.id,
+      ctx.localDay,
+      ctx.db.query('SELECT * FROM store_prizes WHERE is_active = 1 ORDER BY sort_order ASC').all() as any[],
+    )
+    // An internal-only child asking for ?section=real_life gets an empty list: the rows are gone server-side.
     const filtered = section ? rows.filter((r) => r.section === section) : rows
-    // The kid UI renders its cash-rate line from this, never from a hardcoded number.
-    const pointsPerDollar = Number(getConfig(ctx.db, 'economy.points_per_dollar', '100')) || 100
+    // The kid UI renders its cash-rate line from this, never from a hardcoded number. The "no $" rule (red M1):
+    // the rate only ships to a child who can see at least one external prize.
+    const seesExternal = rows.some((r) => isExternalPrize(r))
+    const pointsPerDollar = seesExternal ? Number(getConfig(ctx.db, 'economy.points_per_dollar', '100')) || 100 : undefined
     // Which cosmetics this kid already owns, so the shelf can say so instead of offering a second purchase.
     const ownedOutfitIds = (
       ctx.db.query('SELECT i.outfit_id FROM inventory i JOIN outfits o ON o.id = i.outfit_id WHERE i.user_id = ? AND o.is_consumable = 0').all(auth.user.id) as any[]
@@ -512,7 +540,9 @@ export const rewardRoutes: Route[] = [
       scBalance: balances.scBalance,
       tier: balances.tier,
       discountPct: balances.storeDiscountPct,
-      pointsPerDollar,
+      ...(pointsPerDollar !== undefined ? { pointsPerDollar } : {}),
+      rewardMode: balances.rewardMode,
+      allowsRealStore: balances.allowsRealStore,
     })
   }),
 
@@ -676,6 +706,13 @@ export const rewardRoutes: Route[] = [
     const prize = ctx.db.query('SELECT * FROM store_prizes WHERE id = ? OR slug = ?').get(prizeId, prizeId) as any | null
     if (!prize || prize.is_active !== 1) throw new ApiError(404, 'NOT_FOUND', 'That prize is not on the shelf.')
 
+    // Dual-reward gate, server-side (audience -> mode -> tier). A hidden shelf is not enough: the API refuses too.
+    const gate = prizeGate(prize, gateSubject(ctx.db, auth.user.id, ctx.localDay), audienceIndex(ctx.db, auth.user.id))
+    if (gate === 'NOT_AVAILABLE' || gate === 'MODE_INTERNAL') {
+      // Same neutral wording for both: the child is never told a mode exists.
+      throw new ApiError(403, gate, 'That prize is not on the shelf.')
+    }
+
     const tier = effectiveTier(ctx.db, auth.user.id, ctx.localDay.slice(0, 7))
     if (!tierAllows(ctx.db, tier.key, prize.min_tier)) {
       throw new ApiError(403, 'TIER_REQUIRED', `That prize unlocks at ${prize.min_tier}.`, { required: prize.min_tier })
@@ -703,7 +740,8 @@ export const rewardRoutes: Route[] = [
     }
 
     const snapshot = tierSnapshotForUser(ctx.db, auth.user.id, ctx.localDay)
-    if ((prize.section === 'cash' || prize.kind === 'cash') && snapshot.allowsRealStore !== true) {
+    // H6: gate on "external" (section, cash, or a dollar value), not on section === 'cash' alone.
+    if (isExternalPrize(prize) && snapshot.allowsRealStore !== true) {
       throw new ApiError(403, 'TIER_REQUIRED', 'Real-life prizes unlock at Silver.', { required: 'silver' })
     }
 

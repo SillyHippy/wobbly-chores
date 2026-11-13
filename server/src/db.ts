@@ -11,6 +11,7 @@ import { dirname, join, resolve } from 'node:path'
 import { ensureLoginTables, migrateLoginModel } from './household'
 import { seedDatabase } from './seed'
 import { ensureMarketplaceFull } from './marketplace'
+import { ensureDualReward } from './rewardMode'
 import { runMonthlyResetIfNeeded } from './tz'
 
 const SRC_DIR = import.meta.dir
@@ -43,6 +44,8 @@ export function getDb(): Database {
   ensureLoginTables(conn)
   seedIfEmpty(conn)
   ensureMarketplaceFull(conn)
+  // 003: per-child reward mode, prize audience, cash caps (additive; default both = old behaviour).
+  ensureDualReward(conn)
   ensureReminderTables(conn)
   // Non-destructive, once: existing installs move to the invite login model (see household.ts).
   migrateLoginModel(conn)

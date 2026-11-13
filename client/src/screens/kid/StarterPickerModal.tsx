@@ -30,7 +30,8 @@ const PANELS = [
   {
     emoji: '🏆',
     title: 'Climb the tiers',
-    body: 'Bronze → Silver → Gold. Silver unlocks the real-life shelf and daily cashout.'
+    // Neutral for every child: the starter tour never promises money (an internal-only child sees it too).
+    body: 'Bronze → Silver → Gold. Every tier unlocks new outfits, bonuses and rewards.'
   }
 ];
 

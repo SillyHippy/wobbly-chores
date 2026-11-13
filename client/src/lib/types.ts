@@ -30,6 +30,8 @@ export interface Balances {
   cpToNextTier: number;
   allowsRealStore: boolean;
   allowsDailyCashout: boolean;
+  /** Per-child reward mode (dual reward). Server-sent; the client never guesses it. */
+  rewardMode?: 'internal' | 'both' | 'external';
   storeDiscountPct: number;
   drawTickets: number;
   freeDrawsLeftToday: number;

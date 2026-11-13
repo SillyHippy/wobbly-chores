@@ -6,6 +6,7 @@ import type { Database } from 'bun:sqlite'
 import type { Balances, TierKey } from '../../client/src/lib/types'
 import { isoNow, newId } from './http'
 import { effectiveTier, getIsoWeekKey, listTiers, tierByKey, type TierRow } from './tz'
+import { rewardModeFor } from './rewardMode'
 
 // ---------------------------------------------------------------------------
 // Config
@@ -130,9 +131,12 @@ export function computeBalances(db: Database, userId: string, localDay: string):
     .query('SELECT grandfathered_store_until FROM users WHERE id = ?')
     .get(userId) as { grandfathered_store_until: string | null } | null
 
+  // AND gate (dual reward): tier/grandfather access AND the child's reward mode. Internal-only => never.
+  const rewardMode = rewardModeFor(db, userId)
   const allowsRealStore =
-    tier.allows_real_store === 1 ||
-    (!!user?.grandfathered_store_until && user.grandfathered_store_until >= localDay)
+    rewardMode !== 'internal' &&
+    (tier.allows_real_store === 1 ||
+      (!!user?.grandfathered_store_until && user.grandfathered_store_until >= localDay))
 
   const tickets = db
     .query('SELECT COUNT(*) AS c FROM draw_tickets WHERE user_id = ? AND consumed_at IS NULL')
@@ -166,7 +170,8 @@ export function computeBalances(db: Database, userId: string, localDay: string):
     nextTier: (next?.key as TierKey) ?? null,
     cpToNextTier: next ? Math.max(0, next.min_cp_month - cpMonth) : 0,
     allowsRealStore,
-    allowsDailyCashout: tier.allows_daily_cashout === 1,
+    allowsDailyCashout: rewardMode !== 'internal' && tier.allows_daily_cashout === 1,
+    rewardMode,
     storeDiscountPct: tier.store_discount_pct,
     drawTickets: tickets.c,
     freeDrawsLeftToday: Math.max(0, dailyFree - (drawsToday.daily ?? 0)),
@@ -187,6 +192,9 @@ export function tierSnapshotForUser(db: Database, userId: string, localDay: stri
     tier_carry_until: string | null
     grandfathered_store_until: string | null
   } | null
+  const rewardMode = rewardModeFor(db, userId)
+  const tierAllowsRealStore =
+    tier.allows_real_store === 1 || (!!user?.grandfathered_store_until && user.grandfathered_store_until >= localDay)
 
   return {
     key: tier.key,
@@ -195,10 +203,10 @@ export function tierSnapshotForUser(db: Database, userId: string, localDay: stri
     nextTier: next
       ? { key: next.key, label: next.label, minCp: next.min_cp_month, cpToGo: Math.max(0, next.min_cp_month - cpMonth) }
       : null,
-    allowsRealStore:
-      tier.allows_real_store === 1 ||
-      (!!user?.grandfathered_store_until && user.grandfathered_store_until >= localDay),
-    allowsDailyCashout: tier.allows_daily_cashout === 1,
+    allowsRealStore: rewardMode !== 'internal' && tierAllowsRealStore,
+    tierAllowsRealStore,
+    rewardMode,
+    allowsDailyCashout: rewardMode !== 'internal' && tier.allows_daily_cashout === 1,
     storeDiscountPct: tier.store_discount_pct,
     carriedFrom: user?.tier_carry_key ?? null,
     grandfatheredUntil: user?.grandfathered_store_until ?? null,

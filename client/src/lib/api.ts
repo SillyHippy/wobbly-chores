@@ -505,6 +505,9 @@ type Raw = Record<string, any>;
 
 const asArray = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 
+export { rewardModeOf } from './rewardCopy';
+import { rewardModeOf } from './rewardCopy';
+
 function num(v: unknown, fallback = 0): number {
   const n = typeof v === 'string' ? Number(v) : (v as number);
   return typeof n === 'number' && Number.isFinite(n) ? n : fallback;
@@ -652,8 +655,10 @@ export function normalizeMe(raw: Raw): MePayload {
       tierLabel: str(tierRaw.label ?? balRaw.tierLabel, tierKey.charAt(0).toUpperCase() + tierKey.slice(1)),
       nextTier: (nextRaw.key as TierKey) ?? (balRaw.nextTier as TierKey) ?? null,
       cpToNextTier: num(balRaw.cpToNextTier ?? nextRaw.cpToGo, 0),
-      allowsRealStore: Boolean(balRaw.allowsRealStore ?? tierRaw.allowsRealStore ?? tierKey !== 'bronze'),
-      allowsDailyCashout: Boolean(balRaw.allowsDailyCashout ?? tierRaw.allowsDailyCashout ?? tierKey !== 'bronze'),
+      // Server-sent only (red L1): a missing field means "no", never a client guess from the tier.
+      allowsRealStore: Boolean(balRaw.allowsRealStore ?? tierRaw.allowsRealStore ?? false),
+      allowsDailyCashout: Boolean(balRaw.allowsDailyCashout ?? tierRaw.allowsDailyCashout ?? false),
+      rewardMode: rewardModeOf(balRaw.rewardMode ?? tierRaw.rewardMode),
       storeDiscountPct: num(balRaw.storeDiscountPct ?? tierRaw.storeDiscountPct, 0),
       drawTickets: num(balRaw.drawTickets ?? raw.draws?.tickets),
       freeDrawsLeftToday: num(balRaw.freeDrawsLeftToday ?? raw.draws?.dailyFree?.remaining, 1),

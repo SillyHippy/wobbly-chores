@@ -30,6 +30,23 @@ interface PeopleUser {
   isOwner: boolean;
   lastLoginAt: string | null;
   sessions: PeopleSession[];
+  /** Dual reward: what this child's shop shows. Never changes prices or points. */
+  rewardMode?: RewardMode;
+}
+
+export type RewardMode = 'internal' | 'both' | 'external';
+
+/** One setting, three cards (blue-team §2.8). Visibility only: one currency, two shelves. */
+export const REWARD_MODE_CARDS: Array<{ mode: RewardMode; emoji: string; title: string; body: string }> = [
+  { mode: 'internal', emoji: '✨', title: 'In-app only', body: 'Pet stuff, outfits, in-app privileges' },
+  { mode: 'both', emoji: '✨💵', title: 'Both', body: 'Shop + real-life rewards' },
+  { mode: 'external', emoji: '💵', title: 'Real-life focus', body: 'Money and privileges first' }
+];
+
+export function rewardSeesLine(mode: RewardMode): string {
+  if (mode === 'internal') return 'Sees: Shop only. No real-life tab, no dollar amounts.';
+  if (mode === 'external') return 'Sees: Real Life first (Silver+), Shop one tap away.';
+  return 'Sees: Shop · Real Life (Silver+).';
 }
 
 interface PeopleInvite {
@@ -145,6 +162,22 @@ export function PeopleTab() {
       setShown({ title: `New-device invite for ${u.displayName} (${res.sessionsRevoked} device(s) signed out)`, code: res.code, link: linkFor(res.joinPath) });
     });
 
+  const setRewardMode = (u: PeopleUser, mode: RewardMode) =>
+    act(`reward:${u.id}`, async () => {
+      if ((u.rewardMode ?? 'both') === mode) return;
+      const card = REWARD_MODE_CARDS.find((c) => c.mode === mode)!;
+      const token = await admin.requestStepUp({
+        action: 'people.rewards',
+        entityType: 'user',
+        entityId: u.id,
+        summary: `Set ${u.displayName}'s rewards to “${card.title}”`,
+        detail: 'Prices and points stay the same. Only what the shop shows changes.'
+      });
+      if (!token) return;
+      const res = await admin.api.patch<{ warning: string | null }>(`/admin/users/${u.id}/rewards`, { rewardMode: mode }, { stepUp: token });
+      admin.toast(`${u.displayName}: ${card.title}`, { tone: 'success', ...(res?.warning ? { body: res.warning } : {}) });
+    });
+
   const rotateCodes = () =>
     act('codes', async () => {
       const token = await admin.requestStepUp({ action: 'people.recovery_codes', entityType: 'household', summary: 'Make new owner recovery codes (old ones stop working)', danger: true });
@@ -182,6 +215,37 @@ export function PeopleTab() {
           ) : null}
         </div>
       </div>
+      {u.role === 'member' ? (
+        <div class="wc-people__rewards" data-testid={`rewards-${u.id}`}>
+          <strong>How does {u.displayName} like to be rewarded?</strong>
+          <div class="wc-people__modes" role="radiogroup" aria-label={`${u.displayName}'s rewards`}>
+            {REWARD_MODE_CARDS.map((c) => {
+              const on = (u.rewardMode ?? 'both') === c.mode;
+              return (
+                <button
+                  key={c.mode}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  data-mode={c.mode}
+                  class={`wc-people__mode${on ? ' is-on' : ''}`}
+                  disabled={!isOwner || busy === `reward:${u.id}`}
+                  onClick={() => void setRewardMode(u, c.mode)}
+                >
+                  <span aria-hidden="true">{c.emoji}</span>
+                  <b>{c.title}</b>
+                  <small>{c.body}</small>
+                </button>
+              );
+            })}
+          </div>
+          <p class="wc-people__muted" data-testid={`rewards-sees-${u.id}`}>{rewardSeesLine(u.rewardMode ?? 'both')}</p>
+          {(u.rewardMode ?? 'both') === 'internal' ? (
+            <p class="wc-people__muted">{u.displayName}'s rewards are set to in-app only. You can change this any time here.</p>
+          ) : null}
+          {!isOwner ? <p class="wc-people__muted">Only the household owner can change this.</p> : null}
+        </div>
+      ) : null}
       {u.sessions.length ? (
         <ul class="wc-people__sessions" aria-label={`${u.displayName}'s signed-in devices`}>
           {u.sessions.map((s) => (
@@ -219,6 +283,13 @@ export function PeopleTab() {
         .wc-people__codes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; list-style: none; padding: 0; }
         .wc-people__codes li { font: 700 14px ui-monospace, Menlo, monospace; padding: 8px; background: var(--wc-surface-sunk, #f3f1fa); border-radius: 8px; text-align: center; }
         .wc-people h3 { margin: 6px 0 0; font-size: 16px; }
+        .wc-people__rewards { margin-top: 12px; display: grid; gap: 8px; }
+        .wc-people__modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+        .wc-people__mode { display: grid; gap: 2px; justify-items: center; text-align: center; min-height: 88px; padding: 8px 4px; border-radius: 12px; border: 2px solid var(--wc-border, #e4e1f0); background: var(--wc-surface, #fff); font: inherit; font-size: 14px; color: inherit; cursor: pointer; }
+        .wc-people__mode small { font-size: 12px; color: var(--wc-text-muted, #6b6880); }
+        .wc-people__mode.is-on { border-color: var(--wc-primary, #6c5ce7); background: var(--wc-primary-soft, #efeaff); }
+        .wc-people__mode:disabled { cursor: default; }
+        .wc-people__mode:disabled:not(.is-on) { opacity: .6; }
       `}</style>
 
       <div class="wc-people__top">

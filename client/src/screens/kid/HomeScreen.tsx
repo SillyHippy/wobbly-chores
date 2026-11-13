@@ -23,6 +23,7 @@ import {
 } from '../../lib/format';
 import { HOUSEHOLD_FALLBACK } from '../../lib/household';
 import { speciesEmoji, speciesName } from '../../lib/species';
+import { perkLine, rewardModeOf } from '../../lib/rewardCopy';
 import { playSound, primeAudio } from '../../lib/sound';
 import type { MePayload, ParadePet, PetMood, PetSummary } from '../../lib/types';
 import { useChores, useMe, useOutbox, useToasts } from '../../lib/use-kid-data';
@@ -157,8 +158,12 @@ export function HomeScreen(props: HomeScreenProps) {
     return { value: Math.max(0, balances.cpMonth - currentMin), max: Math.max(1, nextMin - currentMin) };
   }, [balances, nextTier]);
 
+  // Mode-aware perk line: an internal-only child is never promised money (blue-team §2.7b).
+  const rewardMode = rewardModeOf(balances?.rewardMode);
   const tierHint = nextTier
-    ? `${formatNumber(balances?.cpToNextTier ?? 0)} pts to ${tierLabel(nextTier)} — unlocks real-life store & daily cashout!`
+    ? rewardMode === 'internal'
+      ? `${formatNumber(balances?.cpToNextTier ?? 0)} pts to ${tierLabel(nextTier)} — ${perkLine('internal', nextTier) ?? 'new outfits and bonuses'}!`
+      : `${formatNumber(balances?.cpToNextTier ?? 0)} pts to ${tierLabel(nextTier)} — unlocks real-life store & daily cashout!`
     : 'Top of the ladder. Diamond for the rest of the month.';
 
   const happiness = pet ? Math.round(clamp(20, 100, pet.hunger * 0.68 + (pet.mood === 'happy' || pet.mood === 'celebrating' ? 32 : 16))) : 0;

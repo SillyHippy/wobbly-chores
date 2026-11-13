@@ -23,6 +23,7 @@ import {
   tierLabel
 } from '../../lib/format';
 import { speciesEmoji, speciesName } from '../../lib/species';
+import { rewardModeOf, showsRealLife, storeSubtitle } from '../../lib/rewardCopy';
 import { playSound, primeAudio } from '../../lib/sound';
 import type { MePayload, Rarity } from '../../lib/types';
 import { useMe, useOnline, useToasts } from '../../lib/use-kid-data';
@@ -60,11 +61,17 @@ export function StoreAndGachaScreen(props: StoreAndGachaScreenProps) {
   const hook = useMe();
   const me = props.me ?? hook.me;
   const online = useOnline();
-  const [tab, setTab] = useState<StoreTab>(props.initialTab ?? 'draw');
+  const mode = rewardModeOf(me?.balances?.rewardMode);
+  const [tab, setTab] = useState<StoreTab>(() =>
+    props.initialTab && props.initialTab !== 'draw' ? props.initialTab : !props.autoDailyDraw && mode === 'external' ? 'real' : props.initialTab ?? 'draw'
+  );
   const { toasts, push, dismiss } = useToasts();
 
   const balances = me?.balances;
   const tier = balances?.tier ?? 'bronze';
+  // Internal-only child: no Real-Life tab at all (no locked door, no empty state, no "$").
+  const realLife = showsRealLife(balances);
+  const activeTab: StoreTab = !realLife && tab === 'real' ? 'shop' : tab;
 
   return (
     <div class={cn('kc-screen', props.class)}>
@@ -77,7 +84,7 @@ export function StoreAndGachaScreen(props: StoreAndGachaScreenProps) {
           )}
           <div class="kc-topbar__title">
             <h1>Store</h1>
-            <p>Spend coins. Nothing here costs real money.</p>
+            <p>{storeSubtitle(mode)}</p>
           </div>
           <div class="kc-topbar__right">
             <OfflineChip online={online} />
@@ -92,7 +99,7 @@ export function StoreAndGachaScreen(props: StoreAndGachaScreenProps) {
         <div class="kc-content">
           <Segmented<StoreTab>
             class="kc-store-tabs"
-            value={tab}
+            value={activeTab}
             onChange={(v) => {
               primeAudio();
               playSound('tap');
@@ -101,11 +108,11 @@ export function StoreAndGachaScreen(props: StoreAndGachaScreenProps) {
             options={[
               { value: 'draw', label: 'Card Machine', emoji: '🎴' },
               { value: 'shop', label: 'Shop', emoji: '🛍️' },
-              { value: 'real', label: 'Real-Life', emoji: '🎁' }
+              ...(realLife ? [{ value: 'real' as StoreTab, label: 'Real-Life', emoji: '🎁' }] : [])
             ]}
           />
 
-          {tab === 'draw' && (
+          {activeTab === 'draw' && (
             <DrawTab
               me={me}
               onBalance={(sc) => hook.patch((m) => ({ ...m, balances: { ...m.balances, scBalance: sc } }))}
@@ -114,8 +121,8 @@ export function StoreAndGachaScreen(props: StoreAndGachaScreenProps) {
               onAutoDailyStarted={props.onAutoDailyDrawStarted}
             />
           )}
-          {tab === 'shop' && <ShopTab me={me} push={push} onRefresh={() => void hook.refresh()} />}
-          {tab === 'real' && <RealTab me={me} push={push} onRefresh={() => void hook.refresh()} />}
+          {activeTab === 'shop' && <ShopTab me={me} push={push} onRefresh={() => void hook.refresh()} />}
+          {activeTab === 'real' && realLife && <RealTab me={me} push={push} onRefresh={() => void hook.refresh()} />}
         </div>
       </div>
 
@@ -579,8 +586,9 @@ function RealTab(props: { me: MePayload | null; push: (m: string, tone?: 'succes
   const online = useOnline();
   const balances = props.me?.balances;
   const tier = balances?.tier ?? 'bronze';
-  const unlocked = balances?.allowsRealStore ?? tierAtLeast(tier, 'silver');
-  const canDaily = balances?.allowsDailyCashout ?? tierAtLeast(tier, 'silver');
+  // Server-sent only: the client never computes eligibility (a stale bundle must not leak the cash shelf).
+  const unlocked = balances?.allowsRealStore === true;
+  const canDaily = balances?.allowsDailyCashout === true;
   const toSilver = balances?.cpToNextTier ?? 0;
 
   useEffect(() => {
