@@ -5,7 +5,7 @@ TREE=/home/workspace/Projects/kids-chore-chart
 T=$(mktemp -d /tmp/store-iso-XXXX)
 PORT=${ISO_PORT:-3979}
 FAKE=${FAKE_PORT:-3980}
-SHOTS=/home/workspace/kids-chore-chart-fleet/reports/screens-jacob/store-batch
+SHOTS=${SHOTS:-/home/workspace/kids-chore-chart-fleet/reports/screens-jacob/store-batch}
 mkdir -p "$SHOTS"
 cd $TREE
 DB_PATH=$T/iso.db HOST=127.0.0.1 PORT=$PORT NODE_ENV=production TREE=$TREE CLIENT_DIST_DIR=$TREE/client/dist-next AI_MODELS_ALLOW_PRIVATE=1 nohup bun server/src/index.ts > $T/server.log 2>&1 &
