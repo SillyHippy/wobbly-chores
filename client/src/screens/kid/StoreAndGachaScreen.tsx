@@ -335,10 +335,7 @@ function DrawTab(props: {
           {odds.rarities.map((r) => (
             <div key={r.key} class={cn('kc-odds__row', `kc-odds__row--${r.key}`)}>
               <span class="kc-odds__swatch" aria-hidden="true" />
-              <span>
-                {r.label}
-                {r.poolSize ? <small style={{ opacity: 0.7 }}> · {r.poolSize} pets</small> : null}
-              </span>
+              <span>{r.label}</span>
               <span class="kc-odds__pct">{r.oddsPct}%</span>
             </div>
           ))}

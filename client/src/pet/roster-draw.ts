@@ -25,7 +25,6 @@ import {
 import { torso, feetPair, pawArms, headMass, rigEars, quadBody } from './builders';
 import { P, mkRig, earsAt } from './roster-kit';
 import type { SpeciesDef, ArtCtx } from './species-types';
-import { WAVE2 } from './roster-wave2';
 
 const n = (v: number): string => String(Math.round(v * 100) / 100);
 
@@ -1017,6 +1016,4 @@ export const DRAW_POOL: SpeciesDef[] = [
   shadowDragon,
   frostDragon,
   goldDragon,
-  /* wave 2: farm, arctic, jungle, desert, fantasy-light (roster-wave2.ts) */
-  ...WAVE2,
 ];

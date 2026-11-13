@@ -306,8 +306,6 @@ export interface DrawRarityOdds {
   key: Rarity;
   label: string;
   oddsPct: number;
-  /** How many different pets can drop inside this band (odds above are per band, not per pet). */
-  poolSize?: number;
 }
 
 export interface DrawState {
@@ -770,8 +768,7 @@ export function normalizeOdds(raw: Raw): DrawOdds {
     rarities: rarities.map((r) => ({
       key: (r.key as Rarity) ?? 'white',
       label: str(r.label, 'Common'),
-      oddsPct: num(r.oddsPct),
-      poolSize: r.poolSize == null ? undefined : num(r.poolSize)
+      oddsPct: num(r.oddsPct)
     })),
     pityThreshold: num(raw.pityThreshold, 10),
     pityRule: str(raw.pityRule, DEFAULT_ODDS.pityRule),
