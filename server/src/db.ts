@@ -12,6 +12,7 @@ import { ensureLoginTables, migrateLoginModel } from './household'
 import { seedDatabase } from './seed'
 import { ensureMarketplaceFull } from './marketplace'
 import { ensureDualReward, ensurePenaltyDayScope } from './rewardMode'
+import { ensureSpeciesWave2 } from './speciesWave2'
 import { runMonthlyResetIfNeeded } from './tz'
 
 const SRC_DIR = import.meta.dir
@@ -48,6 +49,8 @@ export function getDb(): Database {
   ensureDualReward(conn)
   ensurePenaltyDayScope(conn)
   ensureReminderTables(conn)
+  // 005: eight new draw-pool species (additive, idempotent).
+  ensureSpeciesWave2(conn)
   // Non-destructive, once: existing installs move to the invite login model (see household.ts).
   migrateLoginModel(conn)
   applyConfigFixes(conn)

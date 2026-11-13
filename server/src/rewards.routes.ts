@@ -919,6 +919,10 @@ export const rewardRoutes: Route[] = [
 
   route('GET', '/api/v1/draws/odds', (ctx) => {
     requireAuth(ctx)
+    const poolSizes: Record<string, number> = {}
+    for (const row of ctx.db
+      .query('SELECT rarity, COUNT(*) AS c FROM species WHERE is_drawable = 1 AND is_active = 1 GROUP BY rarity')
+      .all() as { rarity: string; c: number }[]) poolSizes[row.rarity] = row.c
     return jsonResponse(
       {
         rarities: [
@@ -926,7 +930,7 @@ export const rewardRoutes: Route[] = [
           { key: 'blue', label: 'Rare', oddsPct: 27 },
           { key: 'gold', label: 'Epic', oddsPct: 10 },
           { key: 'purple', label: 'Mythic', oddsPct: 3 },
-        ],
+        ].map((r) => ({ ...r, poolSize: poolSizes[r.key] ?? 0 })),
         pityThreshold: getConfigInt(ctx.db, 'draw.pity_threshold', 10),
         pityRule: 'A Rare or better is guaranteed within 10 draws.',
         disclosure: 'No real money. Odds are fixed and shown before you draw.',
