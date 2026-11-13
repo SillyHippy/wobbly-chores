@@ -64,9 +64,10 @@ describe('secret code entry keeps focus', () => {
     render(null, root);
   });
 
-  test('real CodeComposerSheet: 6 chars typed, same node focused after every key, no error while typing, no clear on failed submit', async () => {
+  test('real CodeComposerSheet: typing keeps focus, "500" is a legal code, no clear on failed submit', async () => {
     const root = document.createElement('div'); document.body.appendChild(root);
-    const props = () => ({ open: true, onClose: () => {}, onCreate: async () => null, onPrint: () => {}, pointsPerDollar: 100, rooms: [], roomsFallback: false, roomsError: null, onRetryRooms: () => {} });
+    const submitted: any[] = [];
+    const props = () => ({ open: true, onClose: () => {}, onCreate: async (draft: any) => { submitted.push(draft); return null; }, onPrint: () => {}, pointsPerDollar: 100, rooms: [], roomsFallback: false, roomsError: null, onRetryRooms: () => {} });
     render(h(CodeComposerSheet, props()), root);
     await sleep(80);
     const input = root.querySelector('[data-testid=code-input]') as HTMLInputElement;
@@ -86,12 +87,14 @@ describe('secret code entry keeps focus', () => {
       expect(root.querySelector('.wc-field__error')).toBeNull(); // no per-keystroke errors
     }
     expect(input.value).toBe('SPARK9');
-    // helper text with the 6-8 rule is visible
-    expect(root.querySelector('.wc-field__hint')?.textContent).toContain('6');
-    // failed submit (code too short) keeps the value and shows the error
-    input.value = 'AB';
+    // helper text states the freedom rule (any length up to 24), not an old 6-8 rule
+    expect(root.querySelector('.wc-field__hint')?.textContent).toContain('24');
+    // a short code like "500" is a legal slip: fill the hiding spot and it submits verbatim
+    input.value = '500';
     input.dispatchEvent(new (win as any).Event('input', { bubbles: true }));
     await sleep(60);
+    expect((root.querySelector('[data-testid=code-input]') as HTMLInputElement).value).toBe('500');
+    expect(root.querySelector('.wc-field__error')).toBeNull();
     const note = root.querySelector('input[maxlength="90"]') as HTMLInputElement;
     note.value = 'under the couch';
     note.dispatchEvent(new (win as any).Event('input', { bubbles: true }));
@@ -99,8 +102,9 @@ describe('secret code entry keeps focus', () => {
     const btn = Array.from(root.querySelectorAll('button')).find((b: any) => /Create/.test(b.textContent)) as HTMLButtonElement;
     btn.click();
     await sleep(90);
-    expect(root.querySelector('.wc-field__error')?.textContent).toContain('6');
-    expect((root.querySelector('[data-testid=code-input]') as HTMLInputElement).value).toBe('AB'); // never cleared
+    expect(submitted.at(-1)?.code).toBe('500');
+    expect((root.querySelector('[data-testid=code-input]') as HTMLInputElement).value).toBe('500'); // never cleared
+    expect((root.querySelector('[data-testid=code-input]') as HTMLInputElement).maxLength).toBe(24);
     render(null, root);
   });
 });

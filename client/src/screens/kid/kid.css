@@ -1905,6 +1905,32 @@
   50% { transform: translateY(-8px) rotate(3deg); }
 }
 
+.kc-code__field {
+  width: 100%;
+  max-width: 360px;
+  height: 64px;
+  border-radius: var(--kc-radius-md);
+  border: 2px solid var(--kc-border-strong);
+  background: var(--kc-surface);
+  color: var(--kc-text);
+  font-family: var(--kc-font-display);
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-align: center;
+  text-transform: uppercase;
+  padding: 0 var(--kc-space-3);
+  transition: border-color var(--kc-dur-fast) var(--kc-ease-out), box-shadow var(--kc-dur-fast) var(--kc-ease-out);
+}
+.kc-code__field:focus {
+  outline: none;
+  border-color: var(--kc-brand);
+  box-shadow: 0 0 0 4px var(--kc-brand-soft);
+}
+.kc-code__field.is-shake { animation: kc-shake 340ms var(--kc-ease-out); }
+.kc-code__field.is-locked { opacity: 0.5; }
+.kc-code__count { font-size: var(--kc-text-caption); color: var(--kc-text-subtle); margin-top: calc(-1 * var(--kc-space-2)); }
+
 .kc-code__cells {
   display: flex;
   gap: 6px;

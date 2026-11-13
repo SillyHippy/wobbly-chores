@@ -194,7 +194,7 @@ export function downloadCsv(filename: string, rows: Array<Record<string, unknown
   URL.revokeObjectURL(url);
 }
 
-/** Codes use the unambiguous alphabet — no O/0/I/1/L (SPEC §5, API §7). */
+/** Codes use a printable-safe alphabet when GENERATED — no O/0/I/1/L (SPEC §5, API §7). */
 export const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 export function generateSecretCode(words: string[] = ['CLEAN', 'SPARK', 'SHINE', 'FRESH', 'TIDY', 'SCRUB', 'GLOW', 'TREASURE']): string {
@@ -203,8 +203,12 @@ export function generateSecretCode(words: string[] = ['CLEAN', 'SPARK', 'SHINE',
   return `${word}${tail}`;
 }
 
+/**
+ * Joe item 7: a code the parent wrote on a slip is valid at any length, 1–24, letters or numbers.
+ * "500" and "X" are real codes. Nothing about the kid's typing is rejected up front.
+ */
 export function isValidCode(code: string): boolean {
-  return new RegExp(`^[${CODE_ALPHABET}]{6,8}$`).test(code.trim().toUpperCase());
+  return /^[A-Z0-9]{1,24}$/.test(code.trim().toUpperCase().replace(/\s+/g, ''));
 }
 
 export function ambiguousChars(code: string): string[] {

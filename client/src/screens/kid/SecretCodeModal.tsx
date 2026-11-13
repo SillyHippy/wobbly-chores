@@ -2,7 +2,7 @@
 // The paper slip in the dirty spot IS the proof. Codes are validated server-side
 // (never cached), and a valid code credits instantly with a celebration burst.
 
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import './kid.css';
 import { api, ApiError, errorMessage, isOffline, type CodeRedeemResult } from '../../lib/api';
 import { kidCopy, cn, formatNumber } from '../../lib/format';
@@ -10,10 +10,14 @@ import { playSound, primeAudio } from '../../lib/sound';
 import { useOnline } from '../../lib/use-kid-data';
 import { Button, ConfettiBurst, Glyph, Sheet } from './ui';
 
-/** Unambiguous alphabet: no O/0, I/1/L — a kid can't misread a handwritten slip. */
-const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'.split('');
-const MIN_LEN = 6;
-const MAX_LEN = 8;
+/**
+ * Joe item 7: the slip decides the code. Any letters or numbers, 1–24 characters — "500" and "X"
+ * are valid slips. The on-screen keypad carries the full A–Z + 0–9 set, and the field above it is a
+ * real text input so a phone keyboard (or a real one) can type anything.
+ */
+const KEYPAD = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.split('');
+const MIN_LEN = 1;
+const MAX_LEN = 24;
 
 export interface SecretCodeModalProps {
   open: boolean;
@@ -46,13 +50,14 @@ export function SecretCodeModal(props: SecretCodeModalProps) {
     fired.current = false;
   }, [open]);
 
-  const cells = useMemo(() => {
-    const chars = code.split('');
-    return Array.from({ length: MAX_LEN }, (_, i) => chars[i] ?? '');
-  }, [code]);
+  const canSubmit = !busy && online && !locked;
 
-  const activeIndex = Math.min(code.length, MAX_LEN - 1);
-  const canSubmit = code.length >= MIN_LEN && !busy && online && !locked;
+  /** Never validate per keystroke: strip junk, uppercase, cap at 24. That is all. */
+  const setFromInput = (raw: string) => {
+    setMessage(null);
+    setTone('info');
+    setCode(raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, MAX_LEN));
+  };
 
   const addChar = (ch: string) => {
     if (busy || locked) return;
@@ -77,12 +82,13 @@ export function SecretCodeModal(props: SecretCodeModalProps) {
         onClose();
         return;
       }
+      /* The visible field is a real input: let it own every character, or the kid gets doubles. */
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
       if (/^[a-zA-Z0-9]$/.test(e.key)) {
         const ch = e.key.toUpperCase();
-        if (ALPHABET.includes(ch)) {
-          e.preventDefault();
-          addChar(ch);
-        }
+        e.preventDefault();
+        addChar(ch);
       } else if (e.key === 'Backspace') {
         e.preventDefault();
         backspace();
@@ -98,7 +104,10 @@ export function SecretCodeModal(props: SecretCodeModalProps) {
   const submit = async () => {
     if (!canSubmit) {
       if (!online) setMessage('Codes need the internet — they check with the family server.');
-      else if (code.length < MIN_LEN) setMessage(`Type all ${MIN_LEN}+ letters from the slip.`);
+      return;
+    }
+    if (code.trim().length < MIN_LEN) {
+      setMessage('Type the letters from the slip first.');
       return;
     }
     setBusy(true);
@@ -155,7 +164,8 @@ export function SecretCodeModal(props: SecretCodeModalProps) {
         setTone('warn');
         setMessage(kidCopy(errorMessage(err)));
       }
-      setCode('');
+      /* NEVER clear the field on failure: a kid retyping a 20-char slip should fix one letter,
+         not start over. Joe item 7. */
     } finally {
       setBusy(false);
     }
@@ -225,19 +235,33 @@ export function SecretCodeModal(props: SecretCodeModalProps) {
         <div class="kc-code">
           <div class="kc-code__gift" aria-hidden="true">🎁</div>
           <p style={{ margin: 0, color: 'var(--kc-text-muted)', fontSize: 'var(--kc-text-label)' }}>
-            {online ? 'Type the letters from the slip. Capitals or not — it all works.' : 'Needs internet — codes check with the family server.'}
+            {online ? 'Type the code from the slip — letters or numbers, any length.' : 'Needs internet — codes check with the family server.'}
           </p>
 
-          <div
-            class={cn('kc-code__cells', shake && 'is-shake', locked && 'is-locked')}
-            aria-label={`Code: ${code.length} of ${MIN_LEN} to ${MAX_LEN} characters`}
-          >
-            {cells.map((ch, i) => (
-              <div key={i} class={cn('kc-code__cell', ch && 'is-filled', i === activeIndex && !locked && 'is-active')}>
-                {ch}
-              </div>
-            ))}
-          </div>
+          <input
+            class={cn('kc-code__field', shake && 'is-shake', locked && 'is-locked')}
+            data-testid="kid-code-input"
+            value={code}
+            maxLength={MAX_LEN}
+            inputMode="text"
+            autoCapitalize="characters"
+            autoCorrect="off"
+            autoComplete="off"
+            spellcheck={'false' as unknown as boolean}
+            placeholder="Type the code"
+            aria-label={`Secret code, ${code.length} of up to ${MAX_LEN} characters`}
+            disabled={busy || Boolean(locked)}
+            onInput={(event) => setFromInput((event.target as HTMLInputElement).value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                void submit();
+              }
+            }}
+          />
+          <span class="kc-code__count">
+            {code.length ? `${code.length} / ${MAX_LEN}` : 'Any letters or numbers — “500” counts too.'}
+          </span>
 
           {message && (
             <p class={cn('kc-code__msg', tone === 'good' && 'is-good', tone === 'warn' && 'is-warn')} role="status">
@@ -246,7 +270,7 @@ export function SecretCodeModal(props: SecretCodeModalProps) {
           )}
 
           <div class="kc-keypad" role="group" aria-label="Code letters">
-            {ALPHABET.map((ch) => (
+            {KEYPAD.map((ch) => (
               <button
                 key={ch}
                 type="button"

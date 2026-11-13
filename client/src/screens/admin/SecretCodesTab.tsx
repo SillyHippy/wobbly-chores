@@ -151,7 +151,7 @@ export function SecretCodesTab({ query }: { query: string }) {
   const createCode = useCallback(async (draft: CodeDraft) => {
     const code = draft.code.trim().toUpperCase();
     if (!isValidCode(code)) {
-      toast('That code is not printable-safe', { body: 'Use 6–8 characters, no O, 0, I, 1 or L.', tone: 'error' });
+      toast('That code is not printable', { body: 'Use 1–24 letters or numbers. “500” is fine.', tone: 'error' });
       return null;
     }
     if (!draft.cp && !draft.ep && !draft.sc && !draft.tickets) {
@@ -531,17 +531,15 @@ export function CodeComposerSheet({
   }, [rooms, draft.roomTag]);
   const [created, setCreated] = useState<SecretCode | null>(null);
   const [saving, setSaving] = useState(false);
-  /* Validate on SUBMIT only: the 6-8 rule is helper text while typing, errors appear after a failed submit
-     and the typed code is never cleared. */
+  /* Validate on SUBMIT only: the length rule is helper text while typing, errors appear after a failed submit
+     and the typed code is never cleared. Joe item 7: any length 1–24, letters or numbers. */
   const [submitted, setSubmitted] = useState(false);
 
   const update = <K extends keyof CodeDraft>(key: K, value: CodeDraft[K]) => setDraft((current) => ({ ...current, [key]: value }));
   const ambiguous = ambiguousChars(draft.code);
   const codeInvalid = !isValidCode(draft.code);
   const codeError = submitted && codeInvalid
-    ? ambiguous.length
-      ? `Remove ${ambiguous.join(', ')} — kids misread those.`
-      : '6–8 characters from A–Z and 2–9.'
+    ? 'Use 1–24 letters or numbers.'
     : null;
   const value = draft.cp + draft.ep + draft.sc;
   const canCreate = Boolean(draft.locationNote.trim() || draft.label.trim());
@@ -602,7 +600,7 @@ export function CodeComposerSheet({
             <span class="wc-slip__line">hide: {created.locationNote.slice(0, 22) || '____________'}</span>
           </div>
           <div class="wc-created__meta">
-            <p><strong>Write it exactly like this.</strong> The kid retypes it holding the slip at an angle — the alphabet avoids O, 0, I, 1 and L for that reason.</p>
+            <p><strong>Write it exactly like this.</strong> The kid retypes it holding the slip at an angle — capitals don't matter, but the letters do.</p>
             <KeyValue
               rows={[
                 { key: 'Hiding spot', value: created.locationNote || '—' },
@@ -617,12 +615,12 @@ export function CodeComposerSheet({
       ) : (
         <>
           <div class="wc-codegen">
-            <Field label="Code" hint="6–8 characters: letters A–Z (no O, I, L) and numbers 2–9." error={codeError}>
+            <Field label="Code" hint="Any length up to 24 — letters or numbers. “500” or “UNDER THE COUCH 7” both work." error={codeError}>
               <input
                 class="wc-input wc-codeinput wc-mono"
                 data-testid="code-input"
                 value={draft.code}
-                maxLength={8}
+                maxLength={24}
                 inputMode="text"
                 autoCapitalize="characters"
                 autoCorrect="off"
@@ -642,7 +640,12 @@ export function CodeComposerSheet({
               Shuffle
             </Btn>
           </div>
-          <p class="wc-fineprint">Alphabet: A–Z without O, I, L, plus 2–9. Example: <span class="wc-mono">CLEAN77</span> or <span class="wc-mono">SPARK9K</span>.</p>
+          <p class="wc-fineprint">
+            {draft.generate
+              ? 'Shuffle picks a printable-safe code: A–Z without O, I, L, plus 2–9.'
+              : 'Your own code is fine at any length — letters or numbers. Shuffle still generates a printable-safe one.'}
+            {ambiguous.length > 0 && <> Heads up: <span class="wc-mono">{ambiguous.join(', ')}</span> can be misread by a kid at an angle — still allowed.</>}
+          </p>
 
           <SectionLabel>Reward</SectionLabel>
           <div class="wc-grid wc-grid--3">
