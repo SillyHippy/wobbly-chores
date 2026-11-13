@@ -688,27 +688,38 @@ export function Sheet({
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
+  /* Keep the latest onClose in a ref. Callers pass inline arrows (new identity every render); if the effect
+     depended on onClose it re-ran on EVERY parent re-render (every keystroke) and its focus step stole focus
+     (it matched the header Close button first), dropping the mobile keyboard. The effect now runs once per open. */
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.stopPropagation();
-        onClose();
+        onCloseRef.current();
       }
     };
     document.addEventListener('keydown', onKey);
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    const focusTarget = panelRef.current?.querySelector<HTMLElement>(
-      'input:not([type="hidden"]), textarea, select, button.wc-btn--primary, button'
-    );
-    window.setTimeout(() => focusTarget?.focus(), 40);
+    const timer = window.setTimeout(() => {
+      const panel = panelRef.current;
+      if (!panel || panel.contains(document.activeElement)) return;
+      const target =
+        panel.querySelector<HTMLElement>('.wc-sheet__body input:not([type="hidden"]), .wc-sheet__body textarea, .wc-sheet__body select') ??
+        panel.querySelector<HTMLElement>('button.wc-btn--primary') ??
+        panel.querySelector<HTMLElement>('.wc-sheet__foot button');
+      target?.focus();
+    }, 40);
     return () => {
+      window.clearTimeout(timer);
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = previous;
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 

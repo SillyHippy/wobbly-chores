@@ -501,7 +501,7 @@ export function SecretCodesTab({ query }: { query: string }) {
 
 /* ----------------------------------------------------------------- composer */
 
-function CodeComposerSheet({
+export function CodeComposerSheet({
   open,
   onClose,
   onCreate,
@@ -531,21 +531,26 @@ function CodeComposerSheet({
   }, [rooms, draft.roomTag]);
   const [created, setCreated] = useState<SecretCode | null>(null);
   const [saving, setSaving] = useState(false);
+  /* Validate on SUBMIT only: the 6-8 rule is helper text while typing, errors appear after a failed submit
+     and the typed code is never cleared. */
+  const [submitted, setSubmitted] = useState(false);
 
   const update = <K extends keyof CodeDraft>(key: K, value: CodeDraft[K]) => setDraft((current) => ({ ...current, [key]: value }));
   const ambiguous = ambiguousChars(draft.code);
-  const codeError = !isValidCode(draft.code)
+  const codeInvalid = !isValidCode(draft.code);
+  const codeError = submitted && codeInvalid
     ? ambiguous.length
       ? `Remove ${ambiguous.join(', ')} — kids misread those.`
       : '6–8 characters from A–Z and 2–9.'
     : null;
   const value = draft.cp + draft.ep + draft.sc;
-  const canCreate = !codeError && Boolean(draft.locationNote.trim() || draft.label.trim());
+  const canCreate = Boolean(draft.locationNote.trim() || draft.label.trim());
 
   const reset = () => {
     setDraft(newDraft());
     setCreated(null);
     setSaving(false);
+    setSubmitted(false);
   };
 
   return (
@@ -570,6 +575,8 @@ function CodeComposerSheet({
               loading={saving}
               disabled={!canCreate}
               onClick={async () => {
+                setSubmitted(true);
+                if (codeInvalid) return;
                 setSaving(true);
                 const result = await onCreate(draft);
                 setSaving(false);
@@ -610,12 +617,17 @@ function CodeComposerSheet({
       ) : (
         <>
           <div class="wc-codegen">
-            <Field label="Code" hint="Editable. 6–8 characters, unambiguous alphabet only." error={codeError}>
+            <Field label="Code" hint="6–8 characters: letters A–Z (no O, I, L) and numbers 2–9." error={codeError}>
               <input
                 class="wc-input wc-codeinput wc-mono"
+                data-testid="code-input"
                 value={draft.code}
                 maxLength={8}
-                spellcheck={false}
+                inputMode="text"
+                autoCapitalize="characters"
+                autoCorrect="off"
+                autoComplete="off"
+                spellcheck={'false' as unknown as boolean}
                 onInput={(event) => {
                   const next = (event.target as HTMLInputElement).value.toUpperCase().replace(/[^A-Z0-9]/g, '');
                   setDraft((current) => ({ ...current, code: next, generate: false }));
