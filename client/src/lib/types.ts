@@ -125,6 +125,8 @@ export interface ChoreItem {
 }
 
 export interface MePayload {
+  /** Client-side stamp of when this snapshot was produced (fresh fetch, cache write or optimistic edit). Lets a screen tell a stale prop from fresh data. */
+  syncedAt?: number;
   user: UserSummary;
   balances: Balances;
   activePet: PetSummary | null;

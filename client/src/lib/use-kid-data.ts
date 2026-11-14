@@ -116,7 +116,9 @@ export function useMe(options: { enabled?: boolean } = {}): UseMe {
     if (!enabled) return;
     const cached = await readMe();
     if (cached && mounted.current) {
-      setMeState(cached.me);
+      // cachedAt is the truth stamp: the cached payload may be older than a
+      // screen's local edit, so it must never win a freshness race (item 13).
+      setMeState({ ...cached.me, syncedAt: cached.cachedAt });
       setStale(cached.stale);
       setLoading(false);
     }
@@ -168,12 +170,12 @@ export function useMe(options: { enabled?: boolean } = {}): UseMe {
       if (!prev) return prev;
       const next = updater(prev);
       void cacheMe(next);
-      return next;
+      return { ...next, syncedAt: Date.now() };
     });
   }, []);
 
   const setMe = useCallback((next: MePayload) => {
-    setMeState(next);
+    setMeState({ ...next, syncedAt: Date.now() });
     void cacheMe(next);
   }, []);
 

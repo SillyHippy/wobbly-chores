@@ -24,6 +24,7 @@ import {
 } from '../../lib/format';
 import { HOUSEHOLD_FALLBACK } from '../../lib/household';
 import { speciesEmoji, speciesName } from '../../lib/species';
+import { newestMe } from './home-me';
 import { perkLine, rewardModeOf } from '../../lib/rewardCopy';
 import { playSound, primeAudio } from '../../lib/sound';
 import type { MePayload, ParadePet, PetMood, PetSummary } from '../../lib/types';
@@ -90,7 +91,12 @@ export function HomeScreen(props: HomeScreenProps) {
   const outbox = useOutbox();
   const { toasts, push, dismiss } = useToasts();
   const [localMe, setLocalMe] = useState<MePayload | null>(null);
-  const me = localMe ?? props.me ?? hook.me;
+  /* Item 13 (equip→render sync): props.me is only a hand-me-down snapshot from App
+     (stamped when App last refreshed); it can predate a wear that happened in the
+     Closet. A candidate with a strictly newer `syncedAt` wins regardless of which
+     channel it arrived on, so a fresh hook payload (Dexie cache or /me refetch)
+     always beats a stale prop, while App's own optimistic bumps still flow in. */
+  const me = useMemo(() => newestMe(localMe, props.me, hook.me), [localMe, props.me, hook.me]);
 
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -131,7 +137,9 @@ export function HomeScreen(props: HomeScreenProps) {
   const todayChores = today.chores.slice(0, 6);
 
   const commit = (next: MePayload) => {
-    setLocalMe(next);
+    // syncedAt is set here (not by callers): this snapshot is newer than the
+    // stale prop App is still holding until onMeChange lands.
+    setLocalMe({ ...next, syncedAt: Date.now() });
     void cacheMe(next);
     props.onMeChange?.(next);
   };

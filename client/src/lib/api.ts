@@ -749,7 +749,8 @@ export function normalizeMe(raw: Raw): MePayload {
     localDay: str(raw.localDay ?? raw.today?.localDay, new Date().toISOString().slice(0, 10)),
     monthKey: str(raw.monthKey, new Date().toISOString().slice(0, 7)),
     pendingReviewCount: num(raw.pendingReviewCount ?? raw.today?.claimsPending),
-    aiEnabled: Boolean(raw.aiEnabled ?? true)
+    aiEnabled: Boolean(raw.aiEnabled ?? true),
+    syncedAt: Date.now()
   };
 }
 
