@@ -271,21 +271,21 @@ export function buildToy(a: ArtCtx, spec: ToySpec): CreatureLayers {
     const w = legW * (mirror === -1 ? 1 : 0.96);
     if (spec.legs === 'hoof') {
       return (
-        `<rect x="${f(x - w * 0.42)}" y="${f(legTop)}" width="${f(w * 0.84)}" height="${f(botY - legTop - 4)}" rx="${f(w * 0.34)}" fill="${legFill}" opacity=".96"/>` +
+        `<rect x="${f(x - w * 0.42)}" y="${f(legTop)}" width="${f(w * 0.84)}" height="${f(Math.max(2, botY - legTop - 4))}" rx="${f(w * 0.34)}" fill="${legFill}" opacity=".96"/>` +
         `<path d="M${f(x - w * 0.5)} ${f(botY - 8)} q0 8 ${f(w * 0.5)} 8 q${f(w * 0.5)} 0 ${f(w * 0.5)} -8 Z" fill="${shift(a.pal.ink, 0, 0, 6)}"/>` +
         `<ellipse cx="${f(x - w * 0.1)}" cy="${f(botY - 6)}" rx="${f(w * 0.14)}" ry="${f(2.4)}" fill="#FFF" opacity=".18"/>`
       );
     }
     if (spec.legs === 'webbed') {
       return (
-        `<rect x="${f(x - w * 0.34)}" y="${f(legTop)}" width="${f(w * 0.68)}" height="${f(botY - legTop - 6)}" rx="${f(w * 0.3)}" fill="${legFill}"/>` +
+        `<rect x="${f(x - w * 0.34)}" y="${f(legTop)}" width="${f(w * 0.68)}" height="${f(Math.max(2, botY - legTop - 6))}" rx="${f(w * 0.3)}" fill="${legFill}"/>` +
         `<path d="M${f(x - w * 0.72)} ${f(botY)} q${f(-2)} ${f(-9)} ${f(w * 0.5)} ${f(-8)} h${f(w * 0.44)} q${f(w * 0.5)} ${f(-1)} ${f(w * 0.5)} ${f(8)} q${f(-w * 0.5)} ${f(4)} ${f(-w * 0.72)} ${f(0)} q${f(-w * 0.2)} ${f(4)} ${f(-w * 0.72)} ${f(0)} Z" fill="url(#${k.uid}-accent)"/>` +
         `<path d="M${f(x - w * 0.4)} ${f(botY - 3)} h${f(w * 0.8)}" stroke="${k.ink}" stroke-width="1.1" opacity=".28" stroke-linecap="round"/>`
       );
     }
     // default feet: short leg + rounded paw
     return (
-      `<rect x="${f(x - w * 0.38)}" y="${f(legTop - bry * 0.1)}" width="${f(w * 0.76)}" height="${f(botY - legTop)}" rx="${f(w * 0.36)}" fill="url(#${k.uid}-accent)" opacity=".98"/>` +
+      `<rect x="${f(x - w * 0.38)}" y="${f(legTop - bry * 0.1)}" width="${f(w * 0.76)}" height="${f(Math.max(2, botY - legTop))}" rx="${f(w * 0.36)}" fill="url(#${k.uid}-accent)" opacity=".98"/>` +
       `<ellipse cx="${f(x)}" cy="${f(botY - 3)}" rx="${f(w * 0.66)}" ry="${f(w * 0.38)}" fill="url(#${k.uid}-accent)"/>` +
       `<ellipse cx="${f(x)}" cy="${f(botY - w * 0.42)}" rx="${f(w * 0.7)}" ry="${f(w * 0.48)}" fill="url(#${k.uid}-accent)"/>` +
       `<ellipse cx="${f(x - w * 0.16)}" cy="${f(botY - w * 0.72)}" rx="${f(w * 0.28)}" ry="${f(w * 0.13)}" fill="#FFF" opacity=".22"/>` +
