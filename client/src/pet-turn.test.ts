@@ -2,7 +2,9 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import {
   SNAP_MS,
+  TAP_SPIN_MS,
   clampYaw,
+  easeOutCubic,
   easeSnap,
   frontOpacity,
   snapYaw,
@@ -36,6 +38,25 @@ describe('turntable maths', () => {
     expect(stepYaw(135)).toBe(180);
     expect(stepYaw(-50)).toBe(-90);
     expect(stepYaw(200)).toBe(180); // 200 wraps to -160, rounds to -180, wraps to 180
+  });
+
+  test('tap-spin: ease-out-cubic sweeps a full 360 and lands back on the start (JOE-1)', () => {
+    expect(TAP_SPIN_MS).toBe(900);
+    // Start at a yaw the kid dragged to (wrapped form), tap, and sample the arc.
+    const from = clampYaw(37);
+    let landed = -1;
+    for (let i = 0; i <= 100; i++) {
+      const yaw = from + 360 * easeOutCubic(i / 100);
+      if (i === 0) expect(yaw).toBe(from); // tap starts where the pet is
+      if (i === 100) landed = yaw;
+    }
+    // 360° on from lands a full circle later — identical heading (397 ≡ 37).
+    expect(landed % 360).toBeCloseTo(from % 360, 6);
+    // The curve is fast early, gentle late (ease-out, not linear).
+    const quarter = from + 360 * easeOutCubic(0.25);
+    expect(quarter - from).toBeGreaterThan(90); // >90° in the first 25% of time
+    expect(easeOutCubic(0)).toBe(0);
+    expect(easeOutCubic(1)).toBe(1);
   });
 
   test('the front dissolves to the back across the 90s', () => {

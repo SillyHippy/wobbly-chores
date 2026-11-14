@@ -14,6 +14,14 @@
 
 export const YAW_PER_PX = 1.9; // 190px of drag = a full half turn
 export const SNAP_MS = 520;
+/** A bare tap on the knob or ring plays one full 360° turn over this long. */
+export const TAP_SPIN_MS = 900;
+
+/** Ease-out-cubic — fast start, gentle landing (the tap-spin curve). */
+export function easeOutCubic(t: number): number {
+  const x = Math.min(1, Math.max(0, t));
+  return 1 - Math.pow(1 - x, 3);
+}
 /** Below this the drag is a wobble, not a turn. */
 export const YAW_DEADZONE_PX = 3;
 

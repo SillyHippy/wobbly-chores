@@ -19,7 +19,7 @@
 import { useEffect, useRef } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { prefersReducedMotion } from './interaction';
-import { SNAP_MS, YAW_DEADZONE_PX, YAW_PER_PX, clampYaw, snapYaw, stepYaw, yawVars } from './spin';
+import { SNAP_MS, TAP_SPIN_MS, YAW_DEADZONE_PX, YAW_PER_PX, clampYaw, snapYaw, stepYaw, yawVars } from './spin';
 
 export interface TurntableProps {
   children?: ComponentChildren;
@@ -41,7 +41,7 @@ export function Turntable(props: TurntableProps) {
   const spin = useRef<HTMLDivElement>(null);
   const knob = useRef<HTMLDivElement>(null);
   const yaw = useRef(0);
-  const drag = useRef<{ id: number; x: number; yaw: number; moved: boolean } | null>(null);
+  const drag = useRef<{ id: number; x: number; y: number; yaw: number; moved: boolean } | null>(null);
   const raf = useRef(0);
 
   const apply = (next: number) => {
@@ -80,6 +80,29 @@ export function Turntable(props: TurntableProps) {
     raf.current = requestAnimationFrame(tick);
   };
 
+  /** One full 360° turn, ~900ms ease-out-cubic, ending exactly where it started. */
+  const spin360 = () => {
+    if (prefersReducedMotion()) {
+      // No animation: a tap still does something visible — one instant 90°
+      // step, the same unit the arrow keys use in reduced motion.
+      apply(stepYaw(yaw.current + 90));
+      return;
+    }
+    const from = yaw.current;
+    const t0 = performance.now();
+    cancelSnap();
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - t0) / TAP_SPIN_MS);
+      apply(from + 360 * (1 - Math.pow(1 - t, 3)));
+      if (t < 1) raf.current = requestAnimationFrame(tick);
+      else {
+        apply(from);
+        raf.current = 0;
+      }
+    };
+    raf.current = requestAnimationFrame(tick);
+  };
+
   const begin = (e: PointerEvent) => {
     if (props.disabled) return;
     const target = e.currentTarget as HTMLElement;
@@ -89,7 +112,7 @@ export function Turntable(props: TurntableProps) {
       /* older Safari: capture is best-effort */
     }
     cancelSnap();
-    drag.current = { id: e.pointerId, x: e.clientX, yaw: yaw.current, moved: false };
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw: yaw.current, moved: false };
   };
 
   const move = (e: PointerEvent) => {
@@ -111,6 +134,17 @@ export function Turntable(props: TurntableProps) {
       (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
     } catch {
       /* ignore */
+    }
+    /* A bare tap (JOE-1: "the knob does nothing when I tap it") is its own
+       gesture: under the drag deadzone and barely moved vertically too, so it
+       never confused the dragger. One full show-off spin, ending where the
+       subject was left. A real drag keeps its spring-back. */
+    if (!d.moved) {
+      const dy = Math.abs(e.clientY - d.y);
+      if (dy < YAW_DEADZONE_PX) {
+        spin360();
+        return;
+      }
     }
     snapBack();
   };
@@ -136,7 +170,8 @@ export function Turntable(props: TurntableProps) {
       apply(180);
     } else if (k === 'Enter' || k === ' ') {
       e.preventDefault();
-      snapBack();
+      // Enter/Space on the knob = a tap: the same show-off spin.
+      spin360();
     }
   };
 
