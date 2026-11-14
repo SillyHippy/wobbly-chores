@@ -3432,11 +3432,16 @@
   border: 0;
   background: none;
   cursor: pointer;
-  font-size: 22px;
   line-height: 1;
 }
 
 .kc-wr__item-btn svg { width: 100%; height: 100%; }
+
+/* Placed furniture = the tray emoji, sized off the shared cell var (WorldRoomBox). */
+.kc-wr__item-emoji {
+  font-size: max(22px, calc(var(--kc-wr-cell, 56px) * 0.6));
+  line-height: 1;
+}
 
 .kc-wr__store {
   position: absolute;

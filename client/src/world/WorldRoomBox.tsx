@@ -8,7 +8,10 @@
  *  - tapping a piece fires its reaction (nap / eat / spin / none) — a short
  *    kid-friendly animation, then the box returns to rest;
  *  - a small ✕ on a piece stores it back to the tray (DELETE placement) —
- *    ownership never reverts, only the placement goes away.
+ *    ownership never reverts, only the placement goes away;
+ *  - placed pieces render their emoji (trayEmoji.ts, shared with the tray):
+ *    furn_* art was never authored, so the old ShopItemArt house route always
+ *    fell back to HOUSES.house_default (fleet bug 2026-11-14).
  *
  * Stateless + offline-safe: the parent (Closet room pane) owns the world state
  * and the API calls; this component reports intent via callbacks.
@@ -23,7 +26,7 @@ import type {
 } from '../lib/worldTypes';
 import { footprint, roomCellPx } from './placement';
 import { themeFor } from './themes';
-import { ShopItemArt } from '../screens/kid/ShopItemArt';
+import { TRAY_EMOJI, TRAY_EMOJI_FALLBACK } from './trayEmoji';
 
 export interface WorldRoomBoxProps {
   room: WorldRoom;
@@ -37,26 +40,12 @@ export interface WorldRoomBoxProps {
   storingId?: string | null;
 }
 
-/** Emoji per artKey — the fallback when the outfit catalogue has no drawing. */
-const EMOJI: Record<string, string> = {
-  furn_bed: '🛏️',
-  furn_bowl: '🥣',
-  furn_rug: '🟣',
-  furn_lamp: '💡',
-  furn_plant: '🪴',
-  furn_toy_chest: '🧸',
-  furn_poster: '🖼️',
-  furn_window: '🪟',
-  furn_bookshelf: '📚',
-  furn_ball: '⚽'
-};
-
 /** What a tap says, per FurnitureItem.reaction (worldTypes.ts). */
-const REACTION: Record<FurnitureReaction, { emoji: string; label: string; anim: string }> = {
-  nap: { emoji: '💤', label: 'naps', anim: 'kc-wr-nap' },
-  eat: { emoji: '😋', label: 'snacks', anim: 'kc-wr-eat' },
-  spin: { emoji: '✨', label: 'spins', anim: 'kc-wr-spin' },
-  none: { emoji: '💗', label: 'likes it', anim: 'kc-wr-none' }
+const REACTION: Record<FurnitureReaction, { emoji: string; anim: string }> = {
+  nap: { emoji: '💤', anim: 'kc-wr-nap' },
+  eat: { emoji: '😋', anim: 'kc-wr-eat' },
+  spin: { emoji: '✨', anim: 'kc-wr-spin' },
+  none: { emoji: '💗', anim: 'kc-wr-none' }
 };
 
 export function WorldRoomBox(props: WorldRoomBoxProps) {
@@ -150,7 +139,8 @@ export function WorldRoomBox(props: WorldRoomBoxProps) {
           background: theme.floor,
           width: `${gridW}px`,
           gridTemplateColumns: `repeat(${grid.w}, ${cell}px)`,
-          gridTemplateRows: `repeat(${grid.h}, ${cell}px)`
+          gridTemplateRows: `repeat(${grid.h}, ${cell}px)`,
+          '--kc-wr-cell': `${cell}px`
         }}
         data-testid="world-room-grid"
       >
@@ -178,11 +168,7 @@ export function WorldRoomBox(props: WorldRoomBoxProps) {
                 aria-label={`${item?.name ?? p.itemSlug} — tap for fun`}
                 onClick={() => react(p.id, item?.reaction ?? 'none')}
               >
-                {item ? (
-                  <ShopItemArt slug={item.slug} svgKey={item.artKey} category="house" slot="room" size={56} />
-                ) : (
-                  <span aria-hidden="true">{EMOJI[p.itemSlug] ?? '📦'}</span>
-                )}
+                <span class="kc-wr__item-emoji" aria-hidden="true">{TRAY_EMOJI[p.itemSlug] ?? TRAY_EMOJI_FALLBACK}</span>
               </button>
               {isReacting && (
                 <span class="kc-wr__bubble" key={reacting.key} aria-hidden="true">

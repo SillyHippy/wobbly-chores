@@ -215,6 +215,18 @@ describe('WorldRoomBox render', () => {
     root.remove();
   });
 
+  test('placed furniture renders its tray emoji, not a house SVG fallback', async () => {
+    ({ render, h } = await import('preact'));
+    const root = win.document.createElement('div');
+    win.document.body.appendChild(root);
+    render(h(WorldRoomBox, { room: room(), placements: [place('p1', 'furn_ball', 0, 0)], catalog: CATALOG, grid: GRID }), root);
+    expect(root.querySelector('svg')).toBeNull(); // no furn_* art → never the house_default fallback
+    const btn = root.querySelector('[data-testid="placement-furn_ball"] .kc-wr__item-btn') as any;
+    expect(btn?.textContent).toContain('⚽');
+    expect(btn?.querySelector('.kc-wr__item-emoji')).not.toBeNull();
+    root.remove();
+  });
+
   test('no onStoreBack prop → no ✕ buttons', async () => {
     ({ render, h } = await import('preact'));
     const root = win.document.createElement('div');

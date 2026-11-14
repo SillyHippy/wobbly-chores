@@ -36,6 +36,7 @@ import type {
 import { firstFreeSpot, placementProblemCopy, validatePlacement } from './placement';
 import { themeFor } from './themes';
 import { WorldRoomBox } from './WorldRoomBox';
+import { TRAY_EMOJI } from './trayEmoji';
 
 const OFFLINE_COPY = 'Your room needs the internet. Try again in a bit.';
 
@@ -322,16 +323,3 @@ const BUYABLE_THEMES: { slug: string; name: string; price: number }[] = [
   { slug: 'house_spaceship', name: 'Spaceship Bay', price: 600 },
   { slug: 'house_gamer', name: 'Game Den', price: 500 }
 ];
-
-const TRAY_EMOJI: Record<string, string> = {
-  furn_bed: '🛏️',
-  furn_bowl: '🥣',
-  furn_rug: '🟣',
-  furn_lamp: '💡',
-  furn_plant: '🪴',
-  furn_toy_chest: '🧸',
-  furn_poster: '🖼️',
-  furn_window: '🪟',
-  furn_bookshelf: '📚',
-  furn_ball: '⚽'
-};
