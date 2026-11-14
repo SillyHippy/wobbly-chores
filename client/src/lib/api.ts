@@ -775,6 +775,10 @@ export function normalizePrize(raw: Raw): Prize {
     cashCents: (raw.cashCents ?? raw.cashValueCents) == null ? null : num(raw.cashCents ?? raw.cashValueCents),
     owned: Boolean(raw.owned),
     category: raw.category ?? null,
+    // Real art for a cosmetic row (item 3). Dropping these here made every hat fall back to 🎩.
+    svgKey: raw.svgKey ?? null,
+    slot: raw.slot ?? null,
+    colorHex: raw.colorHex ?? null,
     speciesId: raw.speciesId ?? undefined,
     speciesSlug: raw.speciesSlug ?? undefined,
     rarity: (raw.rarity as Rarity) ?? undefined,
