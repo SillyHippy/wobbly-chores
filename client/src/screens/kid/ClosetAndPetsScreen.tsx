@@ -16,6 +16,8 @@ import { whoaParticles, whoaPlan, type WhoaPlan } from '../../pet/whoa';
 import { speciesName } from '../../lib/species';
 import { getOutfit } from '../../pet/outfits';
 import { ShopItemArt } from './ShopItemArt';
+import { WobblyAvatar } from './WobblyAvatar';
+import { WorldRoomPane } from '../../world/WorldRoomPane';
 import { playSound, primeAudio } from '../../lib/sound';
 import type { MePayload, PetSummary } from '../../lib/types';
 import { useMe, useOnline, useToasts } from '../../lib/use-kid-data';
@@ -323,7 +325,7 @@ export function ClosetAndPetsScreen(props: ClosetAndPetsScreenProps) {
             </button>
           )}
           <div class="kc-topbar__title">
-            <h1>{target === 'avatar' ? 'Your wardrobe' : `${activePet?.name ?? 'Pet'}'s closet`}</h1>
+            <h1>{target === 'avatar' ? 'Your wardrobe' : target === 'room' ? 'Your rooms' : `${activePet?.name ?? 'Pet'}'s closet`}</h1>
             <p>{items.filter((i) => ownedOutfits.has(i.id)).length} of {catalog.length} pieces owned</p>
           </div>
           <div class="kc-topbar__right">
@@ -353,28 +355,29 @@ export function ClosetAndPetsScreen(props: ClosetAndPetsScreenProps) {
 
           {/* Preview */}
           <div class={cn('kc-closet-preview', whoa && 'is-whoa')} data-whoa-slot={whoa?.slot ?? undefined} data-testid="closet-preview">
-            {target === 'avatar' ? (
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', padding: '10px 0' }}>
-                <div
-                  style={{
-                    width: '150px',
-                    height: '150px',
-                    borderRadius: '50%',
-                    background: `radial-gradient(circle at 50% 40%, ${me?.user.accentColor ?? '#6C5CE7'}33, var(--kc-surface))`,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: '64px',
-                    border: '3px solid var(--kc-border)'
-                  }}
-                  aria-hidden="true"
-                >
-                  🧍
-                </div>
-                <strong style={{ fontFamily: 'var(--kc-font-ui)' }}>{me?.user.displayName ?? 'You'}</strong>
-                <span style={{ fontSize: 'var(--kc-text-micro)', color: 'var(--kc-text-subtle)' }}>Wobbly avatar · dress-up</span>
-              </div>
-            ) : (
+          {target === 'room' ? (
+            /* The Pocket-Love room box: world state, room switcher, grid, tray. */
+            <WorldRoomPane spendableCp={me?.balances.cpEarned ?? 0} onOpenStore={props.onOpenStore} />
+          ) : target === 'avatar' ? (
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', padding: '10px 0' }}>
+              {/* The real Wobbly avatar (av_wobbly.ts art), wearing me.avatarEquipped. */}
+              <WobblyAvatar
+                equipped={(me?.avatarEquipped ?? []).map((e) => ({
+                  slug: e.slug,
+                  svgKey: e.svgKey || undefined,
+                  slot: e.slot,
+                  colorHex: e.colorHex
+                }))}
+                color={me?.user.accentColor}
+                size={150}
+                ariaLabel={`${me?.user.displayName ?? 'Your'} Wobbly avatar`}
+              />
+              <strong style={{ fontFamily: 'var(--kc-font-ui)' }}>{me?.user.displayName ?? 'You'}</strong>
+              <span style={{ fontSize: 'var(--kc-text-micro)', color: 'var(--kc-text-subtle)' }}>
+                {me?.hasWobblyAvatar === false ? 'Wobbly avatar · set up in Home' : 'Wobbly avatar · dress-up'}
+              </span>
+            </div>
+          ) : (
               <div class="kc-preview-stage" style={{ position: 'relative' }}>
                 <PetView pet={activePet ? { ...activePet, equipped: previewEquipped } : null} size={190} />
                 {/* Item 13 — the beat. Sparkles come from the slot's own anchor (§5.5), never

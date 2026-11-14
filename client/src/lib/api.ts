@@ -878,7 +878,8 @@ function buildUrl(path: string, query?: RequestOptions['query']): string {
   return url.includes('?') ? `${url}&${qs}` : `${url}?${qs}`;
 }
 
-async function request<T>(method: string, path: string, opts: RequestOptions = {}): Promise<T> {
+/** Exported for the world API module (client/src/lib/world.ts) — same envelope/auth machinery. */
+export async function request<T>(method: string, path: string, opts: RequestOptions = {}): Promise<T> {
   const envelope = await requestEnvelope<T>(method, path, opts);
   return envelope.data;
 }

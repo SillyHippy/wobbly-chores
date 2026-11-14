@@ -3363,3 +3363,207 @@
   .kc-movein__hearts span { animation: none; opacity: 1; }
   .kc-movein__hearts { display: none; }
 }
+
+/* ==========================================================================
+   Pocket-Love room box (kc-wr) — client/src/world/WorldRoomBox.tsx.
+   6×6 themed grid + wall strip; furniture spans its footprint cells; tap
+   reactions (kc-wr-* keyframes); ✕ stores the piece back to the tray.
+   ========================================================================== */
+.kc-wr {
+  border-radius: var(--kc-radius-lg, 20px);
+  overflow: hidden;
+  border: 2px solid var(--kc-border, #F0DFCF);
+  background: var(--kc-surface, #FFFFFF);
+  box-shadow: var(--kc-shadow-2, 0 2px 4px rgba(36, 21, 51, 0.06), 0 8px 20px rgba(36, 21, 51, 0.08));
+}
+
+.kc-wr__wall {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  border-bottom: 2px solid var(--kc-border, #F0DFCF);
+}
+
+.kc-wr__decal { font-size: 18px; }
+
+.kc-wr__room-name {
+  font-family: var(--kc-font-ui, inherit);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.kc-wr__grid {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: 8px;
+}
+
+.kc-wr-cell {
+  min-height: 40px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.28);
+  box-shadow: inset 0 0 0 1px rgba(36, 21, 51, 0.05);
+}
+
+.kc-wr__item {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.75);
+  box-shadow: var(--kc-shadow-1, 0 1px 2px rgba(36, 21, 51, 0.06));
+}
+
+.kc-wr__item-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 2px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.kc-wr__item-btn svg { width: 100%; height: 100%; }
+
+.kc-wr__store {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid var(--kc-border, #F0DFCF);
+  background: var(--kc-surface, #FFFFFF);
+  color: var(--kc-text-subtle, #8B8B8B);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: var(--kc-shadow-1, 0 1px 2px rgba(36, 21, 51, 0.06));
+}
+
+.kc-wr__item.is-storing { opacity: 0.45; }
+/* 2 iterations only — the reaction-CSS guard forbids endless loops. */
+.kc-wr__item.is-storing .kc-wr__store { animation: kc-wr-spin 700ms linear 2; }
+
+.kc-wr__bubble {
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 18px;
+  pointer-events: none;
+  animation: kc-wr-pop 1100ms ease-out both;
+}
+
+.kc-wr-nap .kc-wr__item-btn { animation: kc-wr-nap 1100ms ease-in-out both; }
+.kc-wr-eat .kc-wr__item-btn { animation: kc-wr-eat 1100ms ease-in-out both; }
+.kc-wr-spin .kc-wr__item-btn { animation: kc-wr-spin 1100ms ease-in-out both; }
+.kc-wr-none .kc-wr__item-btn { animation: kc-wr-none 1100ms ease-in-out both; }
+
+@keyframes kc-wr-nap {
+  0%, 100% { transform: none; }
+  30%, 70% { transform: scale(0.94) rotate(-2deg); }
+}
+
+@keyframes kc-wr-eat {
+  0%, 100% { transform: none; }
+  25%, 65% { transform: translateY(2px) scale(1.05); }
+}
+
+@keyframes kc-wr-spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes kc-wr-none {
+  0%, 100% { transform: none; }
+  35% { transform: scale(1.12); }
+}
+
+@keyframes kc-wr-pop {
+  0% { opacity: 0; transform: translateX(-50%) scale(0.5); }
+  25% { opacity: 1; transform: translateX(-50%) scale(1.15); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(-50%) translateY(-8px) scale(1); }
+}
+
+/* Furniture tray under the room box. */
+.kc-wr-tray {
+  margin-top: 10px;
+}
+
+.kc-wr-tray__label {
+  margin: 0 0 6px;
+  font-family: var(--kc-font-ui, inherit);
+  font-size: var(--kc-text-caption, 12px);
+  font-weight: 800;
+  color: var(--kc-text-muted, #6B6B6B);
+}
+
+.kc-wr-tray__row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 2px 6px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.kc-wr-tray__item {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 76px;
+  padding: 8px 6px;
+  border-radius: 14px;
+  border: 2px solid var(--kc-border, #F0DFCF);
+  background: var(--kc-surface, #FFFFFF);
+  cursor: pointer;
+  font-family: var(--kc-font-ui, inherit);
+  box-shadow: var(--kc-shadow-1, 0 1px 2px rgba(36, 21, 51, 0.06));
+}
+
+.kc-wr-tray__item.is-placed { border-style: dashed; opacity: 0.7; }
+
+.kc-wr-tray__item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.kc-wr-tray__emoji { font-size: 22px; line-height: 1; }
+
+.kc-wr-tray__name {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--kc-text, #333);
+}
+
+.kc-wr-tray__price {
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--kc-sc-text, #7A5200);
+}
+
+.kc-wr-tray__price.is-locked { color: var(--kc-text-subtle, #8B8B8B); }
+
+@media (prefers-reduced-motion: reduce) {
+  .kc-wr-nap .kc-wr__item-btn,
+  .kc-wr-eat .kc-wr__item-btn,
+  .kc-wr-spin .kc-wr__item-btn,
+  .kc-wr-none .kc-wr__item-btn,
+  .kc-wr__bubble,
+  .kc-wr__item.is-storing .kc-wr__store { animation: none; }
+}
+
+/* Pane wrapper for the whole Room target (switcher + box + tray). */
+.kc-wr-pane { display: flex; flex-direction: column; gap: 10px; }
