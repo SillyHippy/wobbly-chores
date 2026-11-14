@@ -24,6 +24,7 @@ import {
 } from '../../lib/format';
 import { speciesEmoji, speciesName } from '../../lib/species';
 import { rewardModeOf, showsRealLife, storeSubtitle } from '../../lib/rewardCopy';
+import { readStoreTab, writeStoreTab } from '../../lib/store-tab';
 import { countText, SHOP_SECTIONS, sectionOf } from '../../lib/shopSections';
 import { playSound, primeAudio } from '../../lib/sound';
 import type { MePayload, Rarity } from '../../lib/types';
@@ -68,9 +69,20 @@ export function StoreAndGachaScreen(props: StoreAndGachaScreenProps) {
   const me = props.me ?? hook.me;
   const online = useOnline();
   const mode = rewardModeOf(me?.balances?.rewardMode);
-  const [tab, setTab] = useState<StoreTab>(() =>
-    props.initialTab && props.initialTab !== 'draw' ? props.initialTab : !props.autoDailyDraw && mode === 'external' ? 'real' : props.initialTab ?? 'draw'
-  );
+  const [tab, setTab] = useState<StoreTab>(() => {
+    // JOE-4: App unmounts us on every nav, so useState alone forgets the shelf.
+    // A remembered tab wins unless this visit explicitly asked for one
+    // (Home's Daily draw card deep-links to the Card Machine).
+    const remembered = readStoreTab(window.sessionStorage);
+    if (props.autoDailyDraw) return 'draw';
+    if (props.initialTab && props.initialTab !== 'draw') return props.initialTab;
+    if (remembered) return remembered;
+    return !props.autoDailyDraw && mode === 'external' ? 'real' : props.initialTab ?? 'draw';
+  });
+  const switchTab = (v: StoreTab) => {
+    setTab(v);
+    writeStoreTab(window.sessionStorage, v);
+  };
   const { toasts, push, dismiss } = useToasts();
 
   const balances = me?.balances;
@@ -109,7 +121,7 @@ export function StoreAndGachaScreen(props: StoreAndGachaScreenProps) {
             onChange={(v) => {
               primeAudio();
               playSound('tap');
-              setTab(v);
+              switchTab(v);
             }}
             options={[
               { value: 'draw', label: 'Card Machine', emoji: '🎴' },
@@ -132,7 +144,7 @@ export function StoreAndGachaScreen(props: StoreAndGachaScreenProps) {
               me={me}
               push={push}
               onRefresh={() => void hook.refresh()}
-              onOpenDraw={() => setTab('draw')}
+              onOpenDraw={() => switchTab('draw')}
             />
           )}
           {activeTab === 'real' && realLife && <RealTab me={me} push={push} onRefresh={() => void hook.refresh()} />}
