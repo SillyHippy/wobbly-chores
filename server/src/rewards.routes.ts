@@ -16,7 +16,8 @@ import {
   tierSnapshotForUser,
 } from './economy'
 import { ApiError, isoNow, jsonResponse, newId, requireString, safeJson, sha256Hex } from './http'
-import { activePet, getSpecies, hydratePet } from './pets'
+import { activePet, getPet, getSpecies, hydratePet, petDetail } from './pets'
+import { petEffectivePrice, petShelfItems } from './petStore'
 import { route, type Ctx, type Route } from './router'
 import { effectiveTier, tierByKey } from './tz'
 import { assertCashLimits, assertSkuLimit, attachToBatch } from './cash'
@@ -320,7 +321,10 @@ export const rewardRoutes: Route[] = [
       })
     }
     const label = requireString(ctx.body, 'label', { min: 1, max: 80 })
-    const rewards = ctx.body.rewards ?? ctx.body
+    // The admin composer (and the create response) call this block `awards`; older callers
+    // and the server tests use `rewards` or top-level cp/ep/sc. Accept all three — a parent
+    // who filled in a reward must never be told "give the code at least one reward".
+    const rewards = ctx.body.rewards ?? ctx.body.awards ?? ctx.body
     const cp = Number(rewards.cp ?? rewards.cpReward ?? 0)
     const ep = Number(rewards.ep ?? rewards.epReward ?? 0)
     const sc = Number(rewards.sc ?? rewards.scReward ?? 0)
@@ -428,6 +432,12 @@ export const rewardRoutes: Route[] = [
     return jsonResponse(
       {
         prizes: prizes.map((p) => prizeView(p, balances)),
+        // Every active species, buyable outright (see server/src/petStore.ts for the rule).
+        pets: petShelfItems(ctx.db, {
+          discountPct: balances.storeDiscountPct,
+          scBalance: balances.scBalance,
+          userId: auth.user.id,
+        }),
         outfits: outfits.map((o) => ({
           id: o.id,
           slug: o.slug,
@@ -542,7 +552,20 @@ export const rewardRoutes: Route[] = [
       ctx.db.query('SELECT i.outfit_id FROM inventory i JOIN outfits o ON o.id = i.outfit_id WHERE i.user_id = ? AND o.is_consumable = 0').all(auth.user.id) as any[]
     ).map((r) => r.outfit_id)
     const categories = new Map((ctx.db.query('SELECT id, category FROM outfits').all() as any[]).map((o) => [o.id, o.category]))
-    return jsonResponse(filtered.map((p) => ({ ...prizeView(p, balances), owned: !!p.outfit_id && ownedOutfitIds.includes(p.outfit_id), category: p.outfit_id ? categories.get(p.outfit_id) ?? null : null })), ctx.requestId, 200, {
+    /**
+     * Pets ride the same shelf response so the kid client needs no second call: `kind: 'pet'`
+     * rows, one per active species, filed under 'digital' — the client's sectionOf() puts them
+     * in "Pets & Eggs". Only the digital shelf has them; the real-life and cash shelves do not.
+     */
+    const pets =
+      !section || section === 'digital'
+        ? petShelfItems(ctx.db, {
+            discountPct: balances.storeDiscountPct,
+            scBalance: balances.scBalance,
+            userId: auth.user.id,
+          })
+        : []
+    return jsonResponse([...filtered.map((p) => ({ ...prizeView(p, balances), owned: !!p.outfit_id && ownedOutfitIds.includes(p.outfit_id), category: p.outfit_id ? categories.get(p.outfit_id) ?? null : null })), ...pets], ctx.requestId, 200, {
       scBalance: balances.scBalance,
       tier: balances.tier,
       discountPct: balances.storeDiscountPct,
@@ -626,6 +649,123 @@ export const rewardRoutes: Route[] = [
         pricePaid: price,
         /** Set when the bought item was a house: the active pet it was auto-worn on. */
         equippedPetId: houseEquippedOn,
+        balances: computeBalances(ctx.db, auth.user.id, ctx.localDay),
+      },
+      ctx.requestId,
+      201,
+    )
+  }),
+
+  /**
+   * POST /api/v1/store/buy-pet — buy a specific creature outright (Joe, 2026-11-14).
+   *
+   * Why this exists: pets could only arrive by starter adoption or an egg draw, and the draw
+   * is random. Joe is still testing the household and needs every species reachable on demand.
+   *
+   * WHO MAY BUY (the one gate this route bends, stated plainly):
+   *   - no pets yet -> the species must be `is_starter`. A first pet is a starter, exactly like
+   *     /pets/adopt; buying a mythic as pet #1 would skip the adoption ceremony.
+   *   - one pet or more -> any active, drawable species, WITHOUT `multi_pet_unlocked`. That
+   *     unlock (first pet reaches Adult) still governs adoption and duplicate egg draws; it is
+   *     deliberately not required to buy a pet with coins. Owned-pet count is the only bypass
+   *     condition, so this can never short-circuit a first pet.
+   *
+   * Price comes from `RARITY_PET_PRICE` via `petEffectivePrice` — the same function the shelf
+   * uses, so the card and the debit cannot disagree. The debit, the pet INSERT and the audit
+   * row all happen in ONE transaction (same pattern as the draw route): a failed debit rolls
+   * back the pet, and a crash mid-way leaves neither.
+   */
+  route('POST', '/api/v1/store/buy-pet', (ctx) => {
+    const auth = requireAuth(ctx)
+    const speciesId = requireString(ctx.body, 'speciesId', { min: 2, max: 64 })
+    const species = ctx.db.query('SELECT * FROM species WHERE id = ?').get(speciesId) as any | null
+    if (!species || species.is_active !== 1 || species.is_drawable !== 1) {
+      throw new ApiError(404, 'NOT_FOUND', 'That creature is not in the store.')
+    }
+
+    const owned = ctx.db.query('SELECT COUNT(*) AS c FROM pets WHERE owner_id = ?').get(auth.user.id) as { c: number }
+    if (owned.c === 0 && species.is_starter !== 1) {
+      throw new ApiError(422, 'VALIDATION_FAILED', 'Your first pet has to be one of the starter creatures.', {
+        reason: 'starter_required',
+      })
+    }
+
+    const name = ctx.body.name === undefined || ctx.body.name === null
+      ? String(species.display_name)
+      : requireString(ctx.body, 'name', { min: 1, max: 24 })
+
+    const balances = computeBalances(ctx.db, auth.user.id, ctx.localDay)
+    const price = petEffectivePrice(species.rarity, balances.storeDiscountPct)
+    if (balances.scBalance < price) {
+      throw new ApiError(409, 'INSUFFICIENT_SC', `That one costs ${price} 🪙 and you have ${balances.scBalance} 🪙.`, {
+        required: price,
+        balance: balances.scBalance,
+      })
+    }
+
+    const petId = newId('pet')
+    const now = isoNow()
+    const hasActive = !!activePet(ctx.db, auth.user.id)
+    let ledgerId = ''
+
+    const tx = ctx.db.transaction(() => {
+      ctx.db.query(
+        `INSERT INTO pets (id, owner_id, species_id, name, stage, growth_ep, hunger, mood, is_skeleton,
+                           last_care_at, last_chore_at, source, card_draw_id, is_active, hatched_at, created_at, updated_at)
+         VALUES (?, ?, ?, ?, 'baby', 0, 80, 'happy', 0, ?, NULL, 'store', NULL, ?, ?, ?, ?)`,
+      ).run(petId, auth.user.id, species.id, name, now, hasActive ? 0 : 1, now, now, now)
+
+      ledgerId = postLedger(ctx.db, {
+        userId: auth.user.id,
+        kind: 'store_purchase',
+        sc: -price,
+        localDay: ctx.localDay,
+        refType: 'pet',
+        refId: petId,
+        petId,
+        note: `Bought ${species.display_name}`,
+        createdBy: auth.user.id,
+      })
+
+      audit(ctx.db, {
+        actorId: auth.user.id,
+        actorRole: auth.user.role,
+        action: 'pet.buy',
+        entityType: 'pet',
+        entityId: petId,
+        after: {
+          petId,
+          speciesId: species.id,
+          speciesSlug: species.slug,
+          rarity: species.rarity,
+          listPrice: petEffectivePrice(species.rarity, 0),
+          pricePaid: price,
+          ledgerId,
+          isActive: !hasActive,
+        },
+        requestId: ctx.requestId,
+        localDay: ctx.localDay,
+        ip: ctx.ip,
+        userAgent: ctx.userAgent,
+      })
+    })
+    tx()
+
+    return jsonResponse(
+      {
+        pet: petDetail(ctx.db, getPet(ctx.db, petId)!, ctx.localDay),
+        species: {
+          id: species.id,
+          slug: species.slug,
+          name: species.display_name,
+          rarity: species.rarity,
+          family: species.family,
+          svgBodyKey: species.svg_body_key,
+          paletteKey: species.palette_key,
+        },
+        pricePaid: price,
+        ledgerId,
+        isActive: !hasActive,
         balances: computeBalances(ctx.db, auth.user.id, ctx.localDay),
       },
       ctx.requestId,

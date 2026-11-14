@@ -1,10 +1,13 @@
 // PetInteract - the interactive pet stage on Home.
 //  - tap: escalating reactions (bounce -> wiggle -> hop -> giggle -> calm), never one bounce forever
-//  - swipe / rub: stroke the pet sideways (or rub back and forth) for a happy purr + hearts
+//  - swipe / rub: stroke the pet sideways (or rub back and forth) for a happy purr + hearts,
+//    and the stroke itself throws little hearts that travel the way your finger is going
+//  - turn: drag the ring (or the ↻ knob) to spin the pet around; it springs back to face you
+//  - wander: while nothing is happening the pet trots a small loop around its room spot
 //  - care reactions: fed / snack / play each get their own mood reaction
 //  - Play: a free mini ball-throw (ball arcs out and back, pet hops when it returns)
 // Motion budget: every effect is a ONE-SHOT. Reduced motion is read at trigger time and swaps
-// movement for a short opacity-only badge.
+// movement for a short opacity-only badge, and kills the wander loop entirely.
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { playSound, primeAudio } from '../../lib/sound';
@@ -19,6 +22,8 @@ import {
   type CareKind,
   type TapStreak
 } from '../../pet/interaction';
+import { Turntable } from '../../pet/Turntable';
+import { wanderSpec, wanderVars } from '../../pet/spin';
 import { PetView } from './ui';
 
 export interface PetReactionTrigger {
@@ -42,6 +47,10 @@ export interface PetInteractProps {
 
 const ANIMS = ['bounce', 'wiggle', 'hop', 'giggle', 'calm', 'chomp', 'purr'];
 
+/** One heart every N px of travel — dense enough to follow, sparse enough not to spam. */
+const STROKE_STEP_PX = 46;
+const STROKE_MAX = 12;
+
 function Hearts(props: { count: number; still: boolean }) {
   return (
     <div class={props.still ? 'kc-pi-hearts is-still' : 'kc-pi-hearts'} aria-hidden="true" data-testid="pet-hearts">
@@ -52,9 +61,19 @@ function Hearts(props: { count: number; still: boolean }) {
   );
 }
 
+interface Stroke {
+  id: number;
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  still: boolean;
+}
+
 export function PetInteract(props: PetInteractProps) {
   const { pet, size = 232 } = props;
   const boxRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   const streak = useRef<TapStreak | null>(null);
   const rub = useRef(createRubDetector());
   const moved = useRef(false);
@@ -63,7 +82,10 @@ export function PetInteract(props: PetInteractProps) {
   const [hearts, setHearts] = useState<{ n: number; count: number; still: boolean } | null>(null);
   const [badge, setBadge] = useState<{ n: number; emoji: string } | null>(null);
   const [ball, setBall] = useState<{ n: number; still: boolean } | null>(null);
+  const [strokes, setStrokes] = useState<Stroke[]>([]);
   const seq = useRef(0);
+  const strokeSeq = useRef(0);
+  const strokeRun = useRef({ x: 0, y: 0, travel: 0, live: false });
 
   const later = (fn: () => void, ms: number) => {
     const id = window.setTimeout(fn, ms);
@@ -97,6 +119,18 @@ export function PetInteract(props: PetInteractProps) {
     later(() => setBadge((b) => (b && b.n === n ? null : b)), 1400);
   };
 
+  /** A heart born under the finger, thrown the way the finger is going. */
+  const spawnStroke = (x: number, y: number, dx: number, dy: number) => {
+    strokeSeq.current += 1;
+    const id = strokeSeq.current;
+    const still = prefersReducedMotion();
+    setStrokes((list) => {
+      const next = [...list, { id, x, y, dx, dy, still }];
+      return next.length > STROKE_MAX ? next.slice(next.length - STROKE_MAX) : next;
+    });
+    later(() => setStrokes((list) => list.filter((s) => s.id !== id)), 900);
+  };
+
   const handleTap = () => {
     if (moved.current) {
       moved.current = false;
@@ -114,13 +148,35 @@ export function PetInteract(props: PetInteractProps) {
   };
 
   const onPointerDown = (e: PointerEvent) => {
+    // The spin ring is a different gesture on a different surface — never both.
+    const t = e.target as HTMLElement | null;
+    if (t && t.closest && t.closest('.kc-tt__zone, .kc-tt__knob')) return;
     moved.current = false;
+    strokeRun.current = { x: e.clientX, y: e.clientY, travel: 0, live: true };
     rub.current.start(e.clientX, e.clientY, e.timeStamp || Date.now());
   };
+
   const onPointerMove = (e: PointerEvent) => {
     if (!(e.buttons || e.pointerType === 'touch')) return;
+    const run = strokeRun.current;
     const hit = rub.current.move(e.clientX, e.clientY, e.timeStamp || Date.now());
     if (rub.current.travel > 10) moved.current = true;
+
+    if (run.live) {
+      const dx = e.clientX - run.x;
+      const dy = e.clientY - run.y;
+      const dist = Math.hypot(dx, dy);
+      run.travel += dist;
+      if (run.travel >= STROKE_STEP_PX && !prefersReducedMotion()) {
+        run.travel = 0;
+        const rect = rootRef.current?.getBoundingClientRect();
+        const len = Math.hypot(dx, dy) || 1;
+        if (rect) spawnStroke(e.clientX - rect.left, e.clientY - rect.top, dx / len, dy / len);
+      }
+      run.x = e.clientX;
+      run.y = e.clientY;
+    }
+
     if (hit && Date.now() - lastRubAt.current > 1200) {
       lastRubAt.current = Date.now();
       primeAudio();
@@ -133,8 +189,10 @@ export function PetInteract(props: PetInteractProps) {
       props.onRub?.();
     }
   };
+
   const onPointerEnd = () => {
     rub.current.end();
+    strokeRun.current.live = false;
     // a stroke leaves moved=true until the trailing click is swallowed; clear it if no click follows
     later(() => { moved.current = false; }, 60);
   };
@@ -174,9 +232,14 @@ export function PetInteract(props: PetInteractProps) {
     props.onLine?.(c.line);
   }, [props.reaction?.n]);
 
+  // Where this pet is allowed to roam is a property of the room, not the pet.
+  const roam = wanderSpec(pet.houseSlug, pet.id ?? pet.name);
+  const reduced = prefersReducedMotion();
+
   return (
     <div
       class="kc-pi"
+      ref={rootRef}
       style={{ width: `${size}px`, height: `${size}px`, touchAction: 'pan-y' }}
       data-testid="pet-interact"
       onPointerDown={onPointerDown as any}
@@ -185,9 +248,39 @@ export function PetInteract(props: PetInteractProps) {
       onPointerCancel={onPointerEnd}
       onKeyDown={onKeyDown as any}
     >
-      <div class="kc-pi__pet" ref={boxRef}>
-        <PetView pet={pet} size={size} interactive onTap={handleTap} celebrate={Boolean(props.celebrate)} />
-      </div>
+      <Turntable
+        size={size}
+        testId="pet-rotate"
+        label={`Turn ${pet.name} around`}
+        className={reduced ? 'kc-tt--still' : undefined}
+      >
+        <div
+          class={reduced ? 'kc-pi__wander is-still' : 'kc-pi__wander'}
+          data-testid="pet-wander"
+          style={wanderVars(roam) as any}
+        >
+          <div class="kc-pi__pet" ref={boxRef}>
+            <PetView pet={pet} size={size} interactive onTap={handleTap} celebrate={Boolean(props.celebrate)} turnable />
+          </div>
+        </div>
+      </Turntable>
+
+      {strokes.map((s) => (
+        <span
+          key={s.id}
+          class={s.still ? 'kc-pi__stroke is-still' : 'kc-pi__stroke'}
+          aria-hidden="true"
+          style={{
+            left: `${s.x}px`,
+            top: `${s.y}px`,
+            '--kc-dx': `${Math.round(s.dx * 26)}px`,
+            '--kc-dy': `${Math.round(s.dy * 26)}px`,
+            '--kc-lean': `${Math.round(s.dx * 18)}deg`
+          } as any}
+        >
+          {'\u{1F49B}'}
+        </span>
+      ))}
       {hearts && <Hearts key={hearts.n} count={hearts.count} still={hearts.still} />}
       {badge && (
         <span key={badge.n} class="kc-pi__badge" aria-hidden="true" data-testid="pet-mood-badge">{badge.emoji}</span>

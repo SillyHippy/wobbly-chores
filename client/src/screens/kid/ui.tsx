@@ -275,6 +275,8 @@ export interface PetViewProps {
   onTap?: () => void;
   class?: string;
   celebrate?: boolean;
+  /** paint the rear view too, so <Turntable> can dissolve to it */
+  turnable?: boolean;
 }
 
 /**
@@ -283,7 +285,7 @@ export interface PetViewProps {
  * screen layer needing to know them.
  */
 export function PetView(props: PetViewProps) {
-  const { pet, size = 220, mood, interactive, onTap, class: klass, celebrate } = props;
+  const { pet, size = 220, mood, interactive, onTap, class: klass, celebrate, turnable } = props;
   const stageProps = useMemo(
     () =>
       ({
@@ -303,10 +305,11 @@ export function PetView(props: PetViewProps) {
         animate: !celebrate,
         celebrating: Boolean(celebrate),
         className: cn('kc-pet-art', klass),
+        turnable: Boolean(turnable),
         /* no onClick here: the wrapper div below owns the tap (it fired twice before) */
         onClick: undefined
       }) as Record<string, unknown>,
-    [pet, mood, size, interactive, onTap, klass, celebrate]
+    [pet, mood, size, interactive, onTap, klass, celebrate, turnable]
   );
 
   return (

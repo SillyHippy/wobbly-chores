@@ -41,8 +41,13 @@ export interface ShelfPrize {
  * From the server's own `kind` (and, for cosmetics, the outfit's `category`).
  * Unknown shapes go to 'fun' rather than vanishing: a prize the server sent is
  * always shown somewhere.
+ *
+ * `pet` is the direct-purchase shelf (server/src/petStore.ts): every active species,
+ * buyable outright. It belongs in 'Pets & Eggs' next to the egg counters — that is
+ * where a kid looks for a creature, and Joe asked to buy pets "in the store".
  */
 export function sectionOf(p: ShelfPrize): ShopSection {
+  if (p.kind === 'pet') return 'eggs';
   if (p.kind === 'cosmetic') {
     if (p.category === 'house') return 'houses';
     if (p.category === 'consumable') return 'food';
@@ -57,7 +62,13 @@ export function countText(n: number): string {
   return `${n} ${n === 1 ? 'item' : 'items'}`;
 }
 
-/** Section buckets for a server response, in presentation order, empty sections kept. */
+/** Section buckets for a server response, in presentation order, empty sections kept.
+ *
+ * `eggs` is deliberately absent: the screen renders that section itself (live draw
+ * counters + the direct-purchase pet cards), and including it here would render the
+ * counter block twice. Pet rows still belong to `eggs` via sectionOf — the screen reads
+ * them with `prizes.filter((p) => sectionOf(p) === 'eggs')`.
+ */
 export function bucketPrizes<T extends ShelfPrize>(prizes: T[]): Array<{ spec: ShopSectionSpec; items: T[] }> {
   return SHOP_SECTIONS.filter((s) => s.key !== 'eggs').map((spec) => ({
     spec,

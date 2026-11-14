@@ -257,7 +257,7 @@ CREATE TABLE pets (
   last_fed_at       TEXT,
   -- Acquisition
   source            TEXT    NOT NULL DEFAULT 'starter'
-                    CHECK (source IN ('starter','draw','duplicate','code','admin','bundle')),
+                    CHECK (source IN ('starter','draw','duplicate','code','admin','bundle','store')),
   card_draw_id      TEXT,                          -- soft ref to card_draws
   -- Housing / decor (Store Coins only)
   house_outfit_id   TEXT    REFERENCES outfits(id) ON DELETE SET NULL,

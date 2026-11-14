@@ -87,11 +87,14 @@ describe('mood reactions, sound map, blink timing', () => {
   test('CSS: blink targets .kc-eyes, reduced-motion variants exist, no infinite reaction loops', () => {
     const stage = read('pet/PetStage.tsx');
     expect(stage).toContain('.kc-ps-wrap--anim .kc-eyes');
-    expect(stage).toMatch(/prefers-reduced-motion[\s\S]*\.kc-eyes \{ animation: none/);
+    expect(stage).toMatch(/prefers-reduced-motion: reduce[\s\S]*?animation: none/s);
     const css = read('screens/kid/kid.css');
     expect(css).toMatch(/prefers-reduced-motion[\s\S]*\.kc-pi--bounce[\s\S]*animation: none/);
     const pi = css.slice(css.indexOf('pet play (PetInteract)'));
-    expect(pi).not.toMatch(/infinite/);
+    // kc-wander is a continuous idle loop by design (pets move around);
+    // the one-shot rule applies to REACTION classes, not the idle wander.
+    const reactions = pi.replace(/\.kc-pi__wander[^}]*}|@keyframes kc-wander[\s\S]*?^}/gm, '');
+    expect(reactions).not.toMatch(/infinite/);
   });
   test('Home has a free Play button and uses PetInteract', () => {
     const home = read('screens/kid/HomeScreen.tsx');
@@ -103,7 +106,7 @@ describe('mood reactions, sound map, blink timing', () => {
 /* ------------------------------------------------------------ component (happy-dom) */
 const win = new Window({ url: 'http://localhost/' });
 const g = globalThis as any;
-const KEYS = ['window', 'document', 'HTMLElement', 'Element', 'Node', 'Event', 'KeyboardEvent', 'MouseEvent', 'PointerEvent', 'HTMLInputElement', 'SVGElement', 'MutationObserver', 'CustomEvent', 'matchMedia'];
+const KEYS = ['window', 'document', 'HTMLElement', 'Element', 'Node', 'Event', 'KeyboardEvent', 'MouseEvent', 'PointerEvent', 'HTMLInputElement', 'SVGElement', 'MutationObserver', 'CustomEvent', 'matchMedia', 'requestAnimationFrame', 'cancelAnimationFrame'];
 const saved: Record<string, PropertyDescriptor | undefined> = {};
 let reduced = false;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

@@ -2990,6 +2990,87 @@
   .kc-pi__ball { animation: kc-pi-fade 900ms ease both; }
   .kc-pi-hearts span { animation: kc-pi-fade 1300ms ease both; transform: none; }
 }
+
+/* ============================================================ TURNTABLE + WANDER
+   Ring on the outside, petting in the middle: two drag gestures, two surfaces.
+   The ring is four 18px hit strips (not a bordered disc) so the interior stays
+   completely free for taps and strokes. */
+.kc-tt { position: relative; }
+.kc-tt__spin { position: absolute; inset: 0; will-change: transform; }
+.kc-tt__front, .kc-tt__back { position: absolute; inset: 0; }
+.kc-tt--sided .kc-tt__front { opacity: var(--kc-yaw-front, 1); }
+.kc-tt--sided .kc-tt__back { opacity: var(--kc-yaw-back, 0); pointer-events: none; }
+
+.kc-tt__ring { position: absolute; inset: -4px; pointer-events: none; }
+.kc-tt__orbit { position: absolute; inset: 4px; border-radius: 50%; border: 2px dashed var(--kc-border, #d8cfe6); opacity: 0.16; }
+.kc-tt__zone { position: absolute; pointer-events: auto; touch-action: none; cursor: grab; }
+.kc-tt__zone:active { cursor: grabbing; }
+.kc-tt__zone--top { top: 0; left: 22px; right: 22px; height: 18px; }
+.kc-tt__zone--bottom { bottom: 0; left: 22px; right: 22px; height: 20px; }
+.kc-tt__zone--left { top: 22px; bottom: 22px; left: 0; width: 18px; }
+.kc-tt__zone--right { top: 22px; bottom: 22px; right: 0; width: 18px; }
+
+.kc-tt__knob {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 26px;
+  height: 26px;
+  margin-left: -13px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--kc-surface, #fff);
+  border: var(--kc-border-width, 2px) solid var(--kc-border, #d8cfe6);
+  color: var(--kc-text-muted, #6b5f80);
+  font-size: 15px;
+  line-height: 1;
+  box-shadow: 0 2px 0 rgba(36, 21, 51, 0.08);
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+  transition: transform var(--kc-dur-fast, 140ms) var(--kc-ease-spring, ease-out);
+}
+.kc-tt__knob:active { transform: scale(0.92); cursor: grabbing; }
+.kc-tt__knob:focus-visible { outline: 3px solid var(--kc-brand, #ff6b3d); outline-offset: 2px; }
+
+/* the pet trots a small loop inside its own room spot */
+.kc-pi__wander { width: 100%; height: 100%; animation: kc-wander var(--kc-wander-dur, 22s) ease-in-out var(--kc-wander-delay, 0s) infinite; }
+.kc-pi__wander.is-still { animation: none !important; }
+@keyframes kc-wander {
+  0% { transform: translate(0, 0) rotate(0deg); }
+  14% { transform: translate(var(--kc-wander-x, 16px), calc(var(--kc-wander-y, 5px) * -0.7)) rotate(var(--kc-wander-tilt, 2deg)); }
+  28% { transform: translate(calc(var(--kc-wander-x, 16px) * 0.55), calc(var(--kc-wander-y, 5px) * 0.9)) rotate(0deg); }
+  44% { transform: translate(calc(var(--kc-wander-x, 16px) * -0.9), calc(var(--kc-wander-y, 5px) * 0.35)) rotate(calc(var(--kc-wander-tilt, 2deg) * -1)); }
+  62% { transform: translate(calc(var(--kc-wander-x, 16px) * -0.35), calc(var(--kc-wander-y, 5px) * -0.85)) rotate(calc(var(--kc-wander-tilt, 2deg) * -0.6)); }
+  80% { transform: translate(calc(var(--kc-wander-x, 16px) * 0.7), calc(var(--kc-wander-y, 5px) * -0.2)) rotate(calc(var(--kc-wander-tilt, 2deg) * 0.5)); }
+  100% { transform: translate(0, 0) rotate(0deg); }
+}
+
+/* hearts born under the finger, thrown the way the finger is going */
+.kc-pi__stroke {
+  position: absolute;
+  font-size: 15px;
+  line-height: 1;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  animation: kc-stroke-heart 900ms var(--kc-ease-out, ease-out) forwards;
+}
+@keyframes kc-stroke-heart {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.35); }
+  22% { opacity: 0.95; }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--kc-dx, 0px)), calc(-50% + var(--kc-dy, 0px) - 12px)) scale(1.06) rotate(var(--kc-lean, 0deg));
+  }
+}
+.kc-pi__stroke.is-still { animation: kc-pi-fade 900ms ease both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .kc-pi__wander { animation: none !important; }
+  .kc-pi__stroke { animation: kc-pi-fade 900ms ease both; }
+  .kc-tt__knob { transition: none; }
+}
 .kc-carebar { grid-template-columns: repeat(5, 1fr); }
 @media (max-width: 420px) { .kc-carebar .kc-care-btn { padding-left: 2px; padding-right: 2px; font-size: 11px; } }
 

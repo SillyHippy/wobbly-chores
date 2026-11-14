@@ -22,6 +22,7 @@ import {
 import { torso, feetPair, pawArms, headMass, rigEars, quadBody, noodleArms } from './builders';
 import { P, mkRig, earsAt } from './roster-kit';
 import type { SpeciesDef, ArtCtx } from './species-types';
+import { buildWobbly, WOBBLY_PALETTE, WOBBLY_RIG } from './wobbly';
 
 const n = (v: number): string => String(Math.round(v * 100) / 100);
 
@@ -535,95 +536,10 @@ const wobblyAvatar: SpeciesDef = {
   bodyClass: 'biped',
   defaultHouse: 'house_default',
   thumbScale: 0.92,
-  palette: P({
-    base: '#FFC93C',
-    shade: '#E8A81E',
-    light: '#FFE08A',
-    belly: '#FFD766',
-    accent: '#B87C10',
-    accent2: '#FF6B3D',
-    ink: '#2E1B10',
-    nose: '#E8A81E',
-    cheek: '#FF8FB8',
-    inner: '#FFE08A',
-  }),
-  base: {
-    species: 'wobbly-avatar',
-    stage: 'adult',
-    bodyClass: 'biped',
-    h: 176,
-    bodyW: 56,
-    head: { cx: 100, cy: 54, r: 30 },
-    eyes: [90, 50, 110, 50],
-    torso: { top: [100, 88], topW: 54, bottom: [100, 148], bottomW: 60 },
-    handL: [66, 130],
-    handR: [134, 130],
-    footL: [86, 178],
-    footR: [114, 178],
-    back: [100, 110],
-    aura: [100, 120],
-  },
-  build: (a: ArtCtx) => {
-    const r = a.rig.head.r;
-    const cy = a.rig.head.cy;
-    const top = a.rig.torso.top[1];
-    const bot = a.rig.torso.bottom[1];
-    const arm = noodleArms(a, { w: 7.5, fill: a.pal.base });
-    return {
-      tailBack: '',
-      bodyBase:
-        // noodle legs + round feet
-        `<g class="kc-limb kc-leg-l">` +
-        stroke(`M92 ${n(bot)} q-6 14 -6 24`, a.pal.base, 7) +
-        ell(84, 175, 10, 5.4, a.pal.shade) +
-        `</g>` +
-        `<g class="kc-limb kc-leg-r">` +
-        stroke(`M108 ${n(bot)} q6 14 6 24`, a.pal.base, 7) +
-        ell(116, 175, 10, 5.4, a.pal.shade) +
-        `</g>` +
-        // pear torso
-        pth(
-          `M${n(100 - a.rig.torso.topW / 2)} ${n(top)} q${n(a.rig.torso.topW / 2)} ${n(-8)} ${n(a.rig.torso.topW)} 0 q${n(6)} ${n((bot - top) * 0.5)} ${n(3)} ${n(bot - top)} q${n(-a.rig.torso.topW / 2)} ${n(10)} ${n(-a.rig.torso.topW - 6)} 0 q${n(-3)} ${n(-(bot - top) * 0.5)} ${n(3)} ${n(-(bot - top))} Z`,
-          a.pal.base
-        ),
-      bodyMarkings: ell(100, bot - 26, 14, 20, a.pal.light, 'opacity=".35"'),
-      legs: '',
-      bodyShading: underShade(100, (top + bot) / 2, a.rig.torso.topW / 2, (bot - top) / 2, a.pal.shade, 0.45) +
-        gloss(100, top + 14, a.rig.torso.topW / 2, (bot - top) / 2, '#FFFFFF', 0.3),
-      headBase:
-        circ(100, cy, r, a.pal.base) +
-        ell(100 - r * 0.34, cy - r * 0.42, r * 0.3, r * 0.18, a.pal.light, 'opacity=".55" transform="rotate(-20 100 54)"'),
-      ears:
-        // tiny hair tuft
-        pth(`M${n(100 - 4)} ${n(cy - r * 0.96)} q-2 -10 4 -12 q6 4 4 12 Z`, a.pal.accent) +
-        pth(`M${n(100 + 6)} ${n(cy - r * 0.92)} q6 -8 10 -4 q-2 6 -8 8 Z`, a.pal.accent),
-      muzzle:
-        ell(100, cy + r * 0.3, r * 0.1, r * 0.075, a.pal.nose, 'opacity=".55"'),
-      eyes:
-        `<g class="kc-eyes">` +
-        ell(90, cy - r * 0.1, r * 0.13, r * 0.15, '#FFFFFF') +
-        ell(110, cy - r * 0.1, r * 0.13, r * 0.15, '#FFFFFF') +
-        circ(90.5, cy - r * 0.06, r * 0.075, a.pal.ink) +
-        circ(110.5, cy - r * 0.06, r * 0.075, a.pal.ink) +
-        circ(91, cy - r * 0.12, r * 0.026, '#FFFFFF') +
-        circ(111, cy - r * 0.12, r * 0.026, '#FFFFFF') +
-        stroke(`M${n(90 - r * 0.16)} ${n(cy - r * 0.36)} q${n(r * 0.16)} ${n(-r * 0.12)} ${n(r * 0.32)} 0`, a.pal.ink, 2.2) +
-        stroke(`M${n(110 - r * 0.16)} ${n(cy - r * 0.36)} q${n(r * 0.16)} ${n(-r * 0.12)} ${n(r * 0.32)} 0`, a.pal.ink, 2.2) +
-        `</g>`,
-      mouth:
-        openMouth(100, cy + r * 0.36, r * 0.4, r * 0.24, a.pal.ink, '#FF7B96') +
-        blush(100 - r * 0.6, 100 + r * 0.6, cy + r * 0.24, r * 0.1, a.pal.cheek),
-      armFront:
-        arm.left +
-        arm.right +
-        circ(a.rig.handL[0], a.rig.handL[1], 8, a.pal.base) +
-        circ(a.rig.handR[0], a.rig.handR[1], 8, a.pal.base),
-      fx:
-        a.elite
-          ? `<g class="kc-fx-twinkle">${circ(58, 70, 2.4, '#FFF6D8')}${circ(144, 92, 2, '#FFF6D8')}</g>`
-          : '',
-    };
-  },
+  palette: WOBBLY_PALETTE,
+  base: WOBBLY_RIG,
+  hasBackView: true,
+  build: (a: ArtCtx) => buildWobbly(a, a.view === 'back' ? 'back' : 'front'),
 };
 
 export const MYTHICS: SpeciesDef[] = [

@@ -29,7 +29,9 @@ import { playSound, primeAudio } from '../../lib/sound';
 import type { MePayload, Rarity } from '../../lib/types';
 import { useMe, useOnline, useToasts } from '../../lib/use-kid-data';
 import { prefersReducedMotion } from '../../pet/interaction';
+import { PetStage } from '../../pet/PetStage';
 import { EggHatch } from './EggHatch';
+import { PetShopCard } from './PetShopCard';
 import {
   Button,
   Card,
@@ -213,9 +215,12 @@ function DrawTab(props: {
     playSound('whoosh');
     try {
       const res = await api.draw(use);
-      setResult(res);
+      /* The server ships the egg inside the roll (`draw.egg`); older payloads put it at the
+         top level. Normalise both so the hatch the server rolled is the one the kid sees. */
+      const egg = res.egg ?? res.draw.egg;
+      setResult(egg ? { ...res, egg } : res);
       if (res.balances?.scBalance != null) props.onBalance(res.balances.scBalance);
-      if (res.egg) {
+      if (egg) {
         /* The roll is already decided; the egg is the same draw. No reveal sound here —
            EggHatch plays the tier-scaled bite when the shell opens. */
         setPhase('hatching');
@@ -503,6 +508,22 @@ function ShopTab(props: {
     }
     setBusy(true);
     try {
+      /**
+       * Pets are the one shelf row that is not a redemption: the server inserts the pet and
+       * debits the coins in one transaction, and hands the creature back. Everything else
+       * goes through /store/redeem (a parent may have to fulfil it).
+       */
+      if (prize.kind === 'pet') {
+        const res = await api.buyPet(prize.speciesId ?? prize.slug);
+        props.push(`${prize.name} is yours! Look in the Closet to say hi.`, 'success');
+        playSound((prize.rarity === 'gold' || prize.rarity === 'purple') ? 'rare' : 'coin');
+        props.onRefresh();
+        setReloadTick((n) => n + 1);
+        setConfirmOpen(false);
+        setSelected(null);
+        void res;
+        return;
+      }
       const res = await api.redeemPrize(prize.id, `Bought ${prize.name}`);
       props.push(res.granted ? `${prize.name} is yours — go wear it!` : 'Request sent! A grown-up will hand it over.', 'success');
       playSound(res.granted ? 'coin' : 'approve');
@@ -602,6 +623,20 @@ function ShopTab(props: {
                       Open the Card Machine
                     </Button>
                   </div>
+
+                  {/* Every species, buyable outright. An egg is a surprise; this is a choice. */}
+                  {items.length > 0 && (
+                    <>
+                      <p class="kc-shop-section__sub" data-testid="shop-pet-blurb">
+                        Rather pick your own? Every creature in the family is here. Tap one to buy it.
+                      </p>
+                      <div class="kc-prize-grid kc-pet-grid" data-testid="shop-pet-grid">
+                        {items.map((p) => (
+                          <PetShopCard key={p.id} prize={p} balance={balances?.scBalance ?? 0} onPick={choose} />
+                        ))}
+                      </div>
+                    </>
+                  )}
                 </section>
               );
             }
@@ -644,15 +679,19 @@ function ShopTab(props: {
           <div class="kc-row" style={{ gap: '8px' }}>
             <Button variant="ghost" size="md" onClick={() => setConfirmOpen(false)}>Not now</Button>
             <Button full size="md" onClick={() => selected && void buy(selected)} loading={busy}>
-              Buy · {formatNumber(selected?.priceSc ?? 0)} 🪙
+              Buy · {formatNumber(selected?.effectivePriceSc ?? selected?.priceSc ?? 0)} 🪙
             </Button>
           </div>
         }
       >
         <div class="kc-closet-preview">
-          <span style={{ fontSize: '64px' }} aria-hidden="true">{selected?.emoji}</span>
+          {selected?.kind === 'pet' ? (
+            <PetStage speciesSlug={selected.speciesSlug ?? selected.slug} stage="baby" size={132} petId={`confirm-${selected.speciesSlug ?? selected.slug}`} />
+          ) : (
+            <span style={{ fontSize: '64px' }} aria-hidden="true">{selected?.emoji}</span>
+          )}
           <p style={{ margin: 0, color: 'var(--kc-text-muted)', fontSize: 'var(--kc-text-label)' }}>
-            Ready to wear it?
+            {selected?.kind === 'pet' ? 'Take this one home? It moves in with your other pets.' : 'Ready to wear it?'}
           </p>
           <span class="kc-pill kc-pill--sc">You have {formatNumber(balances?.scBalance ?? 0)} 🪙</span>
         </div>

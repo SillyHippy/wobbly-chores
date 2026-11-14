@@ -1,0 +1,48 @@
+/* ==========================================================================
+   pet-shop.css — the buyable-pet cards inside the Shop's "Pets & Eggs" shelf.
+
+   Kept in its own file (imported by PetShopCard.tsx) so the pet-shelf work
+   never edits the shared kid.css, which another lane is rewriting. Every rule
+   is namespaced `.kc-pet-*` / `.kc-shop-section__sub` and depends only on the
+   existing tokens.
+   ========================================================================== */
+
+.kc-shop-section__sub {
+  margin: 4px 0 0;
+  font-size: var(--kc-text-caption);
+  font-weight: 700;
+  color: var(--kc-text-subtle);
+}
+
+.kc-pet-grid { margin-top: 2px; }
+
+.kc-pet-card {
+  align-items: center;
+  text-align: center;
+  gap: 2px;
+}
+
+.kc-pet-card__art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 86px;
+}
+.kc-pet-card__art .kc-ps { width: 86px; height: 86px; }
+
+/* Can't afford it yet: dimmed art, price stays readable — never a lock, never a lie. */
+.kc-pet-card.is-poor .kc-pet-card__art { opacity: 0.72; filter: saturate(0.75); }
+
+.kc-pet-card__rarity {
+  font-size: var(--kc-text-micro);
+  font-weight: 800;
+  letter-spacing: var(--kc-tracking-caps);
+  text-transform: uppercase;
+  color: var(--kc-text-subtle);
+}
+.kc-pet-card__rarity--blue { color: #2f6fd0; }
+.kc-pet-card__rarity--gold { color: #a9821f; }
+.kc-pet-card__rarity--purple { color: #6C5CE7; }
+
+.kc-pet-card__owned { font-size: var(--kc-text-micro); color: var(--kc-text-muted); }

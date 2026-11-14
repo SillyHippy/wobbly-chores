@@ -139,7 +139,11 @@ describe('marketplace fullness migration', () => {
   test('the shelf (GET /store/prizes) lists every cosmetic exactly once, with the cash rate in meta', async () => {
     const r = await api('/api/v1/store/prizes?section=digital', { token: tok.tristan })
     expect(r.status).toBe(200)
-    expect(r.json.data.length).toBe(40)
+    // 2026-11-14: the digital shelf also carries one buyable row per active species (kind 'pet'),
+    // so the prize count is stated without them and the pet count is checked on its own.
+    const nonPet = (r.json.data as any[]).filter((p) => p.kind !== 'pet')
+    expect(nonPet.length).toBe(40)
+    expect((r.json.data as any[]).filter((p) => p.kind === 'pet').length).toBe(36)
     const slugs = r.json.data.map((p: any) => p.slug)
     expect(new Set(slugs).size).toBe(slugs.length)
     expect(r.json.meta.pointsPerDollar).toBe(100)

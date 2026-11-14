@@ -5,12 +5,18 @@
    Composing a string (rather than a deep component tree) is deliberate: it is
    memoised per loadout hash, keeps a parade row under the DOM budget, and lets
    the exact same markup be used for the stage, a thumbnail, or an export.
+
+   Every piece is wrapped in `<g class="kc-depth" style="--kc-depth:N">`. The N
+   is a fake Z: the turntable shifts each layer sideways in proportion to it,
+   which is what gives the 2.5D spin its parallax (nearer parts travel further
+   than the body, the far arm travels the other way relative to the head).
    ========================================================================== */
 
 import type { PetMood, PetStage } from '../lib/types';
 import { buildCreature, getSpecies, renderCreatureLayers, type CreatureOptions } from './creatures';
 import { GROUND_Y } from './rig';
 import { getHouse, renderOutfits, type LoadoutItem } from './outfits';
+import { contactShadow, uidOf } from './material';
 
 export interface ComposeOptions extends CreatureOptions {
   speciesSlug?: string;
@@ -22,6 +28,8 @@ export interface ComposeOptions extends CreatureOptions {
   rigClass?: string;
   /** skip the outer <svg> and return just the inner groups */
   inner?: boolean;
+  /** paint the creature from behind (only species with `hasBackView`) */
+  view?: 'front' | 'back';
 }
 
 export interface ComposedPet {
@@ -29,6 +37,8 @@ export interface ComposedPet {
   inner: string;
   label: string;
   speciesSlug: string;
+  /** true when this species can be turned to show a real back */
+  hasBackView: boolean;
 }
 
 function zzz(mood: PetMood): string {
@@ -66,54 +76,110 @@ function eliteStars(rig: { bodyW: number }): string {
   );
 }
 
+/** Fake-Z per paint slot. Drives turntable parallax only; nothing depends on it for layout. */
+const DEPTH = {
+  auraBack: 0.4,
+  back: 0.55,
+  tailBack: 0.6,
+  bodyBase: 1,
+  bodyMarkings: 1,
+  bodyOutfit: 1,
+  legs: 0.9,
+  feet: 0.95,
+  bodyShading: 1,
+  headBase: 1.2,
+  ears: 1.24,
+  muzzle: 1.32,
+  eyes: 1.34,
+  mouth: 1.38,
+  eyewear: 1.34,
+  face: 1.3,
+  hat: 1.24,
+  armFront: 1.48,
+  held: 1.52,
+  auraFront: 1.06,
+  fx: 1.44,
+} as const;
+
+/**
+ * Which puppet joint a paint slot belongs to. The joint groups are animated by
+ * CSS only (breathe / head-bob / ear-sway), so an outfit inherits the motion of
+ * the body part it is worn on without any per-item animation code.
+ */
+function jointClass(z: number): string {
+  if (z >= 86 && z <= 89) return 'kc-j-arm';
+  if (z >= 70 && z <= 84) return 'kc-j-head';
+  if (z >= 40 && z <= 68) return 'kc-j-body';
+  return '';
+}
+
 export function composePet(opts: ComposeOptions = {}): ComposedPet {
   const slug = opts.speciesSlug ?? 'capybara';
   const species = getSpecies(slug);
-  const built = buildCreature(slug, opts);
+  const view = opts.view === 'back' && species.hasBackView ? 'back' : 'front';
+  const built = buildCreature(slug, { ...opts, view });
   const rig = built.rig;
-  const outfits = renderOutfits(rig, opts.equipped ?? []);
+  // A face on the back of the head is the one thing that breaks the illusion,
+  // so glasses/masks are dropped from the back pass.
+  const equipped = (opts.equipped ?? []).filter(
+    (i) => view === 'front' || (i.slot !== 'eyewear' && i.slot !== 'face')
+  );
+  const outfits = renderOutfits(rig, equipped);
   const stage: PetStage = opts.stage ?? 'adult';
   const mood: PetMood = opts.mood ?? 'idle';
 
-  const pieces: { z: number; svg: string }[] = [];
+  const pieces: { z: number; depth: number; svg: string }[] = [];
 
   // creature layers carry their own z inside renderCreatureLayers; rebuild the
   // list here so outfits can interleave with body parts rather than stacking.
   const l = built.layers;
-  const add = (z: number, svg?: string): void => {
-    if (svg) pieces.push({ z, svg });
+  const add = (z: number, depth: number, svg?: string): void => {
+    if (svg) pieces.push({ z, depth, svg });
   };
-  add(12, stage === 'elite' ? eliteRing(rig) : '');
-  add(20, outfits.auraBack);
-  add(30, outfits.back);
-  add(40, l.tailBack);
-  add(50, l.bodyBase);
-  add(54, l.bodyMarkings);
-  add(58, outfits.body);
-  add(65, l.legs);
-  add(66, outfits.feet);
-  add(68, l.bodyShading);
-  add(70, l.headBase);
-  add(72, l.ears);
-  add(74, l.muzzle);
-  add(76, l.eyes);
-  add(78, l.mouth);
-  add(80, outfits.eyewear);
-  add(82, outfits.face);
-  add(84, outfits.hat);
-  add(86, l.armFront);
-  add(88, outfits.held);
-  add(90, outfits.auraFront);
-  add(92, l.fx);
-  add(93, stage === 'elite' ? eliteStars(rig) : '');
-  add(94, zzz(mood));
+  add(12, 0.35, stage === 'elite' ? eliteRing(rig) : '');
+  add(20, DEPTH.auraBack, outfits.auraBack);
+  add(30, DEPTH.back, outfits.back);
+  add(40, DEPTH.tailBack, l.tailBack);
+  add(50, DEPTH.bodyBase, l.bodyBase);
+  add(54, DEPTH.bodyMarkings, l.bodyMarkings);
+  add(58, DEPTH.bodyOutfit, outfits.body);
+  add(65, DEPTH.legs, l.legs);
+  add(66, DEPTH.feet, outfits.feet);
+  add(68, DEPTH.bodyShading, l.bodyShading);
+  add(70, DEPTH.headBase, l.headBase);
+  add(72, DEPTH.ears, l.ears);
+  add(74, DEPTH.muzzle, l.muzzle);
+  add(76, DEPTH.eyes, l.eyes);
+  add(78, DEPTH.mouth, l.mouth);
+  add(80, DEPTH.eyewear, outfits.eyewear);
+  add(82, DEPTH.face, outfits.face);
+  add(84, DEPTH.hat, outfits.hat);
+  add(86, DEPTH.armFront, l.armFront);
+  add(88, DEPTH.held, outfits.held);
+  add(90, DEPTH.auraFront, outfits.auraFront);
+  add(92, DEPTH.fx, l.fx);
+  add(93, 1.5, stage === 'elite' ? eliteStars(rig) : '');
+  add(94, 1.5, zzz(mood));
 
   pieces.sort((a, b) => a.z - b.z);
+
+  // Toy Render pets ship their own <defs> (ramps + blur filters). They come
+  // first so the contact shadow and every layer can reference them.
+  const toyDefs = l.defs ?? '';
+  const uid = uidOf(opts.uid ?? slug);
 
   const shadow =
     opts.shadow === false
       ? ''
-      : `<ellipse class="kc-pet-shadow" cx="100" cy="182" rx="${Math.round(Math.max(26, rig.bodyW * 0.5))}" ry="7" fill="#241533" opacity=".22"/>`;
+      : toyDefs
+        ? contactShadow(
+            { b2: `url(#${uid}-b2)`, b5: `url(#${uid}-b5)`, b8: `url(#${uid}-b8)` },
+            100,
+            GROUND_Y + 3,
+            Math.max(30, rig.bodyW * 0.52),
+            { opacity: 0.34, sway: 'kc-shadow-sway' }
+          )
+        : `<ellipse class="kc-pet-shadow" cx="100" cy="182" rx="${Math.round(Math.max(26, rig.bodyW * 0.5))}" ry="7" fill="#241533" opacity=".22"/>`;
 
   const house =
     opts.showHouse === false
@@ -125,22 +191,30 @@ export function composePet(opts: ComposeOptions = {}): ComposedPet {
     `kc-stage-${stage}`,
     `kc-mood-${mood}`,
     built.skeleton ? 'is-skeleton' : '',
+    view === 'back' ? 'kc-view-back' : '',
     opts.rigClass ?? '',
   ]
     .filter(Boolean)
     .join(' ');
 
   const inner =
+    toyDefs +
     house +
     shadow +
-    `<g class="${classes}" data-species="${species.slug}" data-stage="${stage}" data-mood="${mood}">` +
+    `<g class="${classes}" data-species="${species.slug}" data-stage="${stage}" data-mood="${mood}" data-view="${view}">` +
     `<g class="kc-pet-anchor">` +
-    pieces.map((p) => p.svg).join('') +
+    pieces
+      .map((p) => {
+        const joint = jointClass(p.z);
+        const body = joint ? `<g class="${joint}">${p.svg}</g>` : p.svg;
+        return `<g class="kc-depth" style="--kc-depth:${p.depth}" data-z="${p.z}">${body}</g>`;
+      })
+      .join('') +
     `</g></g>`;
 
   const label = `${species.name} the ${species.family === 'avatar' ? 'Wobbly' : species.name}`;
 
-  if (opts.inner) return { svg: inner, inner, label, speciesSlug: species.slug };
+  if (opts.inner) return { svg: inner, inner, label, speciesSlug: species.slug, hasBackView: species.hasBackView === true };
 
   const svg =
     `<svg class="kc-pet-svg" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" ` +
@@ -148,7 +222,7 @@ export function composePet(opts: ComposeOptions = {}): ComposedPet {
     inner +
     `</svg>`;
 
-  return { svg, inner, label, speciesSlug: species.slug };
+  return { svg, inner, label, speciesSlug: species.slug, hasBackView: species.hasBackView === true };
 }
 
 /** Convenience for cards and the starter picker. */

@@ -12,6 +12,8 @@ export type Family = 'starter' | 'draw' | 'mythic' | 'avatar';
 
 /** Painter's layers. Keys map 1:1 onto the z-order in OUTFIT-LAYER-SYSTEM §5. */
 export interface CreatureLayers {
+  /** per-instance <defs> (gradients + blur filters) — compose renders these first */
+  defs?: string;
   tailBack?: string;
   bodyBase: string;
   bodyMarkings?: string;
@@ -40,6 +42,12 @@ export interface ArtCtx {
   skeleton: boolean;
   /** unique id prefix so gradient ids never collide across a parade */
   uid: string;
+  /**
+   * Which side of the creature we are painting. Only species that declare
+   * `hasBackView` are ever asked for 'back'; everyone else is always 'front'.
+   * The turntable cross-fades the two so a drag can show the real 180.
+   */
+  view?: 'front' | 'back';
 }
 
 export interface SpeciesDef {
@@ -60,4 +68,6 @@ export interface SpeciesDef {
   thumbScale?: number;
   /** true when the art is always bone (skele-t-rex) */
   alwaysSkeletal?: boolean;
+  /** true when `build` honours ctx.view === 'back' (the turntable can turn it) */
+  hasBackView?: boolean;
 }

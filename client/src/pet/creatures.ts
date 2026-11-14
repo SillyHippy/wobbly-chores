@@ -11,6 +11,8 @@ import { rigForStage, STAGE_SHAPE, type RigManifest } from './rig';
 import { STARTERS } from './roster-starters';
 import { DRAW_POOL } from './roster-draw';
 import { MYTHICS, AVATARS } from './roster-mythic';
+import { TOY_SPECS } from './roster-toy';
+import { buildToy } from './toy';
 import type { ArtCtx, CreatureLayers, SpeciesDef } from './species-types';
 
 export type { ArtCtx, CreatureLayers, SpeciesDef, Family } from './species-types';
@@ -53,6 +55,8 @@ export interface CreatureOptions {
   uid?: string;
   /** force elite crests when previewing a maxed-out pet */
   elite?: boolean;
+  /** 'back' asks the species to paint its rear view (turntable only) */
+  view?: 'front' | 'back';
 }
 
 export interface BuiltCreature {
@@ -82,9 +86,13 @@ export function buildCreature(slug: string | null | undefined, opts: CreatureOpt
     mood: opts.mood ?? 'idle',
     skeleton,
     uid: opts.uid ?? species.slug,
+    view: opts.view === 'back' && species.hasBackView ? 'back' : 'front',
   };
 
-  const drawn = species.build(ctx);
+  // Toy Render species draw from a declarative spec; the hand-drawn build()
+  // stays for species that have not been migrated yet.
+  const toy = TOY_SPECS[species.slug];
+  const drawn = toy && !skeleton ? buildToy(ctx, toy) : species.build(ctx);
 
   if (skeleton && !species.alwaysSkeletal) {
     const bones = skeletonLayers(rig);

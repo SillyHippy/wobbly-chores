@@ -14,6 +14,7 @@ import { ensureMarketplaceFull } from './marketplace'
 import { ensureDualReward, ensurePenaltyDayScope } from './rewardMode'
 import { ensureCodeFreedom } from './codeFreedom'
 import { ensureHousesUsable } from './houses'
+import { ensurePetSourceStore } from './petStore'
 import { runMonthlyResetIfNeeded } from './tz'
 
 const SRC_DIR = import.meta.dir
@@ -54,6 +55,8 @@ export function getDb(): Database {
   ensureCodeFreedom(conn)
   // 007: houses are wearable rooms — layer_slot house -> room (idempotent table rebuild).
   ensureHousesUsable(conn)
+  // 008: pets.source accepts 'store' (direct pet purchase); idempotent table rebuild.
+  ensurePetSourceStore(conn)
   // Non-destructive, once: existing installs move to the invite login model (see household.ts).
   migrateLoginModel(conn)
   applyConfigFixes(conn)

@@ -343,6 +343,8 @@ export interface DrawResult {
     costSc?: number;
     pityBefore?: number;
     pityAfter?: number;
+    /** The server ships the egg with the roll it belongs to (blueprint §2.1). */
+    egg?: { shell: string; seed: string; isNew: boolean };
   };
   result: DrawResultItem;
   /**
@@ -364,6 +366,8 @@ export interface Prize {
   section: 'digital' | 'real_life' | 'cash' | string;
   kind: string;
   priceSc: number;
+  /** What this kid actually pays after their tier discount (server-computed). */
+  effectivePriceSc?: number;
   minTier: TierKey | null;
   stock: number | null;
   perUserLimit: number | null;
@@ -377,6 +381,19 @@ export interface Prize {
   owned?: boolean;
   /** Outfit category for cosmetics (hat, face, back, outfit, aura, house, consumable, skin). */
   category?: string | null;
+  /* ---- direct-purchase pets (kind === 'pet') — see server/src/petStore.ts ---- */
+  speciesId?: string;
+  speciesSlug?: string;
+  /** Species rarity. Doubles as the price band (white 100 / blue 250 / gold 500 / purple 1000). */
+  rarity?: Rarity;
+  family?: string;
+  /** Roster keys the pet rig renders from (client/src/pet). */
+  svgBodyKey?: string;
+  paletteKey?: string;
+  powerKey?: string | null;
+  powerDescription?: string | null;
+  /** How many of this species the kid already has. Shown, never a reason to refuse a sale. */
+  ownedCount?: number;
 }
 
 export interface StorePrizesResult {
@@ -386,6 +403,24 @@ export interface StorePrizesResult {
   discountPct: number;
   /** The household cash rate (economy.points_per_dollar) straight from the server. */
   pointsPerDollar: number | null;
+}
+
+/** POST /store/buy-pet — a creature bought outright with Store Coins. */
+export interface BuyPetResult {
+  pet: PetSummary;
+  species: {
+    id: string;
+    slug: string;
+    name: string;
+    rarity: Rarity;
+    family: string;
+    svgBodyKey: string;
+    paletteKey: string;
+  };
+  pricePaid: number;
+  /** True when this purchase became the kid's active pet (they had none). */
+  isActive: boolean;
+  balances?: Partial<Balances>;
 }
 
 export interface StoreRedeemResult {
@@ -718,6 +753,7 @@ export function normalizePrize(raw: Raw): Prize {
     section: str(raw.section, 'digital'),
     kind: str(raw.kind, 'cosmetic'),
     priceSc: num(raw.priceSc, 0),
+    effectivePriceSc: raw.effectivePriceSc == null ? num(raw.priceSc, 0) : num(raw.effectivePriceSc),
     minTier: (raw.minTier as TierKey) ?? null,
     stock: raw.stock == null ? null : num(raw.stock),
     perUserLimit: raw.perUserLimit == null ? null : num(raw.perUserLimit),
@@ -728,7 +764,16 @@ export function normalizePrize(raw: Raw): Prize {
     seasonTag: raw.seasonTag ?? null,
     cashCents: (raw.cashCents ?? raw.cashValueCents) == null ? null : num(raw.cashCents ?? raw.cashValueCents),
     owned: Boolean(raw.owned),
-    category: raw.category ?? null
+    category: raw.category ?? null,
+    speciesId: raw.speciesId ?? undefined,
+    speciesSlug: raw.speciesSlug ?? undefined,
+    rarity: (raw.rarity as Rarity) ?? undefined,
+    family: raw.family ?? undefined,
+    svgBodyKey: raw.svgBodyKey ?? undefined,
+    paletteKey: raw.paletteKey ?? undefined,
+    powerKey: raw.powerKey ?? null,
+    powerDescription: raw.powerDescription ?? null,
+    ownedCount: raw.ownedCount == null ? undefined : num(raw.ownedCount)
   };
 }
 
@@ -1252,6 +1297,17 @@ export const api = {
   async buyOutfit(outfitId: string, key = newIdempotencyKey()): Promise<{ pricePaid: number; balances?: Partial<Balances> }> {
     return request<{ pricePaid: number; balances?: Partial<Balances> }>('POST', '/store/buy-outfit', {
       body: { outfitId },
+      idempotencyKey: key
+    });
+  },
+
+  /**
+   * Buy a specific creature outright (server/src/petStore.ts). `name` is optional — the
+   * server names it after the species when the kid does not pick one.
+   */
+  async buyPet(speciesId: string, name?: string, key = newIdempotencyKey()): Promise<BuyPetResult> {
+    return request<BuyPetResult>('POST', '/store/buy-pet', {
+      body: name ? { speciesId, name } : { speciesId },
       idempotencyKey: key
     });
   },
