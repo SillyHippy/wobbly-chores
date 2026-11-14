@@ -801,6 +801,39 @@ export function HomeScreen(props: HomeScreenProps) {
               </div>
             </div>
 
+            {/* JOE-8: the EP row and care meters sit ABOVE the pet stage. They used to
+                live under the 232px stage + actions + bubble, ~250px below the 390x844
+                fold — a kid had to scroll past the pet to learn EP even exists. The
+                pet still leads the hero; the numbers that GROW the pet lead the fold. */}
+            <div class="kc-hero__ep" data-testid="home-ep">
+              <div class="kc-hero__ep-row">
+                <span>✨ {formatNumber(pet.growthEp)} EP</span>
+                <span>{pet.epToNextStage == null ? 'Max stage' : `${formatNumber(pet.epToNextStage)} to ${STAGE_LABEL[nextStage(pet.stage)] ?? 'next'}`}</span>
+              </div>
+              <ProgressBar
+                value={pet.growthEp}
+                max={Math.max(1, pet.growthEp + (pet.epToNextStage ?? 0))}
+                tone="ep"
+                height={10}
+                label="Evolution progress"
+              />
+            </div>
+
+            <div class="kc-meters" data-testid="home-meters">
+              <div class={cn('kc-meter', isFull && 'is-full')} data-testid="hunger-meter" data-full={isFull ? 'true' : 'false'}>
+                <span class="kc-meter__icon" aria-hidden="true">🍖</span>
+                <ProgressBar value={pet.hunger} max={100} tone="sc" height={14} label={`Hunger ${pet.hunger} out of 100`} />
+                <span class="kc-meter__label">
+                  {isFull ? <span class="kc-pill kc-pill--full" data-testid="hunger-full">FULL!</span> : hungerLabel(pet.hunger)}
+                </span>
+              </div>
+              <div class="kc-meter">
+                <span class="kc-meter__icon" aria-hidden="true">💛</span>
+                <ProgressBar value={happiness} max={100} tone="mint" height={14} label={`Happiness ${happiness} out of 100`} />
+                <span class="kc-meter__label">{happinessLabel(happiness)}</span>
+              </div>
+            </div>
+
             <div class="kc-hero__stage" style={{ position: 'relative' }}>
               <PetInteract
                 pet={pet}
@@ -855,34 +888,6 @@ export function HomeScreen(props: HomeScreenProps) {
               </button>
             )}
 
-            <div class="kc-hero__ep">
-              <div class="kc-hero__ep-row">
-                <span>✨ {formatNumber(pet.growthEp)} EP</span>
-                <span>{pet.epToNextStage == null ? 'Max stage' : `${formatNumber(pet.epToNextStage)} to ${STAGE_LABEL[nextStage(pet.stage)] ?? 'next'}`}</span>
-              </div>
-              <ProgressBar
-                value={pet.growthEp}
-                max={Math.max(1, pet.growthEp + (pet.epToNextStage ?? 0))}
-                tone="ep"
-                height={10}
-                label="Evolution progress"
-              />
-            </div>
-
-            <div class="kc-meters">
-              <div class={cn('kc-meter', isFull && 'is-full')} data-testid="hunger-meter" data-full={isFull ? 'true' : 'false'}>
-                <span class="kc-meter__icon" aria-hidden="true">🍖</span>
-                <ProgressBar value={pet.hunger} max={100} tone="sc" height={14} label={`Hunger ${pet.hunger} out of 100`} />
-                <span class="kc-meter__label">
-                  {isFull ? <span class="kc-pill kc-pill--full" data-testid="hunger-full">FULL!</span> : hungerLabel(pet.hunger)}
-                </span>
-              </div>
-              <div class="kc-meter">
-                <span class="kc-meter__icon" aria-hidden="true">💛</span>
-                <ProgressBar value={happiness} max={100} tone="mint" height={14} label={`Happiness ${happiness} out of 100`} />
-                <span class="kc-meter__label">{happinessLabel(happiness)}</span>
-              </div>
-            </div>
           </section>
 
           {/* Check-in */}
