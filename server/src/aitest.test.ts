@@ -12,6 +12,10 @@ import { join } from 'node:path'
 const DIR = mkdtempSync(join(tmpdir(), 'wch-aitest-'))
 const DB_PATH = join(DIR, 'ai.db')
 process.env.SEED_FIXED_PINS = '1'
+// Scope the SSRF-guard bypass to this file: saved here, restored in afterAll.
+// (An unscoped set leaks into later test files — adminparity's SSRF test then
+// silently flips from 422 to 502 depending on file order. See world.test.ts lane.)
+const PREV_ALLOW_PRIVATE = process.env.AI_MODELS_ALLOW_PRIVATE
 process.env.AI_MODELS_ALLOW_PRIVATE = '1' // the fake provider lives on loopback
 
 let handleRequest: (req: Request) => Promise<Response>
@@ -91,6 +95,8 @@ beforeAll(async () => {
 afterAll(() => {
   provider?.stop(true)
   closeDb?.()
+  if (PREV_ALLOW_PRIVATE === undefined) delete process.env.AI_MODELS_ALLOW_PRIVATE
+  else process.env.AI_MODELS_ALLOW_PRIVATE = PREV_ALLOW_PRIVATE
   if (prevDbPath === undefined) delete process.env.DB_PATH
   else process.env.DB_PATH = prevDbPath
   rmSync(DIR, { recursive: true, force: true })

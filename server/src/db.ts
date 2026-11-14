@@ -16,6 +16,7 @@ import { ensureCodeFreedom } from './codeFreedom'
 import { ensureHousesUsable } from './houses'
 import { ensurePetSourceStore } from './petStore'
 import { ensureContentTopup } from './contentTopup'
+import { ensureWorldRooms } from './rooms'
 import { runMonthlyResetIfNeeded } from './tz'
 
 const SRC_DIR = import.meta.dir
@@ -60,6 +61,8 @@ export function getDb(): Database {
   ensurePetSourceStore(conn)
   // 009: audit 2026-11-14 content top-up (wave-2 species, yard chores, secret codes) for EXISTING installs.
   ensureContentTopup(conn)
+  // 010: immersive world — kid_rooms, furniture catalog, placements, ownership (room-box, spec §6 Phase 1).
+  ensureWorldRooms(conn)
   // Non-destructive, once: existing installs move to the invite login model (see household.ts).
   migrateLoginModel(conn)
   applyConfigFixes(conn)
