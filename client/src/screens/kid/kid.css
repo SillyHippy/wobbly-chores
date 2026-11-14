@@ -2390,6 +2390,27 @@
   color: var(--kc-text-subtle);
 }
 
+/* Shop lock feedback: the lock badge is a real button on tier-locked tiles, so a
+   locked tap has somewhere to go (the ShopLockFeedback sheet) instead of vanishing. */
+.kc-prize__lock-hint {
+  border: none;
+  background: none;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  border-radius: var(--kc-radius-sm, 8px);
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+}
+.kc-prize__lock-hint:hover { color: var(--kc-text-muted); text-decoration: underline; }
+.kc-prize__lock-hint:focus-visible { outline: 2px solid var(--kc-brand); outline-offset: 2px; }
+
+/* The lock-explain sheet body (ShopLockFeedback.tsx). */
+.kc-lock-sheet { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.kc-lock-sheet__emoji { font-size: 40px; line-height: 1; }
+.kc-lock-sheet__line { margin: 0; font-size: var(--kc-text-label); color: var(--kc-text); font-weight: 700; max-width: 30ch; }
+.kc-lock-sheet__hint { margin: 0; font-size: var(--kc-text-caption); color: var(--kc-text-subtle); }
+
 .kc-cashout {
   display: flex;
   flex-direction: column;

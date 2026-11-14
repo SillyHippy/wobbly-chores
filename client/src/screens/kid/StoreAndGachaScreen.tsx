@@ -27,13 +27,14 @@ import { rewardModeOf, showsRealLife, storeSubtitle } from '../../lib/rewardCopy
 import { readStoreTab, writeStoreTab } from '../../lib/store-tab';
 import { countText, SHOP_SECTIONS, sectionOf } from '../../lib/shopSections';
 import { playSound, primeAudio } from '../../lib/sound';
-import type { MePayload, Rarity } from '../../lib/types';
+import type { MePayload, Rarity, TierKey } from '../../lib/types';
 import { useMe, useOnline, useToasts } from '../../lib/use-kid-data';
 import { prefersReducedMotion } from '../../pet/interaction';
 import { PetStage } from '../../pet/PetStage';
 import { EggHatch } from './EggHatch';
 import { PetShopCard } from './PetShopCard';
 import { ShopItemArt } from './ShopItemArt';
+import { ShopLockFeedback } from './ShopLockFeedback';
 import {
   Button,
   Card,
@@ -451,7 +452,14 @@ function RevealCard(props: { result: DrawResult; onClose: () => void; onAgain?: 
 /* ================================================================== shop tab */
 
 /** One shelf tile. Shared by every section so a locked price never renders two ways. */
-function PrizeButton(props: { prize: Prize; tier?: string | null; balance: number; onPick: (p: Prize) => void }) {
+function PrizeButton(props: {
+  prize: Prize;
+  tier?: string | null;
+  balance: number;
+  onPick: (p: Prize) => void;
+  /** Locked taps land here (ShopLockFeedback) instead of vanishing into the onClick guard. */
+  onLockedPick?: (p: Prize) => void;
+}) {
   const { prize } = props;
   const locked = prize.locked || !tierAtLeast(props.tier, prize.minTier);
   const affordable = props.balance >= prize.priceSc;
@@ -474,7 +482,10 @@ function PrizeButton(props: { prize: Prize; tier?: string | null; balance: numbe
     <button
       type="button"
       class={cn('kc-prize', 'kc-item-card', (locked || prize.owned) && 'is-locked')}
-      onClick={() => !locked && !prize.owned && props.onPick(prize)}
+      onClick={() => {
+        if (locked) props.onLockedPick?.(prize);
+        else if (!prize.owned) props.onPick(prize);
+      }}
       aria-label={`${prize.name}, ${prize.priceSc} coins${locked ? ', locked' : ''}`}
       data-testid={`shop-item-${prize.slug}`}
       data-art-key={prize.svgKey ?? ''}
@@ -487,7 +498,21 @@ function PrizeButton(props: { prize: Prize; tier?: string | null; balance: numbe
       {prize.owned ? (
         <span class="kc-prize__price">Owned ✓</span>
       ) : locked ? (
-        <span class="kc-prize__lock"><Glyph name="lock" size={14} /> {prize.lockedReason === 'tier' ? `${tierLabel(prize.minTier ?? 'silver')}+` : 'Locked'}</span>
+        /* Lock affordance: the badge is a real button so a locked tap has somewhere
+           to go (the tier sheet) instead of vanishing into the tile's guard. */
+        <button
+          type="button"
+          class="kc-prize__lock kc-prize__lock-hint"
+          data-testid={`shop-lock-badge-${prize.slug}`}
+          aria-label={`${prize.name} is locked — tap to see when it unlocks`}
+          onClick={(e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            props.onLockedPick?.(prize);
+          }}
+        >
+          <Glyph name="lock" size={14} /> {prize.lockedReason === 'tier' ? `${tierLabel(prize.minTier ?? 'silver')}+` : 'Locked'} · tap to see when
+        </button>
       ) : (
         <span class="kc-prize__price" style={{ opacity: affordable ? 1 : 0.6 }}>
           {prize.priceSc === 0 ? 'Free' : `${formatNumber(prize.priceSc)} 🪙`}
@@ -510,6 +535,8 @@ function ShopTab(props: {
   const [reloadTick, setReloadTick] = useState(0);
   const [selected, setSelected] = useState<Prize | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  /** Non-null while the "why is this locked?" sheet is up (ShopLockFeedback). */
+  const [lockInfo, setLockInfo] = useState<{ minTier: TierKey; cpMonth: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const online = useOnline();
   const balances = props.me?.balances;
@@ -593,6 +620,13 @@ function ShopTab(props: {
     setSelected(prize);
     if (prize.priceSc >= 100) setConfirmOpen(true);
     else void buy(prize);
+  };
+
+  /** A locked tile was tapped: explain the tier ladder instead of doing nothing. */
+  const chooseLocked = (prize: Prize) => {
+    primeAudio();
+    playSound('tap');
+    setLockInfo({ minTier: (prize.minTier ?? 'silver') as TierKey, cpMonth: balances?.cpMonth ?? 0 });
   };
 
   return (
@@ -684,7 +718,7 @@ function ShopTab(props: {
                 {items.length > 0 ? (
                   <div class="kc-prize-grid">
                     {items.map((prize) => (
-                      <PrizeButton key={prize.id} prize={prize} tier={balances?.tier} balance={balances?.scBalance ?? 0} onPick={choose} />
+                      <PrizeButton key={prize.id} prize={prize} tier={balances?.tier} balance={balances?.scBalance ?? 0} onPick={choose} onLockedPick={chooseLocked} />
                     ))}
                   </div>
                 ) : (
@@ -737,6 +771,19 @@ function ShopTab(props: {
           <span class="kc-pill kc-pill--sc">You have {formatNumber(balances?.scBalance ?? 0)} 🪙</span>
         </div>
       </Sheet>
+
+      {/* A locked tile explains itself — which tier, how far to go, where to earn it. */}
+      <ShopLockFeedback
+        locked={lockInfo}
+        onClose={() => setLockInfo(null)}
+        onOpenJobs={() => {
+          try {
+            window.location.hash = '#/jobs';
+          } catch {
+            /* no-op in tests / embedded contexts */
+          }
+        }}
+      />
     </div>
   );
 }
