@@ -83,10 +83,33 @@ function tierAllows(db: Database, userTierKey: string, requiredKey: string | nul
   return TIER_ORDER.indexOf(userTierKey) >= TIER_ORDER.indexOf(requiredKey)
 }
 
-function prizeView(prize: any, balances: ReturnType<typeof computeBalances>) {
+/**
+ * Outfit metadata for a shelf row, so the kid's Shop can draw the REAL item art
+ * instead of a per-category emoji (item 3: 14 different hats all rendered 🎩).
+ * Rows are cosmetic prizes pointing at `outfits`; `svg_key` is the art key.
+ */
+export interface OutfitMeta {
+  svgKey: string | null
+  slot: string | null
+  colorHex: string | null
+  category: string | null
+}
+
+export function outfitMetaMap(db: any): Map<string, OutfitMeta> {
+  const rows = db.query('SELECT id, svg_key, layer_slot, color_hex, category FROM outfits').all() as any[]
+  return new Map(
+    rows.map((o) => [
+      o.id,
+      { svgKey: o.svg_key ?? null, slot: o.layer_slot ?? null, colorHex: o.color_hex ?? null, category: o.category ?? null },
+    ]),
+  )
+}
+
+function prizeView(prize: any, balances: ReturnType<typeof computeBalances>, meta?: Map<string, OutfitMeta>) {
   const price = discountedPrice(balances.storeDiscountPct, prize.price_sc)
   const tierOk = tierAllows({} as any, balances.tier, prize.min_tier)
   const stockOk = prize.stock === null || prize.stock > 0
+  const art = prize.outfit_id ? meta?.get(prize.outfit_id) ?? null : null
   return {
     id: prize.id,
     slug: prize.slug,
@@ -104,6 +127,11 @@ function prizeView(prize: any, balances: ReturnType<typeof computeBalances>) {
     outfitId: prize.outfit_id,
     cashValueCents: prize.cash_value_cents,
     seasonTag: prize.season_tag,
+    /** Real art for a cosmetic row; null for privileges/cash/pets. */
+    svgKey: art?.svgKey ?? null,
+    slot: art?.slot ?? null,
+    colorHex: art?.colorHex ?? null,
+    category: art?.category ?? null,
     locked: !tierOk || !stockOk,
     lockedReason: !tierOk ? 'tier' : !stockOk ? 'stock' : null,
     affordable: balances.scBalance >= price,
@@ -443,6 +471,8 @@ export const rewardRoutes: Route[] = [
           slug: o.slug,
           name: o.name,
           category: o.category,
+          /** Both names for the same column: the Closet compares per-slot, the shop reads layerSlot. */
+          slot: o.layer_slot,
           layerSlot: o.layer_slot,
           appliesTo: o.applies_to,
           rarity: o.rarity,
@@ -552,6 +582,7 @@ export const rewardRoutes: Route[] = [
       ctx.db.query('SELECT i.outfit_id FROM inventory i JOIN outfits o ON o.id = i.outfit_id WHERE i.user_id = ? AND o.is_consumable = 0').all(auth.user.id) as any[]
     ).map((r) => r.outfit_id)
     const categories = new Map((ctx.db.query('SELECT id, category FROM outfits').all() as any[]).map((o) => [o.id, o.category]))
+    const outfitMeta = outfitMetaMap(ctx.db)
     /**
      * Pets ride the same shelf response so the kid client needs no second call: `kind: 'pet'`
      * rows, one per active species, filed under 'digital' — the client's sectionOf() puts them
@@ -565,7 +596,7 @@ export const rewardRoutes: Route[] = [
             userId: auth.user.id,
           })
         : []
-    return jsonResponse([...filtered.map((p) => ({ ...prizeView(p, balances), owned: !!p.outfit_id && ownedOutfitIds.includes(p.outfit_id), category: p.outfit_id ? categories.get(p.outfit_id) ?? null : null })), ...pets], ctx.requestId, 200, {
+    return jsonResponse([...filtered.map((p) => ({ ...prizeView(p, balances, outfitMeta), owned: !!p.outfit_id && ownedOutfitIds.includes(p.outfit_id), category: p.outfit_id ? categories.get(p.outfit_id) ?? null : null })), ...pets], ctx.requestId, 200, {
       scBalance: balances.scBalance,
       tier: balances.tier,
       discountPct: balances.storeDiscountPct,

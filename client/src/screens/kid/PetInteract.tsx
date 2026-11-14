@@ -25,6 +25,7 @@ import {
 import { Turntable } from '../../pet/Turntable';
 import { wanderSpec, wanderVars } from '../../pet/spin';
 import { PetView } from './ui';
+import { BallIcon } from './BallIcon';
 
 export interface PetReactionTrigger {
   kind: CareKind | 'ball';
@@ -45,7 +46,7 @@ export interface PetInteractProps {
   reaction?: PetReactionTrigger | null;
 }
 
-const ANIMS = ['bounce', 'wiggle', 'hop', 'giggle', 'calm', 'chomp', 'purr'];
+const ANIMS = ['bounce', 'wiggle', 'hop', 'giggle', 'calm', 'chomp', 'purr', 'crouch', 'chase-l', 'chase-r', 'catch'];
 
 /** One heart every N px of travel — dense enough to follow, sparse enough not to spam. */
 const STROKE_STEP_PX = 46;
@@ -81,7 +82,7 @@ export function PetInteract(props: PetInteractProps) {
   const timers = useRef<number[]>([]);
   const [hearts, setHearts] = useState<{ n: number; count: number; still: boolean } | null>(null);
   const [badge, setBadge] = useState<{ n: number; emoji: string } | null>(null);
-  const [ball, setBall] = useState<{ n: number; still: boolean } | null>(null);
+  const [ball, setBall] = useState<{ n: number; still: boolean; dir: 1 | -1 } | null>(null);
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   const seq = useRef(0);
   const strokeSeq = useRef(0);
@@ -210,9 +211,17 @@ export function PetInteract(props: PetInteractProps) {
       const still = prefersReducedMotion();
       seq.current += 1;
       const n = seq.current;
-      setBall({ n, still });
+      // Alternate the throw side every time: the same arc twice in a row reads canned.
+      const dir: 1 | -1 = n % 2 === 0 ? 1 : -1;
+      setBall({ n, still, dir });
       playSound(PET_SOUND.ball);
-      later(() => setBall((b) => (b && b.n === n ? null : b)), 1800);
+      later(() => setBall((b) => (b && b.n === n ? null : b)), still ? 900 : 1000);
+      if (!still) {
+        // crouch → chase the throw → pounce. Timed against the 900ms ball flight.
+        later(() => play('crouch'), 0);
+        later(() => play(dir === 1 ? 'chase-r' : 'chase-l'), 150);
+        later(() => play('catch'), 720);
+      }
       // the pet catches it and celebrates when it comes back
       later(() => {
         const c = careReaction('play');
@@ -221,7 +230,7 @@ export function PetInteract(props: PetInteractProps) {
         burst(c.hearts);
         showBadge(c.emoji);
         props.onLine?.(c.line);
-      }, still ? 500 : 1150);
+      }, still ? 500 : 1000);
       return;
     }
     const c = careReaction(r.kind);
@@ -286,7 +295,16 @@ export function PetInteract(props: PetInteractProps) {
         <span key={badge.n} class="kc-pi__badge" aria-hidden="true" data-testid="pet-mood-badge">{badge.emoji}</span>
       )}
       {ball && (
-        <span key={ball.n} class={ball.still ? 'kc-pi__ball is-still' : 'kc-pi__ball'} aria-hidden="true" data-testid="pet-ball">{'\u{1F3BE}'}</span>
+        <span
+          key={ball.n}
+          class={ball.still ? 'kc-pi__ball is-still' : 'kc-pi__ball'}
+          aria-hidden="true"
+          data-testid="pet-ball"
+          data-ball-kind="svg"
+          style={{ '--kc-dir': String(ball.dir) } as any}
+        >
+          <BallIcon size={26} />
+        </span>
       )}
     </div>
   );

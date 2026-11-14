@@ -32,6 +32,7 @@ import { prefersReducedMotion } from '../../pet/interaction';
 import { PetStage } from '../../pet/PetStage';
 import { EggHatch } from './EggHatch';
 import { PetShopCard } from './PetShopCard';
+import { ShopItemArt } from './ShopItemArt';
 import {
   Button,
   Card,
@@ -442,14 +443,33 @@ function PrizeButton(props: { prize: Prize; tier?: string | null; balance: numbe
   const { prize } = props;
   const locked = prize.locked || !tierAtLeast(props.tier, prize.minTier);
   const affordable = props.balance >= prize.priceSc;
+  /**
+   * Item 3: a cosmetic tile draws the item's real art. The category emoji is a
+   * last resort (privileges, cash, or an art key the client does not have) — it
+   * must never be the default, or 14 different hats all look like 🎩.
+   */
+  const art = prize.kind === 'cosmetic' && (prize.svgKey || prize.category) ? (
+    <ShopItemArt
+      svgKey={prize.svgKey}
+      slug={prize.slug}
+      category={prize.category}
+      slot={prize.slot}
+      colorHex={prize.colorHex}
+      size={64}
+    />
+  ) : null;
   return (
     <button
       type="button"
-      class={cn('kc-prize', (locked || prize.owned) && 'is-locked')}
+      class={cn('kc-prize', 'kc-item-card', (locked || prize.owned) && 'is-locked')}
       onClick={() => !locked && !prize.owned && props.onPick(prize)}
       aria-label={`${prize.name}, ${prize.priceSc} coins${locked ? ', locked' : ''}`}
+      data-testid={`shop-item-${prize.slug}`}
+      data-art-key={prize.svgKey ?? ''}
     >
-      <span class="kc-prize__emoji" aria-hidden="true">{prize.emoji}</span>
+      <span class="kc-prize__art" aria-hidden="true">
+        {art ?? <span class="kc-prize__emoji">{prize.emoji}</span>}
+      </span>
       <span class="kc-prize__name">{prize.name}</span>
       <span class="kc-prize__desc">{prize.description}</span>
       {prize.owned ? (
@@ -687,6 +707,15 @@ function ShopTab(props: {
         <div class="kc-closet-preview">
           {selected?.kind === 'pet' ? (
             <PetStage speciesSlug={selected.speciesSlug ?? selected.slug} stage="baby" size={132} petId={`confirm-${selected.speciesSlug ?? selected.slug}`} />
+          ) : selected?.kind === 'cosmetic' && (selected.svgKey || selected.category) ? (
+            <ShopItemArt
+              svgKey={selected.svgKey}
+              slug={selected.slug}
+              category={selected.category}
+              slot={selected.slot}
+              colorHex={selected.colorHex}
+              size={96}
+            />
           ) : (
             <span style={{ fontSize: '64px' }} aria-hidden="true">{selected?.emoji}</span>
           )}

@@ -14,6 +14,8 @@ import { cn, formatNumber, kidCopy } from '../../lib/format';
 import { prefersReducedMotion } from '../../pet/interaction';
 import { whoaParticles, whoaPlan, type WhoaPlan } from '../../pet/whoa';
 import { speciesName } from '../../lib/species';
+import { getOutfit } from '../../pet/outfits';
+import { ShopItemArt } from './ShopItemArt';
 import { playSound, primeAudio } from '../../lib/sound';
 import type { MePayload, PetSummary } from '../../lib/types';
 import { useMe, useOnline, useToasts } from '../../lib/use-kid-data';
@@ -158,8 +160,12 @@ export function ClosetAndPetsScreen(props: ClosetAndPetsScreenProps) {
       inventory.filter((i) => {
         if (!i.equipped) return false;
         if (target === 'avatar') return i.targetKind === 'avatar' || me?.avatarEquipped.some((a) => a.inventoryId === i.id);
-        if (target === 'room') return i.slot === 'room' && (i.targetId === activePet?.id || i.targetKind === 'pet');
-        return i.targetKind === 'pet' || i.targetId === activePet?.id;
+        /**
+         * Exact pet only. With several pets owned, `targetKind === 'pet'` alone reported the OTHER
+         * pet's hat as worn on the active one — the closet showed a stack the new pet did not have.
+         */
+        if (target === 'room') return i.slot === 'room' && i.targetKind === 'pet' && (!i.targetId || i.targetId === activePet?.id);
+        return i.targetKind === 'pet' && (!i.targetId || i.targetId === activePet?.id);
       }),
     [inventory, target, activePet?.id, me?.avatarEquipped]
   );
@@ -187,14 +193,21 @@ export function ClosetAndPetsScreen(props: ClosetAndPetsScreenProps) {
 
   const previewEquipped = useMemo(() => {
     if (!activePet) return [];
-    const base = activePet.equipped.filter((e) => !selected || e.slot !== selected.slot);
-    if (selected && selectedInv && selected.slot !== 'room') {
+    /**
+     * Item 5: the preview is the whole worn stack, one item per slot. Only the slot being
+     * replaced is swapped out; hat + glasses + shirt + cape + aura all stay on together.
+     * `selected.slot` used to arrive undefined from /outfits (the route sent only `layerSlot`),
+     * which made this comparison false for every item and double-drew the slot.
+     */
+    const slot = selected?.slot ?? selected?.layerSlot ?? '';
+    const base = activePet.equipped.filter((e) => !slot || e.slot !== slot);
+    if (selected && selectedInv && slot !== 'room') {
       base.push({
         inventoryId: selectedInv.id,
         outfitId: selectedInv.outfitId,
         slug: selected.slug,
         name: selected.name,
-        slot: selected.slot,
+        slot,
         svgKey: selectedInv.svgKey ?? '',
         colorHex: null,
         rarity: selected.rarity
@@ -252,10 +265,11 @@ export function ClosetAndPetsScreen(props: ClosetAndPetsScreenProps) {
       setSelectedId(null);
       return;
     }
-    if (!multiUnlocked) {
-      push(`One pet until ${activePet?.name ?? 'your pet'} reaches Adult. Keep growing!`, 'info');
-      return;
-    }
+    /**
+     * Joe, 2026-11-14: he bought pets specifically to test them and could not switch between
+     * them. Switching among pets you ALREADY OWN is not a new adoption — the Adult gate keeps
+     * governing adoptions (server: /pets/adopt) and duplicate draws, never the active pet.
+     */
     if (!online) {
       push('Switching pets needs the internet.', 'warn');
       return;
@@ -389,10 +403,15 @@ export function ClosetAndPetsScreen(props: ClosetAndPetsScreenProps) {
               </div>
             )}
 
-            <div class="kc-slot-chips" aria-label="Equipped slots">
-              {['head', 'face', 'body', 'back', 'feet', target === 'room' ? 'room' : '']
-                .filter(Boolean)
-                .slice(0, 5)
+            <div class="kc-slot-chips" aria-label="Equipped slots" data-testid="equipped-chips">
+              {/*
+                Item 5: the worn stack is shown slot by slot so a kid can SEE that a hat, glasses,
+                a shirt, a cape, an aura and a room are all on at once. The old list stopped at
+                five chips (`slice(0, 5)`) and never included `aura`, so the most impressive
+                stacking looked like an empty slot.
+              */}
+              {(['head', 'face', 'body', 'back', 'aura', 'feet'] as string[])
+                .concat(target === 'room' ? ['room'] : [])
                 .map((slot) => {
                   const worn = equippedForTarget.find((e) => e.slot === slot);
                   return (
@@ -400,8 +419,10 @@ export function ClosetAndPetsScreen(props: ClosetAndPetsScreenProps) {
                       key={slot}
                       type="button"
                       class={cn('kc-slot-chip', worn ? 'is-active' : 'is-empty', whoa && slotMatchesWhoa(slot, whoa.slot) && 'is-whoa')}
+                      data-testid={`slot-chip-${slot}`}
+                      data-worn={worn ? 'true' : 'false'}
                       onClick={() => {
-                        const cat = slot === 'head' ? 'hat' : slot === 'face' ? 'face' : slot === 'room' ? 'room' : slot === 'back' ? 'back' : 'outfit';
+                        const cat = slot === 'head' ? 'hat' : slot === 'face' ? 'face' : slot === 'room' ? 'room' : slot === 'back' ? 'back' : slot === 'aura' ? 'all' : 'outfit';
                         setCategory(cat as Category);
                       }}
                     >
@@ -447,7 +468,15 @@ export function ClosetAndPetsScreen(props: ClosetAndPetsScreenProps) {
                   aria-label={`${outfit.name}${equipped ? ', wearing' : owned ? ', owned' : `, ${outfit.priceSc ?? 0} coins in the Shop`}`}
                 >
                   <span class={`kc-item__rarity kc-item__rarity--${outfit.rarity}`} aria-hidden="true" />
-                  <span class="kc-item__emoji" aria-hidden="true">{outfit.emoji ?? fallbackEmoji(outfit.category)}</span>
+                  <span class="kc-item__emoji" aria-hidden="true">
+                    {outfit.category === 'house' || outfit.slot === 'room' ? (
+                      <ShopItemArt slug={outfit.slug} svgKey={outfit.svgKey} category={outfit.category} slot="room" size={56} />
+                    ) : getOutfit(outfit.svgKey) ?? getOutfit(outfit.slug) ? (
+                      <ShopItemArt slug={outfit.slug} svgKey={outfit.svgKey} category={outfit.category} slot={outfit.slot ?? outfit.layerSlot ?? null} size={56} />
+                    ) : (
+                      outfit.emoji ?? fallbackEmoji(outfit.category)
+                    )}
+                  </span>
                   <span class="kc-item__name">{outfit.name}</span>
                   {equipped && <span class="kc-item__badge" aria-hidden="true">✓</span>}
                   {!owned && (
@@ -492,9 +521,7 @@ export function ClosetAndPetsScreen(props: ClosetAndPetsScreenProps) {
           <section aria-label="Your pets" style={{ marginTop: '10px' }}>
             <div class="kc-section-title">
               <h2>Your creatures</h2>
-              <Pill tone={multiUnlocked ? 'mint' : 'pending'}>
-                {multiUnlocked ? 'Multi-pet unlocked' : '1 pet until Adult'}
-              </Pill>
+              <Pill tone="mint">{pets.length > 1 ? `${pets.length} pets — tap to swap` : 'Switch any time'}</Pill>
             </div>
             <div class="kc-pet-collection">
               {pets.map((pet) => (
@@ -503,12 +530,14 @@ export function ClosetAndPetsScreen(props: ClosetAndPetsScreenProps) {
                   type="button"
                   class={cn('kc-pet-card', pet.isActive && 'is-active')}
                   onClick={() => void switchPet(pet)}
-                  aria-label={`${pet.name}, ${speciesName(pet.speciesSlug)}, ${pet.stage}${pet.isActive ? ', active' : ''}`}
+                  data-testid={`pet-switch-${pet.id}`}
+                  data-active={pet.isActive ? 'true' : 'false'}
+                  aria-label={`${pet.name}, ${speciesName(pet.speciesSlug)}, ${pet.stage}${pet.isActive ? ', active' : ', tap to switch'}`}
                 >
                   <PetThumb pet={pet} size={64} />
                   <span class="kc-pet-card__name">{pet.name}</span>
                   <span class="kc-pet-card__meta">{speciesName(pet.speciesSlug)} · {pet.stage}</span>
-                  {pet.isActive ? <Pill tone="brand">Active</Pill> : <Pill tone={multiUnlocked ? 'sky' : 'pending'}>{multiUnlocked ? 'Tap to switch' : 'Locked'}</Pill>}
+                  {pet.isActive ? <Pill tone="brand">Active</Pill> : <Pill tone="sky">Tap to switch</Pill>}
                   <div style={{ width: '100%', marginTop: '4px' }}>
                     <ProgressBar
                       value={pet.growthEp}
@@ -530,7 +559,8 @@ export function ClosetAndPetsScreen(props: ClosetAndPetsScreenProps) {
             </div>
             {!multiUnlocked && (
               <p style={{ margin: '10px 0 0', fontSize: 'var(--kc-text-caption)', color: 'var(--kc-text-subtle)' }}>
-                Reach <strong>Adult</strong> to keep more than one pet. Duplicates become real pets after that.
+                Pets you already own can be swapped right here. Growing one to <strong>Adult</strong> unlocks
+                adopting a new one and turns draw duplicates into real pets.
               </p>
             )}
           </section>

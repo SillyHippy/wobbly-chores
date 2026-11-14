@@ -381,6 +381,13 @@ export interface Prize {
   owned?: boolean;
   /** Outfit category for cosmetics (hat, face, back, outfit, aura, house, consumable, skin). */
   category?: string | null;
+  /* ---- real art for a cosmetic row (server joins `outfits`) ---- */
+  /** Art key, e.g. `acc_disco_hat` — what `getOutfit()` / `getHouse()` actually keys on. */
+  svgKey?: string | null;
+  /** Slot the item occupies on the pet (head, face, body, back, aura, room…). */
+  slot?: string | null;
+  /** Optional tint applied by the renderer. */
+  colorHex?: string | null;
   /* ---- direct-purchase pets (kind === 'pet') — see server/src/petStore.ts ---- */
   speciesId?: string;
   speciesSlug?: string;
@@ -464,6 +471,9 @@ export interface OutfitItem {
   appliesTo: string;
   emoji?: string | null;
   layerSlot?: string | null;
+  /** Art key (`acc_disco_hat`) — the Closet draws the real item, not a category emoji. */
+  svgKey?: string | null;
+  colorHex?: string | null;
   storeVisible?: boolean;
   isConsumable?: boolean;
   minTier?: string | null;

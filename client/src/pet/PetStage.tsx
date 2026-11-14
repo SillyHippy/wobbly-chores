@@ -15,6 +15,7 @@
 import { useMemo, useRef } from 'preact/hooks';
 import type { PetMood, PetStage as PetStageKey, PetSummary, Rarity } from '../lib/types';
 import { composePet } from './compose';
+import { getSpecies } from './creatures';
 import { getHouse } from './outfits';
 import { blinkTiming } from './interaction';
 import { pokePet } from './clock';
@@ -155,7 +156,18 @@ export function PetStage(props: PetStageProps) {
   const uid = props.petId ?? pet?.id ?? slug;
 
   const equippedKey = loadoutKey(equipped);
-  const wantsTurn = props.turnable === true;
+  /**
+   * Can this species actually be turned? Only species with a painted rear view can.
+   *
+   * This used to be decided AFTER composing, from `composed.hasBackView`, while the compose call
+   * was already told `showHouse: !wantsTurn` — so every species WITHOUT a back view (all of them
+   * except the wobbly avatar) composed with the house suppressed, then failed the turn check and
+   * never painted the room separately either. Result: a bought Spaceship House rendered the plain
+   * page background behind the pet while the plaque said "Spaceship House". Read the capability
+   * from the species table up front so `turn` and the house decision cannot disagree.
+   */
+  const canTurn = useMemo(() => getSpecies(slug).hasBackView === true, [slug]);
+  const turn = props.turnable === true && canTurn;
 
   const composed = useMemo(
     () =>
@@ -175,14 +187,12 @@ export function PetStage(props: PetStageProps) {
         houseSlug,
         // when the stage can turn, the room is painted ONCE outside the two
         // cross-fading sides, otherwise it would fade to half alpha at 90deg
-        showHouse: !wantsTurn,
-        shadow: !wantsTurn
+        showHouse: !turn,
+        shadow: !turn
       }),
     // `equippedKey` captures every field that changes the rendered outfits.
-    [slug, stage, mood, skeleton, uid, equippedKey, houseSlug, wantsTurn]
+    [slug, stage, mood, skeleton, uid, equippedKey, houseSlug, turn]
   );
-
-  const turn = wantsTurn && composed.hasBackView;
 
   const room = useMemo(
     () => (turn ? getHouse(houseSlug).svg : ''),

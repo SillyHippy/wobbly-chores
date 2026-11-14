@@ -49,6 +49,7 @@ import { RemindersCard } from './RemindersScreen';
 import { DailyDrawCard } from './DailyDrawCard';
 import { HousePicker, type HouseOption } from './HousePicker';
 import { HouseMoveIn } from './HouseMoveIn';
+import { BallIcon } from './BallIcon';
 import { getHouse } from '../../pet/outfits';
 import { prefersReducedMotion } from '../../pet/interaction';
 import type { InventoryItem, OutfitItem } from '../../lib/api';
@@ -906,7 +907,7 @@ export function HomeScreen(props: HomeScreenProps) {
                 Pet
               </button>
               <button type="button" class="kc-care-btn" onClick={() => void onCare('play')} aria-label={`Play ball with ${pet.name} (free)`} data-testid="play-btn">
-                <span class="kc-care-btn__emoji" aria-hidden="true">{'\u{1F3BE}'}</span>
+                <span class="kc-care-btn__emoji" aria-hidden="true"><BallIcon size={24} class="kc-care-btn__ball" /></span>
                 Play
               </button>
               <button

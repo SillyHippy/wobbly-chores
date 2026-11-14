@@ -2365,6 +2365,19 @@
 }
 
 .kc-prize__emoji { font-size: 30px; line-height: 1; }
+/* Real item art on a shelf tile (item 3) — the art IS the card, emoji is fallback. */
+.kc-prize__art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 68px;
+  width: 100%;
+  border-radius: var(--kc-radius-md, 12px);
+  background:
+    radial-gradient(90% 70% at 50% 18%, rgba(255, 255, 255, 0.7), transparent 70%),
+    var(--kc-surface-2, #f6f1ff);
+}
+.kc-shop-art { display: block; overflow: visible; }
 .kc-prize__name { font-family: var(--kc-font-ui); font-weight: 700; font-size: var(--kc-text-label); line-height: 1.2; }
 .kc-prize__desc { font-size: var(--kc-text-micro); color: var(--kc-text-subtle); line-height: 1.3; flex: 1; }
 .kc-prize__price { font-family: var(--kc-font-ui); font-weight: 800; font-size: var(--kc-text-label); color: var(--kc-sc-text); font-variant-numeric: tabular-nums; }
@@ -2959,6 +2972,11 @@
 .kc-pi--calm { animation: kc-pi-calm 700ms ease-in-out; }
 .kc-pi--chomp { animation: kc-pi-chomp 700ms ease-in-out; }
 .kc-pi--purr { animation: kc-pi-purr 1000ms ease-in-out; }
+/* Play: a real fetch — crouch at the throw, run after it, pounce to catch. */
+.kc-pi--crouch { animation: kc-pi-crouch 260ms ease-out; }
+.kc-pi--chase-r { animation: kc-pi-chase-r 620ms cubic-bezier(.3,.8,.4,1); }
+.kc-pi--chase-l { animation: kc-pi-chase-l 620ms cubic-bezier(.3,.8,.4,1); }
+.kc-pi--catch { animation: kc-pi-catch 620ms var(--kc-ease-spring, ease-out); }
 @keyframes kc-pi-bounce { 0%,100% { transform: translateY(0); } 40% { transform: translateY(-9px) scale(1.04); } }
 @keyframes kc-pi-wiggle { 0%,100% { transform: rotate(0); } 25% { transform: rotate(-6deg); } 75% { transform: rotate(6deg); } }
 @keyframes kc-pi-hop { 0%,100% { transform: translateY(0); } 30% { transform: translateY(-18px) scale(1.06); } 60% { transform: translateY(0) scale(0.97, 1.03); } 80% { transform: translateY(-6px); } }
@@ -2966,6 +2984,10 @@
 @keyframes kc-pi-calm { 0%,100% { transform: scale(1); } 50% { transform: scale(0.97); } }
 @keyframes kc-pi-chomp { 0%,100% { transform: scale(1); } 20% { transform: scale(1.06, 0.94); } 40% { transform: scale(0.96, 1.05); } 60% { transform: scale(1.06, 0.94); } 80% { transform: scale(0.98, 1.02); } }
 @keyframes kc-pi-purr { 0%,100% { transform: scale(1) rotate(0); } 25% { transform: scale(1.04, 0.97) rotate(-2deg); } 50% { transform: scale(0.98, 1.03) rotate(2deg); } 75% { transform: scale(1.03, 0.98) rotate(-1deg); } }
+@keyframes kc-pi-crouch { 0%,100% { transform: scale(1); } 55% { transform: translateY(4px) scale(1.06, 0.9); } }
+@keyframes kc-pi-chase-r { 0% { transform: translateX(0) rotate(0) scaleY(1); } 35% { transform: translateX(11px) translateY(-2px) rotate(3.5deg) scaleY(0.97); } 70% { transform: translateX(19px) translateY(-4px) rotate(2deg); } 100% { transform: translateX(0) translateY(0) rotate(0) scaleY(1); } }
+@keyframes kc-pi-chase-l { 0% { transform: translateX(0) rotate(0) scaleY(1); } 35% { transform: translateX(-11px) translateY(-2px) rotate(-3.5deg) scaleY(0.97); } 70% { transform: translateX(-19px) translateY(-4px) rotate(-2deg); } 100% { transform: translateX(0) translateY(0) rotate(0) scaleY(1); } }
+@keyframes kc-pi-catch { 0% { transform: translateY(0) scale(1); } 30% { transform: translateY(-22px) scale(1.05, 0.97); } 58% { transform: translateY(0) scale(1.08, 0.92); } 80% { transform: translateY(-7px) scale(1); } 100% { transform: translateY(0) scale(1); } }
 
 .kc-pi-hearts { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
 .kc-pi-hearts span { position: absolute; font-size: 22px; opacity: 0; animation: kc-heart-float 1000ms var(--kc-ease-out) forwards; animation-delay: calc(var(--kc-i) * 60ms); }
@@ -2976,16 +2998,22 @@
 @keyframes kc-pi-pop { 0% { opacity: 0; transform: translateY(8px) scale(0.6); } 20% { opacity: 1; transform: translateY(0) scale(1.1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px); } }
 @keyframes kc-pi-fade { 0% { opacity: 0; } 15% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
 
-.kc-pi__ball { position: absolute; left: 62%; bottom: 14px; font-size: 28px; pointer-events: none; animation: kc-pi-ball 1100ms cubic-bezier(.3,.7,.4,1) both; }
+.kc-pi__ball { position: absolute; left: 50%; top: 66%; margin-left: -13px; width: 26px; height: 26px; pointer-events: none; animation: kc-pi-ball 900ms cubic-bezier(.35,.6,.35,1) both; }
+.kc-pi__ball svg { display: block; }
 @keyframes kc-pi-ball {
-  0% { transform: translate(0, 0) scale(1); opacity: 1; }
-  45% { transform: translate(90px, -120px) scale(0.8); opacity: 1; }
-  100% { transform: translate(0, 0) scale(1); opacity: 1; }
+  0% { transform: translate(0, 0) rotate(0deg) scale(1); opacity: 1; }
+  10% { transform: translate(calc(var(--kc-dir, 1) * 8px), 8px) rotate(calc(var(--kc-dir, 1) * 20deg)) scale(0.96); opacity: 1; }
+  48% { transform: translate(calc(var(--kc-dir, 1) * 96px), -116px) rotate(calc(var(--kc-dir, 1) * 230deg)) scale(0.86); opacity: 1; }
+  78% { transform: translate(calc(var(--kc-dir, 1) * 54px), -34px) rotate(calc(var(--kc-dir, 1) * 330deg)) scale(0.94); opacity: 1; }
+  100% { transform: translate(0, 0) rotate(calc(var(--kc-dir, 1) * 400deg)) scale(1); opacity: 1; }
 }
 .kc-pi__ball.is-still { animation: kc-pi-fade 900ms ease both; }
+/* the Play button wears the same ball that flies, never an emoji */
+.kc-care-btn__ball { display: inline-block; vertical-align: middle; }
 
 @media (prefers-reduced-motion: reduce) {
-  .kc-pi--bounce, .kc-pi--wiggle, .kc-pi--hop, .kc-pi--giggle, .kc-pi--calm, .kc-pi--chomp, .kc-pi--purr { animation: none !important; }
+  .kc-pi--bounce, .kc-pi--wiggle, .kc-pi--hop, .kc-pi--giggle, .kc-pi--calm, .kc-pi--chomp, .kc-pi--purr,
+  .kc-pi--crouch, .kc-pi--chase-r, .kc-pi--chase-l, .kc-pi--catch { animation: none !important; }
   .kc-pi__badge { animation: kc-pi-fade 1300ms ease both; }
   .kc-pi__ball { animation: kc-pi-fade 900ms ease both; }
   .kc-pi-hearts span { animation: kc-pi-fade 1300ms ease both; transform: none; }
@@ -3002,7 +3030,15 @@
 .kc-tt--sided .kc-tt__back { opacity: var(--kc-yaw-back, 0); pointer-events: none; }
 
 .kc-tt__ring { position: absolute; inset: -4px; pointer-events: none; }
-.kc-tt__orbit { position: absolute; inset: 4px; border-radius: 50%; border: 2px dashed var(--kc-border, #d8cfe6); opacity: 0.16; }
+/* Item 6: the ring has to be SEEN to be discoverable — 0.16 read as no ring at all. */
+.kc-tt__orbit {
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  border: 2px dashed var(--kc-brand, #ff6b3d);
+  opacity: 0.42;
+}
+.kc-tt__ring-arrows { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--kc-brand, #ff6b3d); opacity: 0.55; }
 .kc-tt__zone { position: absolute; pointer-events: auto; touch-action: none; cursor: grab; }
 .kc-tt__zone:active { cursor: grabbing; }
 .kc-tt__zone--top { top: 0; left: 22px; right: 22px; height: 18px; }
@@ -3013,24 +3049,31 @@
 .kc-tt__knob {
   position: absolute;
   left: 50%;
-  bottom: 0;
-  width: 26px;
+  bottom: -2px;
   height: 26px;
-  margin-left: -13px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
+  min-width: 26px;
+  padding: 0 9px 0 6px;
+  margin-left: -30px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border-radius: 999px;
   background: var(--kc-surface, #fff);
-  border: var(--kc-border-width, 2px) solid var(--kc-border, #d8cfe6);
-  color: var(--kc-text-muted, #6b5f80);
-  font-size: 15px;
+  border: var(--kc-border-width, 2px) solid var(--kc-brand, #ff6b3d);
+  color: var(--kc-brand-text, #b23a12);
+  font-family: var(--kc-font-ui);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
   line-height: 1;
-  box-shadow: 0 2px 0 rgba(36, 21, 51, 0.08);
+  box-shadow: 0 2px 0 rgba(36, 21, 51, 0.1);
   pointer-events: auto;
   touch-action: none;
   cursor: grab;
   transition: transform var(--kc-dur-fast, 140ms) var(--kc-ease-spring, ease-out);
 }
+.kc-tt__knob-icon { width: 15px; height: 15px; flex: none; }
+.kc-tt__knob-label { white-space: nowrap; }
 .kc-tt__knob:active { transform: scale(0.92); cursor: grabbing; }
 .kc-tt__knob:focus-visible { outline: 3px solid var(--kc-brand, #ff6b3d); outline-offset: 2px; }
 

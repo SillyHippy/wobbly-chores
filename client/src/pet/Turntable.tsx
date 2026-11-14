@@ -165,6 +165,11 @@ export function Turntable(props: TurntableProps) {
       {/* the ring: four thin hit strips, so the middle of the stage is untouched */}
       <div class="kc-tt__ring" data-testid={props.testId ?? 'pet-rotate'}>
         <span class="kc-tt__orbit" aria-hidden="true" />
+        {/* Two arrowheads on the ring say "this circle turns" without a word. */}
+        <svg class="kc-tt__ring-arrows" viewBox="0 0 100 100" aria-hidden="true">
+          <path d="M6 50 l6 -5 v10 Z" />
+          <path d="M94 50 l-6 -5 v10 Z" />
+        </svg>
         <div class="kc-tt__zone kc-tt__zone--top" {...strip} />
         <div class="kc-tt__zone kc-tt__zone--left" {...strip} />
         <div class="kc-tt__zone kc-tt__zone--right" {...strip} />
@@ -181,7 +186,14 @@ export function Turntable(props: TurntableProps) {
             aria-valuetext="Facing you"
             onKeyDown={onKey as any}
           >
-            <span aria-hidden="true">↻</span>
+            {/* Drawn circular arrows, not the ↻ glyph — the glyph reads as browser-reload. */}
+            <svg class="kc-tt__knob-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4.2 10.4a7.6 7.6 0 0 1 12.6-4.2" />
+              <path d="M16.2 2.9v3.8h-3.8" />
+              <path d="M19.8 13.6A7.6 7.6 0 0 1 7.2 17.8" />
+              <path d="M7.8 21.1v-3.8h3.8" />
+            </svg>
+            <span class="kc-tt__knob-label">Spin</span>
           </div>
         </div>
       </div>
