@@ -147,7 +147,7 @@ export function StepUpSheet({ request, role, api, demo, cachedPin, onCancel, onA
     <Sheet
       open={Boolean(request)}
       onClose={onCancel}
-      title="Parental approval"
+      title="Confirm with your PIN"
       subtitle="This action moves points or changes the household. It is logged."
       width={452}
       side="center"

@@ -502,6 +502,7 @@ export function ReviewQueueTab({ query }: { query: string }) {
                 >
                   {blocked ? 'Blocked · self-approval' : `Approve · +${approvePoints(claim, deepOk)}`}
                 </Btn>
+                {blocked ? null : <p class="wc-stepup-hint">You'll confirm with your PIN</p>}
                 <div class="wc-claim__secondary">
                   <Btn variant="secondary" size="md" icon={<Undo2 size={16} />} disabled={blocked} onClick={() => setSendBackFor(claim)}>
                     Send back
@@ -716,10 +717,13 @@ function ClaimDetailSheet({
       subtitle={`${claim.userName} · ${claim.roomName ?? claim.roomTag} · submitted ${waitLabel(claim.waitingMinutes)} ago`}
       width={560}
       footer={
-        <div class="wc-sheet__actions">
-          <Btn variant="secondary" onClick={() => onSendBack(claim)}>Send back</Btn>
-          <Btn variant="mint" onClick={() => onApprove(claim)}>Approve · +{claim.pointsTotal}</Btn>
-        </div>
+        <>
+          <div class="wc-sheet__actions">
+            <Btn variant="secondary" onClick={() => onSendBack(claim)}>Send back</Btn>
+            <Btn variant="mint" onClick={() => onApprove(claim)}>Approve · +{claim.pointsTotal}</Btn>
+          </div>
+          <p class="wc-stepup-hint">You'll confirm with your PIN</p>
+        </>
       }
     >
       {loading ? <div class="wc-inline-loading"><Spinner /> Loading the claim…</div> : null}

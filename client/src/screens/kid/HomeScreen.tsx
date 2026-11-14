@@ -1266,7 +1266,7 @@ function moodDot(mood: PetMood | null, skeleton: boolean): 'happy' | 'hungry' | 
 
 export function hungerLabel(v: number): string {
   if (v >= 90) return 'FULL!';
-  if (v >= 70) return 'Full';
+  if (v >= 70) return 'Almost full';
   if (v >= 50) return 'Happy';
   if (v >= 30) return 'A little hungry';
   if (v >= 15) return 'Hungry';

@@ -78,7 +78,7 @@ function blankChore(rooms: RoomOption[]): AdminChore {
   };
 }
 
-function validateChore(chore: AdminChore, existing: AdminChore[]): ValidationIssue[] {
+export function validateChore(chore: AdminChore, existing: AdminChore[]): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
   if (!chore.title.trim()) issues.push({ field: 'title', message: 'A chore needs a title kids can read.', severity: 'error' });
   if (chore.pointsBase < 1) issues.push({ field: 'pointsBase', message: 'Points must be at least 1.', severity: 'error' });
@@ -99,7 +99,7 @@ function validateChore(chore: AdminChore, existing: AdminChore[]): ValidationIss
       other.title.trim().toLowerCase() === chore.title.trim().toLowerCase()
   );
   if (duplicate) {
-    issues.push({ message: `“${chore.title}” already exists in ${chore.roomName}. This would create a second one.`, severity: 'warning' });
+    issues.push({ message: `“${duplicate.title.trim()}” already exists in ${chore.roomName}. This would create a second one.`, severity: 'warning' });
   }
   return issues;
 }
@@ -556,6 +556,7 @@ function ChoreEditorSheet({
             <Btn variant="ink" onClick={() => onSave(draft)} disabled={blocking.length > 0}>
               {mode === 'new' ? 'Publish chore' : 'Save changes'}
             </Btn>
+            <p class="wc-stepup-hint">You'll confirm with your parent PIN</p>
           </div>
         </div>
       }
@@ -1098,6 +1099,7 @@ function BatchSheet({
             <Btn variant="ink" disabled={!rows.length || blocking.length > 0} onClick={() => onCreate(rows.map((row) => row.draft))}>
               Publish {rows.length || ''} chore{rows.length === 1 ? '' : 's'}
             </Btn>
+            <p class="wc-stepup-hint">You'll confirm with your parent PIN</p>
           </div>
         </div>
       }

@@ -2005,6 +2005,19 @@
   gap: 7px;
 }
 
+/* Step-up heads-up: sits under Publish / Approve so the PIN sheet never surprises. */
+.wc-stepup-hint {
+  flex-basis: 100%;
+  font-size: 11.5px;
+  color: var(--a-muted);
+  line-height: 1.4;
+}
+
+.wc-sheet__foot .wc-stepup-hint {
+  margin-top: 6px;
+  text-align: right;
+}
+
 .wc-claim__secondary {
   display: grid;
   grid-template-columns: 1fr 1fr;

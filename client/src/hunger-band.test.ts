@@ -1,6 +1,6 @@
 /**
  * Item 9 — the FULL band. The meter and the server flag must agree at the boundary:
- * 89 is "Full", 90 is "FULL!", and the server's `full` flag is hunger >= 100.
+ * 89 is "Almost full", 90 is "FULL!", and the server's `full` flag is hunger >= 100.
  */
 import { describe, expect, test } from 'bun:test'
 import { hungerLabel } from './screens/kid/HomeScreen'
@@ -15,8 +15,8 @@ describe('hungerLabel bands', () => {
     expect(hungerLabel(49)).toBe('A little hungry')
     expect(hungerLabel(50)).toBe('Happy')
     expect(hungerLabel(69)).toBe('Happy')
-    expect(hungerLabel(70)).toBe('Full')
-    expect(hungerLabel(89)).toBe('Full')
+    expect(hungerLabel(70)).toBe('Almost full')
+    expect(hungerLabel(89)).toBe('Almost full')
     expect(hungerLabel(90)).toBe('FULL!')
     expect(hungerLabel(100)).toBe('FULL!')
   })
