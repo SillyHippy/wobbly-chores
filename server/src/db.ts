@@ -15,6 +15,7 @@ import { ensureDualReward, ensurePenaltyDayScope } from './rewardMode'
 import { ensureCodeFreedom } from './codeFreedom'
 import { ensureHousesUsable } from './houses'
 import { ensurePetSourceStore } from './petStore'
+import { ensureContentTopup } from './contentTopup'
 import { runMonthlyResetIfNeeded } from './tz'
 
 const SRC_DIR = import.meta.dir
@@ -57,6 +58,8 @@ export function getDb(): Database {
   ensureHousesUsable(conn)
   // 008: pets.source accepts 'store' (direct pet purchase); idempotent table rebuild.
   ensurePetSourceStore(conn)
+  // 009: audit 2026-11-14 content top-up (wave-2 species, yard chores, secret codes) for EXISTING installs.
+  ensureContentTopup(conn)
   // Non-destructive, once: existing installs move to the invite login model (see household.ts).
   migrateLoginModel(conn)
   applyConfigFixes(conn)
