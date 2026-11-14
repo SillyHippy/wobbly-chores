@@ -251,7 +251,19 @@ export function ClosetAndPetsScreen(props: ClosetAndPetsScreenProps) {
         // Blueprint §5.5: the item lands with a 420ms beat (coin at 0, approve at 300).
         fireWhoa(outfit.slug, outfit.slot);
       }
-      hook.setMe({ ...me!, activePet: activePet ? { ...activePet, equipped: previewEquipped } : null });
+      // Item 5: the worn stack must SURVIVE the next wear. setMe used to patch only
+      // `activePet.equipped`; the pets effect then re-synced `pets` from the stale
+      // `me.pets` (fetched before any wear), so the preview forgot every earlier item
+      // and only the currently-selected one rendered. Patch the active pet inside
+      // `me.pets` too so the effect re-syncs from the updated stack.
+      const updatedActive = activePet ? { ...activePet, equipped: previewEquipped } : null;
+      hook.setMe({
+        ...me!,
+        activePet: updatedActive,
+        ...(me?.pets?.length && updatedActive
+          ? { pets: me.pets.map((p) => (p.id === updatedActive.id ? { ...p, equipped: previewEquipped } : p)) }
+          : {})
+      });
     } catch (err) {
       push(isOffline(err) ? 'No signal — try again in a bit.' : kidCopy(errorMessage(err), "Couldn't change that."), 'warn');
       playSound('error');
