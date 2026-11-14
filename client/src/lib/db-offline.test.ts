@@ -96,6 +96,24 @@ beforeAll(async () => {
   legacy.close();
 
   off = await import('./db-offline');
+
+  // bun executes every test file in one process. If another file imported db-offline
+  // first (hunger-band does, via screens/kid/HomeScreen), the `db` singleton was
+  // constructed before the fake IDB existed — Dexie snapshots dependencies into
+  // _deps at `new Dexie()`, so that instance stays poisoned no matter what the
+  // shared `Dexie.dependencies` table says afterwards. Point both the shared table
+  // and the poisoned instance's _deps at the fakes, then re-open it so it runs the
+  // v2 upgrade against the legacy v1 database exactly like it does in isolation.
+  const sharedDeps = (Dexie as any).dependencies;
+  sharedDeps.indexedDB = fakeIdb;
+  sharedDeps.IDBKeyRange = fakeKeyRange;
+  const singleton = off.db as any;
+  if (!singleton.idbdb && singleton._deps.indexedDB !== fakeIdb) {
+    singleton._deps.indexedDB = fakeIdb;
+    singleton._deps.IDBKeyRange = fakeKeyRange;
+    singleton.close({ disableAutoOpen: false });
+    await singleton.open();
+  }
 });
 
 function asUser(id: string, token: string) {
