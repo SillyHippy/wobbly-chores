@@ -35,6 +35,8 @@ export const SHOP_SECTIONS: ShopSectionSpec[] = [
 export interface ShelfPrize {
   kind: string;
   category?: string | null;
+  /** DB slug — used to route toy- slugs to Fun Stuff. */
+  slug?: string | null;
 }
 
 /**
@@ -51,6 +53,8 @@ export function sectionOf(p: ShelfPrize): ShopSection {
   if (p.kind === 'cosmetic') {
     if (p.category === 'house') return 'houses';
     if (p.category === 'consumable') return 'food';
+    // Toys live in Fun Stuff, not on the clothes shelf — a toy slug is not something you wear.
+    if (typeof p.slug === 'string' && p.slug.startsWith('toy-')) return 'fun';
     return 'clothes';
   }
   if (p.kind === 'pet_food') return 'food';

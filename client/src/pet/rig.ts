@@ -29,7 +29,9 @@ export type Slot =
   | 'held'
   | 'back'
   | 'aura'
-  | 'feet';
+  | 'feet'
+  /** Shelf-tile art (food items) — never worn on the rig. */
+  | 'none';
 
 export interface RigOverride {
   dx?: number;
@@ -73,6 +75,7 @@ export const SLOT_SPEC = {
   back: { grip: [50, 50], kind: 'prop' },
   aura: { grip: [50, 50], kind: 'prop' },
   feet: { grip: [50, 20], kind: 'prop' },
+  none: { grip: [50, 50], kind: 'prop' },
 } as const satisfies Record<Slot, { grip: Vec2; kind: string }>;
 
 const f = (v: number): string => {
@@ -136,6 +139,11 @@ export function transformFor(
     case 'feet': {
       const k = (rig.h / 100) * 0.62 * (o.sx ?? 1);
       return `translate(${f(rig.handR[0] + dx)},${f(rig.handR[1] + dy)}) rotate(${f(rot)}) scale(${f(k)}) translate(${f(-gx)},${f(-gy)})`;
+    }
+    case 'none': {
+      // Shelf-tile art (food items) is never worn on the rig; identity transform
+      // keeps the type honest if a caller ever passes one through.
+      return 'translate(0,0)';
     }
   }
 }

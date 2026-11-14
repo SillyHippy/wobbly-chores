@@ -46,6 +46,7 @@ const FRAME: Record<string, string> = {
   held: '18 18 64 64',
   feet: '10 8 80 92',
   skin: '10 10 80 80',
+  none: '14 22 72 64',
 };
 
 export function ShopItemArt(props: ShopItemArtProps) {

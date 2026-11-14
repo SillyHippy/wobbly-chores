@@ -115,7 +115,7 @@ describe('closet catalog routes (client contract)', () => {
     const dbRows = db.query('SELECT * FROM outfits WHERE is_active = 1').all() as any[]
     expect(rows.length).toBe(dbRows.length)
     const visible = rows.filter((o) => o.storeVisible)
-    expect(visible.length).toBe(35) // 17 launch items + 18 marketplace additions (2 skins held back)
+    expect(visible.length).toBe(45) // 17 launch + 18 marketplace + 10 audit additions (2 skins held back)
     for (const o of visible) expect(o.priceSc).toBeGreaterThan(0)
     for (const o of rows.filter((o) => !o.storeVisible)) expect(o.priceSc).toBeNull()
     const cats = new Set(visible.map((o) => o.category))

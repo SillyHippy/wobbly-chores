@@ -876,9 +876,169 @@ export const HOUSES: Record<string, HouseArt> = {
   },
 };
 
+/* ============================================================== toys == */
+
+/** Fun Stuff: small things a pet holds. Drawn, not emoji — the pet renders them. */
+const toys: OutfitArt[] = [
+  {
+    slug: 'acc_toy_ball',
+    name: 'Bouncy Ball',
+    slot: 'held',
+    z: 88,
+    grip: [50, 50],
+    rarity: 'white',
+    price: 30,
+    tags: ['held:toy'],
+    excludes: [],
+    blurb: 'Bounces forever. Never rolls under the same couch twice.',
+    svg: `
+      <circle cx="50" cy="50" r="16" fill="${A}" stroke="${B}" stroke-width="1.6"/>
+      <path d="M38 42 a18 18 0 0 1 16 -8" fill="none" stroke="#FFFFFF" stroke-width="3" opacity=".55"/>
+      <path d="M36 62 q14 8 28 0" fill="none" stroke="${B}" stroke-width="1.2" opacity=".35"/>
+      <circle cx="45" cy="46" r="2.4" fill="#FFFFFF" opacity=".8"/>`,
+  },
+  {
+    slug: 'acc_toy_kite',
+    name: 'Backyard Kite',
+    slot: 'held',
+    z: 88,
+    grip: [50, 50],
+    rarity: 'white',
+    price: 45,
+    tags: ['held:toy'],
+    excludes: [],
+    blurb: 'Flies best right after the yard is done.',
+    svg: `
+      <path d="M50 18 L70 44 L50 70 L30 44 Z" fill="${A}" stroke="${B}" stroke-width="1.6"/>
+      <path d="M50 18 L50 70 M30 44 L70 44" stroke="${B}" stroke-width="1" opacity=".45"/>
+      <path d="M50 70 q-6 10 -12 14" fill="none" stroke="${B}" stroke-width="1.4"/>
+      <path d="M62 50 q6 4 3 10 M38 50 q-6 4 -3 10" fill="none" stroke="${B}" stroke-width="1" opacity=".4"/>`,
+  },
+  {
+    slug: 'acc_toy_yoyo',
+    name: 'Glow Yo-Yo',
+    slot: 'held',
+    z: 88,
+    grip: [50, 50],
+    rarity: 'blue',
+    price: 70,
+    tags: ['held:toy', 'glows'],
+    excludes: [],
+    blurb: 'Walks the dog. Actually glows in the dark.',
+    svg: `
+      <path d="M50 34 v14" stroke="${B}" stroke-width="1.4"/>
+      <circle cx="50" cy="60" r="12" fill="${A}" stroke="${B}" stroke-width="1.6"/>
+      <circle cx="50" cy="60" r="7" fill="none" stroke="${C}" stroke-width="1.6" opacity=".8"/>
+      <circle cx="50" cy="60" r="2.2" fill="${D}"/>
+      <path d="M42 54 a12 12 0 0 1 6 -5" fill="none" stroke="#FFFFFF" stroke-width="2" opacity=".6"/>`,
+  },
+  {
+    slug: 'acc_toy_skate',
+    name: 'Tiny Skateboard',
+    slot: 'held',
+    z: 88,
+    grip: [50, 50],
+    rarity: 'blue',
+    price: 85,
+    tags: ['held:toy'],
+    excludes: [],
+    blurb: 'Half-pipe not included.',
+    svg: `
+      <rect x="30" y="52" width="40" height="7" rx="3.5" fill="${A}" stroke="${B}" stroke-width="1.4"/>
+      <path d="M32 52 q4 -5 8 0 M60 52 q4 -5 8 0" fill="${A}" stroke="${B}" stroke-width="1.2"/>
+      <circle cx="38" cy="63" r="3.4" fill="${C}" stroke="${B}" stroke-width="1"/>
+      <circle cx="62" cy="63" r="3.4" fill="${C}" stroke="${B}" stroke-width="1"/>
+      <path d="M34 55 h10 M56 55 h10" stroke="#FFFFFF" stroke-width="1.4" opacity=".5"/>`,
+  },
+  {
+    slug: 'acc_toy_drum',
+    name: 'Kitchen Drum Kit',
+    slot: 'held',
+    z: 88,
+    grip: [50, 50],
+    rarity: 'gold',
+    price: 130,
+    tags: ['held:toy', 'loud'],
+    excludes: [],
+    blurb: 'Two pots and a wooden spoon. The classic.',
+    svg: `
+      <ellipse cx="50" cy="56" rx="15" ry="5" fill="${A}" stroke="${B}" stroke-width="1.4"/>
+      <path d="M35 56 v10 a15 5 0 0 0 30 0 v-10" fill="${A}" stroke="${B}" stroke-width="1.4"/>
+      <path d="M35 61 a15 5 0 0 0 30 0" fill="none" stroke="${B}" stroke-width="1" opacity=".45"/>
+      <path d="M50 44 L64 30" stroke="${B}" stroke-width="2.2"/>
+      <circle cx="65" cy="29" r="4.6" fill="${C}" stroke="${B}" stroke-width="1.2"/>
+      <path d="M40 58 h20" stroke="#FFFFFF" stroke-width="1.2" opacity=".4"/>`,
+  },
+  {
+    slug: 'acc_toy_bubble',
+    name: 'Bubble Wand',
+    slot: 'held',
+    z: 88,
+    grip: [50, 50],
+    rarity: 'blue',
+    price: 95,
+    tags: ['held:toy', 'floats'],
+    excludes: [],
+    blurb: 'Bubbles pop when a chore lands.',
+    svg: `
+      <path d="M46 68 q-8 -18 6 -26" fill="none" stroke="${B}" stroke-width="1.6"/>
+      <circle cx="55" cy="34" r="9" fill="none" stroke="${A}" stroke-width="1.8"/>
+      <path d="M49 30 a9 9 0 0 1 8 -2" fill="none" stroke="#FFFFFF" stroke-width="1.6" opacity=".55"/>
+      <circle cx="68" cy="46" r="4" fill="none" stroke="${A}" stroke-width="1.2" opacity=".8"/>
+      <circle cx="64" cy="56" r="2.6" fill="none" stroke="${A}" stroke-width="1.2" opacity=".6"/>
+      <circle cx="71" cy="60" r="1.6" fill="${A}" opacity=".6"/>`,
+  },
+];
+
+/* ================================================== food items (shop tiles) ==
+   The Shop's Food & Snacks shelf drew emoji for every consumable because the
+   item_* art keys were never in the client catalogue (audit Gap 9, 2026-11-14).
+   These are shelf-tile art, not wearable layers: slot 'none', big centred
+   shapes, tinted by --kc-item-a so variant foods read as distinct dishes.
+   ============================================================================ */
+const foods: OutfitArt[] = [
+  {
+    slug: 'item_gourmet',
+    name: 'Gourmet Meal',
+    slot: 'none',
+    z: 0,
+    grip: [50, 50],
+    rarity: 'white',
+    price: 0,
+    tags: ['food'],
+    excludes: [],
+    svg: `
+      <ellipse cx="50" cy="72" rx="26" ry="7" fill="${B}" opacity=".25"/>
+      <path d="M28 68 a22 14 0 0 1 44 0 z" fill="#E9EDF5" stroke="${B}" stroke-width="1.6"/>
+      <ellipse cx="50" cy="68" rx="22" ry="8" fill="${A}" stroke="${B}" stroke-width="1.6"/>
+      <circle cx="43" cy="65" r="5" fill="#FFFFFF" opacity=".85"/>
+      <circle cx="57" cy="66" r="4" fill="#FFFFFF" opacity=".7"/>
+      <path d="M50 56 q3 -8 0 -14" stroke="${B}" stroke-width="1.4" fill="none" opacity=".5"/>`,
+  },
+  {
+    slug: 'item_cake',
+    name: 'Birthday Cake Slice',
+    slot: 'none',
+    z: 0,
+    grip: [50, 50],
+    rarity: 'white',
+    price: 12,
+    tags: ['food'],
+    excludes: [],
+    svg: `
+      <ellipse cx="50" cy="74" rx="24" ry="6" fill="${B}" opacity=".25"/>
+      <path d="M32 70 L32 46 Q50 36 68 46 L68 70 Z" fill="${A}" stroke="${B}" stroke-width="1.6"/>
+      <path d="M32 60 Q50 52 68 60" fill="none" stroke="#FFFFFF" stroke-width="3" opacity=".8"/>
+      <circle cx="50" cy="40" r="2.6" fill="#FFD43B"/>
+      <path d="M50 40 q4 -4 1 -8" stroke="#FFD43B" stroke-width="1.6" fill="none"/>
+      <circle cx="42" cy="44" r="1.4" fill="#FFFFFF" opacity=".8"/>
+      <circle cx="58" cy="43" r="1.4" fill="#FFFFFF" opacity=".8"/>`,
+  },
+];
+
 /* =============================================================== registry */
 
-export const OUTFITS: OutfitArt[] = [...hats, ...eyewear, ...face, ...body, ...back, ...held, ...feet, ...aura];
+export const OUTFITS: OutfitArt[] = [...hats, ...eyewear, ...face, ...body, ...back, ...held, ...feet, ...aura, ...toys, ...foods];
 
 export const OUTFITS_BY_SLUG: Record<string, OutfitArt> = OUTFITS.reduce<Record<string, OutfitArt>>(
   (acc, o) => {

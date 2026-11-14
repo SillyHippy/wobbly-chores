@@ -112,8 +112,8 @@ describe('every species on the shelf has roster art', () => {
     speciesBlock.slice(0, speciesBlock.indexOf(';')).matchAll(/\('sp_[a-z0-9_]+',\s*'([a-z0-9-]+)'/g)
   ).map((m) => m[1]);
 
-  test('the schema seeds 36 creatures and the client roster can draw every one', () => {
-    expect(slugs.length).toBe(36);
+  test('the schema seeds 44 creatures and the client roster can draw every one', () => {
+    expect(slugs.length).toBe(44);
     const missing = slugs.filter((slug) => !SPECIES[slug]);
     expect(missing).toEqual([]);
   });

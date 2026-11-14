@@ -195,3 +195,37 @@ describe('feed reaches FULL', () => {
     expect(rows.c).toBe(1)
   })
 })
+
+describe('cake feed (audit gap 4, 2026-11-14)', () => {
+  test('birthday cake is consumed on feed: full bar, celebrating mood, bonus growth', async () => {
+    // grant a cake slice directly into inventory (buy path is covered by storebatch)
+    db.query(
+      "INSERT INTO inventory (id, user_id, outfit_id, quantity, equipped, updated_at) VALUES ('inv_cake_test', 'u_tristan', 'of_food_cake', 1, 0, ?)",
+    ).run(new Date().toISOString())
+    setHunger(20)
+
+    const res = await api(`/api/v1/pets/${petId}/care`, {
+      method: 'POST',
+      token,
+      key: 'feedfull-cake-01',
+      body: { kind: 'feed' },
+    })
+    expect(res.status).toBe(200)
+    expect(res.json.data.pet.hunger).toBe(100)
+    expect(res.json.data.pet.full).toBe(true)
+    expect(res.json.data.pet.mood).toBe('celebrating')
+
+    // the slice is GONE — a kid never pays 12 SC for nothing
+    const inv = db
+      .query("SELECT quantity FROM inventory WHERE user_id = 'u_tristan' AND outfit_id = 'of_food_cake'")
+      .get() as { quantity: number } | undefined
+    expect(inv?.quantity ?? 0).toBe(0)
+
+    // bonus growth landed
+    const ev = db
+      .query("SELECT growth_ep_gain, hunger_delta FROM pet_care_events WHERE pet_id = ? AND kind = 'feed' ORDER BY rowid DESC LIMIT 1")
+      .get(petId) as { growth_ep_gain: number; hunger_delta: number }
+    expect(ev.growth_ep_gain).toBeGreaterThanOrEqual(10)
+    expect(ev.hunger_delta).toBe(80) // 20 -> 100
+  })
+})

@@ -114,15 +114,16 @@ const fund = (uid: string, n: number) =>
   postLedger(db, { userId: uid, kind: 'admin_adjust', sc: n, localDay: '2026-11-12', note: 'test funding', createdBy: 'u_joseph' } as any)
 
 describe('marketplace fullness migration', () => {
-  test('20 new outfits, 7 new prizes, one shelf SKU per sellable outfit (35 sellable cosmetics, 51 rows, 40 digital; 2 skins held back)', () => {
-    expect(NEW_OUTFITS.length).toBe(20)
+  test('30 new outfits, 7 new prizes, one shelf SKU per sellable outfit (45 sellable cosmetics, 61 rows, 50 digital; 2 skins held back)', () => {
+    // 2026-11-14 audit gaps 3+9: +6 Fun Stuff toys, +4 foods
+    expect(NEW_OUTFITS.length).toBe(30)
     expect(NEW_PRIZES.length).toBe(7)
-    expect(count('SELECT COUNT(*) AS c FROM outfits')).toBe(48)
-    expect(count('SELECT COUNT(*) AS c FROM outfits WHERE store_visible = 1 AND price_sc > 0')).toBe(35)
+    expect(count('SELECT COUNT(*) AS c FROM outfits')).toBe(58)
+    expect(count('SELECT COUNT(*) AS c FROM outfits WHERE store_visible = 1 AND price_sc > 0')).toBe(45)
     expect(count("SELECT COUNT(*) AS c FROM outfits WHERE id IN ('of_skin_neon','of_skin_galaxy') AND store_visible = 0")).toBe(2)
-    expect(count("SELECT COUNT(*) AS c FROM store_prizes WHERE kind = 'cosmetic' AND id LIKE 'pz\\_%' ESCAPE '\\'")).toBe(35)
-    expect(count('SELECT COUNT(*) AS c FROM store_prizes')).toBe(51)
-    expect(count("SELECT COUNT(*) AS c FROM store_prizes WHERE section = 'digital'")).toBe(40)
+    expect(count("SELECT COUNT(*) AS c FROM store_prizes WHERE kind = 'cosmetic' AND id LIKE 'pz\\_%' ESCAPE '\\'")).toBe(45)
+    expect(count('SELECT COUNT(*) AS c FROM store_prizes')).toBe(61)
+    expect(count("SELECT COUNT(*) AS c FROM store_prizes WHERE section = 'digital'")).toBe(50)
     // the shelf price always equals the outfit price (single source of truth)
     expect(count("SELECT COUNT(*) AS c FROM store_prizes p JOIN outfits o ON o.id = p.outfit_id WHERE p.id LIKE 'pz\\_%' ESCAPE '\\' AND (p.price_sc <> o.price_sc OR p.min_tier <> o.min_tier)")).toBe(0)
     expect(count("SELECT price_sc AS c FROM outfits WHERE id = 'of_house_castle'")).toBe(150)
@@ -142,8 +143,8 @@ describe('marketplace fullness migration', () => {
     // 2026-11-14: the digital shelf also carries one buyable row per active species (kind 'pet'),
     // so the prize count is stated without them and the pet count is checked on its own.
     const nonPet = (r.json.data as any[]).filter((p) => p.kind !== 'pet')
-    expect(nonPet.length).toBe(40)
-    expect((r.json.data as any[]).filter((p) => p.kind === 'pet').length).toBe(36)
+    expect(nonPet.length).toBe(50)
+    expect((r.json.data as any[]).filter((p) => p.kind === 'pet').length).toBe(44)
     const slugs = r.json.data.map((p: any) => p.slug)
     expect(new Set(slugs).size).toBe(slugs.length)
     expect(r.json.meta.pointsPerDollar).toBe(100)
@@ -160,7 +161,7 @@ describe('marketplace fullness migration', () => {
     db.query("UPDATE store_prizes SET min_tier = 'bronze' WHERE kind = 'cosmetic' AND id LIKE 'pz\\_%' ESCAPE '\\'").run()
     fund('u_jackson', 20000)
     const skus = db.query("SELECT * FROM store_prizes WHERE kind = 'cosmetic' AND id LIKE 'pz\\_%' ESCAPE '\\' ORDER BY sort_order").all() as any[]
-    expect(skus.length).toBe(35)
+    expect(skus.length).toBe(45)
     let n = 0
     for (const p of skus) {
       const before = sc('u_jackson')

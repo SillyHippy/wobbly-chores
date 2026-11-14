@@ -1285,6 +1285,9 @@ function careHandler(ctx: Ctx, auth: AuthContext) {
     const gourmet = ctx.db
       .query("SELECT * FROM inventory WHERE user_id = ? AND outfit_id = 'of_food_gourmet' AND quantity > 0")
       .get(auth.user.id) as { id: string; quantity: number } | null
+    const cake = ctx.db
+      .query("SELECT * FROM inventory WHERE user_id = ? AND outfit_id = 'of_food_cake' AND quantity > 0")
+      .get(auth.user.id) as { id: string; quantity: number } | null
 
     if (kibble) {
       ctx.db.query('UPDATE inventory SET quantity = quantity - 1, updated_at = ? WHERE id = ?').run(isoNow(), kibble.id)
@@ -1294,6 +1297,14 @@ function careHandler(ctx: Ctx, auth: AuthContext) {
       ctx.db.query('UPDATE inventory SET quantity = quantity - 1, updated_at = ? WHERE id = ?').run(isoNow(), gourmet.id)
       usedItem = 'of_food_gourmet'
       hungerDelta = 100
+    } else if (cake) {
+      // Gap 4 (audit 2026-11-14): Birthday Cake was sold but never consumed — a kid spent
+      // 12 SC on nothing. Cake is the celebration food: full bar, party mood, bonus growth.
+      ctx.db.query('UPDATE inventory SET quantity = quantity - 1, updated_at = ? WHERE id = ?').run(isoNow(), cake.id)
+      usedItem = 'of_food_cake'
+      hungerDelta = 100
+      growthGain = 10
+      mood = 'celebrating'
     } else {
       // One meal reaches FULL (the delta is +100, capped at 100 below) — a meal that only
       // nudges the bar by 25 never produced the FULL state Joe asked for.
@@ -1315,8 +1326,9 @@ function careHandler(ctx: Ctx, auth: AuthContext) {
       }
       hungerDelta = 100
     }
-    growthGain = 5
-    mood = 'celebrating'
+    // Every meal earns base growth; the cake branch already set its own bigger bonus.
+    growthGain = Math.max(growthGain, 5)
+    mood = mood === 'celebrating' ? mood : 'celebrating'
     fedAt = isoNow()
   } else if (kind === 'play') {
     hungerDelta = 0

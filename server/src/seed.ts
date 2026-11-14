@@ -340,6 +340,67 @@ const CHORES: SeedChore[] = [
     focusHint: 'Drawer by drawer.',
     iconColor: '#2FD3B4',
   },
+  // --- Yard (audit Gap 6, 2026-11-14: the yard bundle paid a +30 bonus with zero yard chores) ---
+  {
+    id: 'take_bins_out',
+    title: 'Take the bins out',
+    emoji: '🗑️',
+    room: 'yard',
+    points: 10,
+    steps: ['Check both bins are not too heavy', 'Roll them to the curb', 'Put the lids on tight', 'Come back and close the gate'],
+    checklist: ['bins at the curb', 'lids closed', 'nothing left on the grass'],
+    isDaily: false,
+    repeat: 'weekly',
+    minutes: 5,
+    focusHint: 'Bins first. Then done.',
+    iconColor: '#2FD3B4',
+  },
+  {
+    id: 'water_plants',
+    title: 'Water the garden plants',
+    emoji: '🪴',
+    room: 'yard',
+    points: 12,
+    steps: ['Fill the watering can', 'Water each pot until the soil is damp', 'Check for dry corners', 'Roll the hose back up'],
+    checklist: ['soil is damp in every pot', 'no puddles on the patio', 'hose rolled back up'],
+    isDaily: false,
+    repeat: 'weekly',
+    minutes: 8,
+    focusHint: 'One pot at a time.',
+    iconColor: '#7BC47F',
+  },
+  {
+    id: 'sweep_patio',
+    title: 'Sweep the patio',
+    emoji: '🧹',
+    room: 'yard',
+    points: 15,
+    steps: ['Pick up toys and shoes first', 'Sweep from the house outward', 'Sweep around the furniture legs', 'Bin the pile'],
+    checklist: ['patio swept', 'furniture legs clear', 'pile binned'],
+    isDaily: false,
+    repeat: 'weekly',
+    minutes: 10,
+    focusHint: 'One slab at a time.',
+    iconColor: '#FBBF24',
+  },
+  {
+    id: 'mow_yard',
+    title: 'Help mow the yard (with a parent)',
+    emoji: '🌿',
+    room: 'yard',
+    points: 35,
+    deepBonus: 15,
+    steps: ['Pick up toys and sticks first', 'Walk the yard with the parent running the mower', 'Rake the clippings into a pile', 'Put clippings in the green bin'],
+    checklist: ['toys picked up before mowing', 'clippings raked into the bin', 'hose coil hung up'],
+    deepTasks: ['Edge along the fence line', 'Sweep the clippings off the patio'],
+    isDaily: false,
+    big: true,
+    repeat: 'weekly',
+    minutes: 30,
+    focusHint: 'Toys first, then mow.',
+    iconColor: '#7BC47F',
+    deepEnabled: true,
+  },
 ]
 
 interface SeedOutfit {
@@ -622,6 +683,27 @@ export function seedDatabase(db: Database): void {
       'sc_baseboard9', 'BASEBOARD9', 'Baseboard Treasure',
       'Behind hallway hamper', 'Look low, behind the wicker.', 'living_room',
       40, 40, 40, 1, 'per_child', 1, null, ts, ts,
+    )
+    // Audit Gap 8 (2026-11-14): four more codes, spread across rooms and tiers.
+    insertCode.run(
+      'sc_fridge5', 'FRIDGE5', 'Fridge Magnet Fortune',
+      'Behind the fridge magnets', 'Check the big fridge door.', 'kitchen',
+      30, 30, 30, 0, 'per_child', 1, null, ts, ts,
+    )
+    insertCode.run(
+      'sc_pantry3', 'PANTRY3', 'Pantry Stash',
+      'Top shelf, behind the cereal', 'It is up high.', 'kitchen',
+      40, 40, 40, 1, 'single_use', 1, 1, ts, ts,
+    )
+    insertCode.run(
+      'sc_towel2', 'TOWEL2', 'Towel Rack Token',
+      'Under the folded towels', 'Second shelf, laundry.', 'laundry',
+      35, 35, 35, 0, 'per_child', 1, null, ts, ts,
+    )
+    insertCode.run(
+      'sc_garden7', 'GARDEN7', 'Gnome Garden Cache',
+      'Under the garden gnome', 'Check the gnome.', 'yard',
+      60, 60, 60, 0, 'per_child', 1, null, ts, ts,
     )
 
     db.query('INSERT OR IGNORE INTO schema_migrations (version, applied_at, checksum, note) VALUES (?, ?, NULL, ?)')

@@ -89,7 +89,16 @@ export const DRAW_POOL: SpeciesInfo[] = [
   { id: 'sp_gold_dragon', slug: 'gold-dragon', name: 'Gold Dragon', family: 'mythic', rarity: 'purple', emoji: '🏆', blurb: 'The flex. The legend.', power: 'Bonus coins on your biggest chore' },
   { id: 'sp_phoenix', slug: 'phoenix', name: 'Phoenix', family: 'mythic', rarity: 'purple', emoji: '🔥', blurb: 'Comes back every time.', power: 'Revives with a bonus' },
   { id: 'sp_kraken', slug: 'kraken', name: 'Kraken', family: 'mythic', rarity: 'purple', emoji: '🐙', blurb: 'Eight arms, eight jobs done.', power: 'Extra draw ticket' },
-  { id: 'sp_kitsune', slug: 'kitsune', name: 'Kitsune Fox', family: 'mythic', rarity: 'purple', emoji: '🦊', blurb: 'Nine tails of mischief.', power: 'Lucky draws' }
+  { id: 'sp_kitsune', slug: 'kitsune', name: 'Kitsune Fox', family: 'mythic', rarity: 'purple', emoji: '🦊', blurb: 'Nine tails of mischief.', power: 'Lucky draws' },
+  /* wave 2 (roster-wave2.ts): farm, arctic, jungle, desert, fantasy-light */
+  { id: 'sp_duck', slug: 'duck', name: 'Duck', family: 'draw_pool', rarity: 'white', emoji: '🦆', blurb: 'Waddles to every chore and quacks about it afterwards.', power: 'Quack-boosts one chore per day' },
+  { id: 'sp_goat', slug: 'goat', name: 'Goat', family: 'draw_pool', rarity: 'white', emoji: '🐐', blurb: 'Climbs the laundry mountain. Headbutts the messy ones.', power: '+10% on big chores' },
+  { id: 'sp_puffin', slug: 'puffin', name: 'Puffin', family: 'draw_pool', rarity: 'blue', emoji: '🐧', blurb: 'Formal little sea-parrot.', power: 'One extra deep-clean window per month' },
+  { id: 'sp_toucan', slug: 'toucan', name: 'Toucan', family: 'draw_pool', rarity: 'blue', emoji: '🦜', blurb: 'Carries a very big to-do list.', power: null },
+  { id: 'sp_fennec', slug: 'fennec', name: 'Fennec Fox', family: 'draw_pool', rarity: 'blue', emoji: '🦊', blurb: 'All ears, all the time.', power: '+1 free snack on 5-day streaks' },
+  { id: 'sp_scorpion', slug: 'scorpion', name: 'Scorpion', family: 'draw_pool', rarity: 'blue', emoji: '🦂', blurb: 'Pinch-proof. Mostly.', power: 'Blocks one send-back per week' },
+  { id: 'sp_narwhal', slug: 'narwhal', name: 'Narwhal', family: 'draw_pool', rarity: 'gold', emoji: '🐋', blurb: 'The unicorn of the sea, but real.', power: '+25% deep-clean bonus' },
+  { id: 'sp_unicorn', slug: 'unicorn', name: 'Unicorn Foal', family: 'draw_pool', rarity: 'gold', emoji: '🦄', blurb: 'Sparkle trail included.', power: 'One boosted draw per week' }
 ];
 
 const BY_SLUG = new Map<string, SpeciesInfo>();
@@ -102,7 +111,9 @@ const EMOJI_BY_SLUG: Record<string, string> = {
   'googly-ghost': '👻', 'slime-monster': '🟢', 'top-hat-legs': '🎩', triceratops: '🦕',
   stegosaurus: '🦎', wolf: '🐺', fox: '🦊', dragon: '🐲', 'shadow-dragon': '🐉',
   'frost-dragon': '❄️', 'gold-dragon': '🏆', phoenix: '🔥', kraken: '🐙', kitsune: '🦊',
-  'dire-wolf': '🐺', 'void-axolotl': '🦎', 'golden-capybara': '🦫', 'skele-t-rex': '💀'
+  'dire-wolf': '🐺', 'void-axolotl': '🦎', 'golden-capybara': '🦫', 'skele-t-rex': '💀',
+  duck: '🦆', goat: '🐐', puffin: '🐧', toucan: '🦜', fennec: '🦊', scorpion: '🦂',
+  narwhal: '🐋', unicorn: '🦄'
 };
 
 /** Never returns undefined — unknown species still get a friendly glyph. */

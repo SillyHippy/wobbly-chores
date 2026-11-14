@@ -1528,7 +1528,16 @@ INSERT INTO species (id, slug, display_name, family, rarity, is_starter, is_draw
   ('sp_void_axolotl',  'void-axolotl',  'Void Axolotl',   'mythic',     'purple', 0, 1, 'sp_axolotl', 'body_axolotl_void', 'void_black', 'between_worlds', 'Mystery chests can appear on check-in',           220, 540, 1100, 57),
   ('sp_golden_capybara','golden-capybara','Golden Capybara','mythic',    'purple', 0, 1, 'sp_capybara', 'body_round_large', 'gold_leaf',  'pure_aura',      '+5% on ALL Store Coins earned',                    220, 540, 1100, 58),
   ('sp_kitsune_fox',   'kitsune-fox',   'Kitsune Fox',    'mythic',     'gold',   0, 1, 'sp_fox',    'body_fox_multi',     'spirit_white', 'sly_saver',     'Shop items cost 10% less on Sundays',              200, 500, 1000, 59),
-  ('sp_skele_t_rex',   'skele-t-rex',   'Skele-T-Rex',    'mythic',     'purple', 0, 1, 'sp_t_rex',  'body_dino_skeleton','bone_white',   'stomp',          '+10% Evolution Points on deep-clean chores',       220, 540, 1100, 60);
+  ('sp_skele_t_rex',   'skele-t-rex',   'Skele-T-Rex',    'mythic',     'purple', 0, 1, 'sp_t_rex',  'body_dino_skeleton','bone_white',   'stomp',          '+10% Evolution Points on deep-clean chores',       220, 540, 1100, 60),
+  -- Wave 2 draw pool (farm, arctic, jungle, desert, fantasy-light — art = roster-wave2.ts)
+  ('sp_duck',          'duck',          'Duck',           'draw_pool',  'white',  0, 1, NULL, 'body_round_wide',  'sunny_yellow', 'waddle',         'Quack-boosts one chore per day',                 80,  240, 600,  61),
+  ('sp_goat',          'goat',          'Goat',           'draw_pool',  'white',  0, 1, NULL, 'body_round_tall',  'cream_wool',   'headbutt',      'Cleats clutter into order: +10% on big chores',  80,  240, 600,  62),
+  ('sp_puffin',        'puffin',        'Puffin',         'draw_pool',  'blue',   0, 1, NULL, 'body_round_small', 'arctic_splash', 'ice_breaker',   'One extra deep-clean window per month',          250, 750, 2000, 63),
+  ('sp_toucan',        'toucan',        'Toucan',         'draw_pool',  'blue',   0, 1, NULL, 'body_round_long',  'tropic_pop',    'big_bill',      'Carries a very big to-do list',                  250, 750, 2000, 64),
+  ('sp_fennec',        'fennec',        'Fennec Fox',     'draw_pool',  'blue',   0, 1, NULL, 'body_round_small', 'desert_sand',   'satellite_ears','Hears the snack drawer: +1 free snack on 5-day streaks', 250, 750, 2000, 65),
+  ('sp_scorpion',      'scorpion',      'Scorpion',       'draw_pool',  'blue',   0, 1, NULL, 'body_round_large', 'amber_glow',    'pinch_proof',   'Blocks one send-back per week',                  250, 750, 2000, 66),
+  ('sp_narwhal',       'narwhal',       'Narwhal',        'draw_pool',  'gold',   0, 1, NULL, 'body_blob',        'deep_sea',      'tusk_sweep',    'Spears dust bunnies: +25% deep-clean bonus',     500, 1500, 4000, 67),
+  ('sp_unicorn',       'unicorn',       'Unicorn Foal',   'draw_pool',  'gold',   0, 1, NULL, 'body_round_large', 'candy_mane',    'sparkle_trail', 'One boosted draw per week',                      500, 1500, 4000, 68);
 
 -- --- Starter cosmetics (free, so the dress-up screen is never empty) ---------------
 INSERT INTO outfits (id, slug, name, category, layer_slot, applies_to, rarity, price_sc, is_consumable, svg_key, color_hex, store_visible, drawable, sort_order) VALUES

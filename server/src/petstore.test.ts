@@ -163,7 +163,7 @@ describe('the shelf sells every species', () => {
     expect(r.status).toBe(200)
     const pets = (r.json.data as any[]).filter((p) => p.kind === 'pet')
     const activeSpecies = count('SELECT COUNT(*) AS c FROM species WHERE is_active = 1 AND is_drawable = 1')
-    expect(activeSpecies).toBe(36)
+    expect(activeSpecies).toBe(44)
     expect(pets.length).toBe(activeSpecies)
 
     const byId = new Map(pets.map((p) => [p.speciesId, p]))
@@ -199,7 +199,7 @@ describe('the shelf sells every species', () => {
   test('GET /store carries the same pet list, so an API consumer needs no second call', async () => {
     const r = await api('/api/v1/store', { token: tok.tristan })
     expect(r.status).toBe(200)
-    expect((r.json.data.pets as any[]).length).toBe(36)
+    expect((r.json.data.pets as any[]).length).toBe(44)
     expect(r.json.data.pets[0].kind).toBe('pet')
   })
 
@@ -423,7 +423,7 @@ describe('buying a pet', () => {
     expect(petsOf('u_tristan').filter((p) => p.species_id === 'sp_corgi').length).toBe(before + 2)
   })
 
-  test('every one of the 36 species can actually be bought (the whole point of the request)', async () => {
+  test('every one of the 44 species can actually be bought (the whole point of the request)', async () => {
     const ids = (db.query('SELECT id FROM species WHERE is_active = 1 AND is_drawable = 1').all() as any[]).map(
       (r) => r.id,
     )
