@@ -56,6 +56,12 @@ export function ShopItemArt(props: ShopItemArtProps) {
 
   if (isRoom) {
     const art = getHouse(props.slug ?? props.svgKey);
+    // Variant rooms (castle-night) share the parent art; the DB colour is the differentiator.
+    // House art is authored with hardcoded fills, so a CSS var would be a no-op — apply the
+    // variant colour as a soft multiply overlay so day/night variants read as distinct rooms.
+    const roomInner = props.colorHex
+      ? `<g>${art.svg}<rect x="0" y="0" width="200" height="200" fill="${props.colorHex}" opacity="0.28" style="mix-blend-mode:multiply"/></g>`
+      : art.svg;
     return (
       <svg
         class="kc-shop-art"
@@ -67,9 +73,8 @@ export function ShopItemArt(props: ShopItemArtProps) {
         data-testid={`shop-art-${props.slug}`}
         data-art-key={art.slug}
         data-art-kind="room"
-      >
-        {art.svg}
-      </svg>
+        dangerouslySetInnerHTML={{ __html: roomInner }}
+      />
     );
   }
 
