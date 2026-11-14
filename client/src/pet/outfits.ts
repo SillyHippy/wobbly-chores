@@ -1034,6 +1034,26 @@ const foods: OutfitArt[] = [
       <circle cx="42" cy="44" r="1.4" fill="#FFFFFF" opacity=".8"/>
       <circle cx="58" cy="43" r="1.4" fill="#FFFFFF" opacity=".8"/>`,
   },
+  {
+    slug: 'item_kibble',
+    name: 'Pet Kibble',
+    slot: 'none',
+    z: 0,
+    grip: [50, 50],
+    rarity: 'white',
+    price: 0,
+    tags: ['food'],
+    excludes: [],
+    svg: `
+      <ellipse cx="50" cy="74" rx="24" ry="6" fill="${B}" opacity=".25"/>
+      <path d="M30 70 Q50 58 70 70 L68 74 Q50 82 32 74 Z" fill="#E9EDF5" stroke="${B}" stroke-width="1.6"/>
+      <ellipse cx="50" cy="68" rx="21" ry="8" fill="${A}" stroke="${B}" stroke-width="1.6"/>
+      <ellipse cx="42" cy="66" rx="4.4" ry="2.8" fill="#8B5E3C" transform="rotate(-16 42 66)"/>
+      <ellipse cx="52" cy="69" rx="4" ry="2.6" fill="#8B5E3C" transform="rotate(12 52 69)"/>
+      <ellipse cx="60" cy="65" rx="3.6" ry="2.4" fill="#8B5E3C" transform="rotate(-8 60 65)"/>
+      <ellipse cx="46" cy="71" rx="3.4" ry="2.2" fill="#A47148" transform="rotate(20 46 71)"/>
+      <ellipse cx="56" cy="72" rx="3.2" ry="2.1" fill="#A47148" transform="rotate(-14 56 72)"/>`,
+  },
 ];
 
 /* =============================================================== registry */
