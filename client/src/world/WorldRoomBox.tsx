@@ -13,7 +13,7 @@
  * Stateless + offline-safe: the parent (Closet room pane) owns the world state
  * and the API calls; this component reports intent via callbacks.
  */
-import { useRef, useState } from 'preact/hooks';
+import { useRef, useState, useEffect } from 'preact/hooks';
 import type {
   FurnitureItem,
   FurnitureReaction,
@@ -21,7 +21,7 @@ import type {
   WorldPlacement,
   WorldRoom
 } from '../lib/worldTypes';
-import { footprint } from './placement';
+import { footprint, roomCellPx } from './placement';
 import { themeFor } from './themes';
 import { ShopItemArt } from '../screens/kid/ShopItemArt';
 
@@ -77,6 +77,39 @@ export function WorldRoomBox(props: WorldRoomBoxProps) {
     timer.current = window.setTimeout(() => setReacting(null), 1100);
   };
 
+  /**
+   * Responsive cell size — measured, not inherited. The box element fills its
+   * pane (width:100%); a ResizeObserver feeds the live content width into
+   * roomCellPx(), and BOTH the grid tracks and the item spans below derive
+   * from that one number, so furniture can never land off the visible grid.
+   * Until the first measurement lands we render the same math against the
+   * full viewport width (happy-dom SSR-safe: no matchMedia, no layout thrash).
+   */
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  const [boxW, setBoxW] = useState<number>(() =>
+    typeof document !== 'undefined' ? document.documentElement.clientWidth || 390 : 390
+  );
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver((entries) => {
+      const w = entries[entries.length - 1]?.contentRect?.width;
+      if (w && w > 0) setBoxW(Math.round(w));
+    });
+    ro.observe(el);
+    setBoxW(Math.round(el.getBoundingClientRect().width) || boxW);
+    return () => ro.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // The ONE cell number everything shares (grid px tracks + item spans).
+  // boxW-4: .kc-wr paints 2px borders that getBoundingClientRect includes but
+  // the content box (what the grid lives in) does not.
+  const cell = roomCellPx(boxW - 4, grid.w);
+  // Grid box = tracks + gaps + padding, all from the same cell number — so
+  // declared width, track sizing and item spans can never disagree.
+  const gridW = grid.w * cell + (grid.w - 1) * 2 + 16;
+
   const cells = [];
   for (let y = 0; y < grid.h; y++) {
     for (let x = 0; x < grid.w; x++) {
@@ -86,7 +119,9 @@ export function WorldRoomBox(props: WorldRoomBoxProps) {
           class="kc-wr-cell"
           style={{
             gridColumn: `${x + 1} / span 1`,
-            gridRow: `${y + 1} / span 1`
+            gridRow: `${y + 1} / span 1`,
+            width: `${cell}px`,
+            height: `${cell}px`
           }}
         />
       );
@@ -94,7 +129,13 @@ export function WorldRoomBox(props: WorldRoomBoxProps) {
   }
 
   return (
-    <div class="kc-wr" data-testid="world-room-box" data-theme-slug={room.themeSlug}>
+    <div
+      class="kc-wr"
+      ref={boxRef}
+      style={{ width: '100%' }}
+      data-testid="world-room-box"
+      data-theme-slug={room.themeSlug}
+    >
       <div
         class="kc-wr__wall"
         style={{ background: theme.wall, borderColor: theme.accent }}
@@ -107,8 +148,9 @@ export function WorldRoomBox(props: WorldRoomBoxProps) {
         class="kc-wr__grid"
         style={{
           background: theme.floor,
-          gridTemplateColumns: `repeat(${grid.w}, 1fr)`,
-          gridTemplateRows: `repeat(${grid.h}, 1fr)`
+          width: `${gridW}px`,
+          gridTemplateColumns: `repeat(${grid.w}, ${cell}px)`,
+          gridTemplateRows: `repeat(${grid.h}, ${cell}px)`
         }}
         data-testid="world-room-grid"
       >

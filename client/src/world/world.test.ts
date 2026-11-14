@@ -9,7 +9,7 @@
  */
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
-import { footprint, overlaps, validatePlacement, firstFreeSpot, placementProblemCopy, DEFAULT_GRID } from './placement';
+import { footprint, overlaps, validatePlacement, firstFreeSpot, placementProblemCopy, DEFAULT_GRID, roomCellPx, gridInnerPx, MIN_CELL_PX, MAX_CELL_PX } from './placement';
 import { themeFor, ROOM_THEMES } from './themes';
 import { WorldRoomBox } from './WorldRoomBox';
 import type { FurnitureItem, WorldPlacement, WorldRoom } from '../lib/worldTypes';
@@ -108,6 +108,40 @@ describe('firstFreeSpot', () => {
     ];
     const spot = firstFreeSpot(item('furn_bed', 2, 1), true, others, CATALOG, GRID);
     expect(spot).toEqual({ gx: 5, gy: 0 });
+  });
+});
+
+describe('roomCellPx / gridInnerPx (responsive room scaling)', () => {
+  test('390px phone pane: cells ~55-60px, whole 6×6 grid fits inside', () => {
+    // 366 usable = 390 − 2×12 gutter; grid = 6×56 + 5×2 gaps + 2×8 padding = 362
+    const cell = roomCellPx(366, 6);
+    expect(cell).toBe(56);
+    const gridW = 6 * cell + 5 * 2 + 2 * 8;
+    expect(gridW).toBeLessThanOrEqual(366);
+    expect(gridW).toBeGreaterThan(320); // ~93% of the pane — a real room, not a stamp
+  });
+
+  test('clamps: never below MIN_CELL_PX, never above MAX_CELL_PX', () => {
+    expect(roomCellPx(0, 6)).toBe(MIN_CELL_PX);
+    expect(roomCellPx(10, 6)).toBe(MIN_CELL_PX);
+    expect(roomCellPx(4000, 6)).toBe(MAX_CELL_PX);
+    expect(roomCellPx(99999, 2)).toBe(MAX_CELL_PX);
+  });
+
+  test('integer cells across viewports (grid and items share one number)', () => {
+    expect(roomCellPx(720, 6)).toBe(115); // ⌊(720−16−10)/6⌋
+    for (const w of [320, 390, 430, 768, 1024, 1440]) {
+      const c = roomCellPx(w, 6);
+      expect(Number.isInteger(c)).toBe(true);
+      expect(c).toBeGreaterThanOrEqual(MIN_CELL_PX);
+      expect(c).toBeLessThanOrEqual(MAX_CELL_PX);
+    }
+  });
+
+  test('gridInnerPx subtracts padding and gaps, floors at 0', () => {
+    expect(gridInnerPx(366, 6)).toBe(340); // 366 − 16 − 10
+    expect(gridInnerPx(0, 6)).toBe(0);
+    expect(gridInnerPx(20, 6)).toBe(0);
   });
 });
 

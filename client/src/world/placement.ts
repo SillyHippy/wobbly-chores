@@ -101,3 +101,30 @@ export function placementProblemCopy(code: PlacementProblem): string {
       return 'Something is already standing there.';
   }
 }
+
+/* ------------------------------------------------------------------------ *
+ * Responsive cell metrics — ONE math shared by the grid tracks and every
+ * item span, so a 6×6 room fits a 390px phone pane with no negative offsets
+ * (fleet bug 2026-11-14: 1fr tracks inherited a 1052px pane min-content and
+ * the room rendered 1048px wide at x=-329, furniture entirely off-screen).
+ * ------------------------------------------------------------------------ */
+
+/** Floor for a cell in px — keeps cells tappable on tiny panes / landscape. */
+export const MIN_CELL_PX = 28;
+/** Ceiling for a cell in px — the room never balloons on wide screens. */
+export const MAX_CELL_PX = 170;
+
+/** Interior width available to the n-column grid: (container − padding) − gaps. */
+export function gridInnerPx(containerPx: number, cols: number, gapPx = 2, paddingPx = 8): number {
+  return Math.max(0, containerPx - 2 * paddingPx - (cols - 1) * gapPx);
+}
+
+/**
+ * Cell size for a container of `containerPx` px wide with `cols` columns:
+ * (container − padding − gaps) / cols, clamped to [MIN_CELL_PX, MAX_CELL_PX].
+ * Pure + integer so tests and the ResizeObserver agree exactly.
+ */
+export function roomCellPx(containerPx: number, cols: number, gapPx = 2, paddingPx = 8): number {
+  const inner = gridInnerPx(containerPx, cols, gapPx, paddingPx);
+  return Math.min(MAX_CELL_PX, Math.max(MIN_CELL_PX, Math.floor(inner / cols)));
+}

@@ -3399,10 +3399,15 @@
   display: grid;
   gap: 2px;
   padding: 8px;
+  /* Cell px come from roomCellPx() in WorldRoomBox.tsx (one shared math); the
+     fixed-width tracks center here so a narrow pane can never push content
+     off-screen. margin-inline:auto is meaningful once the JS measurement has
+     fixed the track widths; before that the tracks are 1fr-like px floors. */
+  margin-inline: auto;
 }
 
 .kc-wr-cell {
-  min-height: 40px;
+  min-height: 0;
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.28);
   box-shadow: inset 0 0 0 1px rgba(36, 21, 51, 0.05);
@@ -3566,4 +3571,13 @@
 }
 
 /* Pane wrapper for the whole Room target (switcher + box + tray). */
-.kc-wr-pane { display: flex; flex-direction: column; gap: 10px; }
+.kc-wr-pane {
+  /* Flex item of the centered .kc-closet-preview: without an explicit width +
+     min-width:0 the pane's min-content (the room-chips row) refuses to shrink
+     and the whole room box overflowed 390px phones (grid at x=-329). */
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
