@@ -26,9 +26,10 @@ import { SignedOutScreen } from './screens/auth/SignedOutScreen';
 import { canSeeAdmin, isJoinHash, resolveTab, visibleTabs } from './lib/roles';
 import { wantsDailyDraw } from './lib/deeplink';
 import { ForcePinChange } from './screens/kid/ForcePinChange';
+import { WorldScreen } from './screens/kid/world/WorldScreen';
 import type { AdminUser } from './screens/admin';
 
-type Tab = 'home' | 'jobs' | 'store' | 'closet' | 'reminders' | 'admin';
+type Tab = 'home' | 'jobs' | 'store' | 'closet' | 'reminders' | 'world' | 'admin';
 
 interface TabDef {
   key: Tab;
@@ -41,6 +42,7 @@ interface TabDef {
 const TABS: TabDef[] = [
   { key: 'home', label: 'Home', emoji: '🏠' },
   { key: 'jobs', label: 'Jobs', emoji: '🧹' },
+  { key: 'world', label: 'World', emoji: '🌍' },
   { key: 'store', label: 'Shop', emoji: '🛍️' },
   { key: 'closet', label: 'Closet', emoji: '👕' },
   { key: 'reminders', label: 'Reminders', emoji: '⏰' },
@@ -55,6 +57,7 @@ const HASH_TO_TAB: Record<string, Tab> = {
   shop: 'store',
   closet: 'closet',
   reminders: 'reminders',
+  world: 'world',
   admin: 'admin'
 };
 
@@ -305,6 +308,8 @@ export default function App() {
         onOpenCloset={() => navigate('closet')}
       />
     );
+  } else if (tab === 'world') {
+    screen = <WorldScreen me={me.me} onBack={() => navigate('home')} />;
   } else if (tab === 'reminders') {
     screen = (
       <RemindersScreen
