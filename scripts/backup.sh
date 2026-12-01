@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-DB_PATH="${DB_PATH:-/home/workspace/Projects/kids-chore-chart/data/chores.db}"
-BACKUP_DIR="${BACKUP_DIR:-/home/workspace/Projects/kids-chore-chart/backups}"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
+DB_PATH="${DB_PATH:-$PROJECT_ROOT/data/chores.db}"
+BACKUP_DIR="${BACKUP_DIR:-$PROJECT_ROOT/backups}"
 mkdir -p "$BACKUP_DIR"
 
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
@@ -18,6 +20,23 @@ INTEGRITY="$(sqlite3 "$DEST" "PRAGMA integrity_check;")"
 if [ "$INTEGRITY" != "ok" ]; then
   echo "FAIL: backup integrity check failed: $INTEGRITY" >&2
   exit 1
+fi
+
+# Optional encrypted off-server copy. Restic encrypts before uploading; its
+# repository and password must be configured in the service environment.
+if [ -n "${RESTIC_REPOSITORY:-}" ]; then
+  if [ -z "${RESTIC_PASSWORD:-}" ]; then
+    echo "FAIL: RESTIC_REPOSITORY is set but RESTIC_PASSWORD is missing" >&2
+    exit 1
+  fi
+  if ! command -v restic >/dev/null 2>&1; then
+    echo "FAIL: RESTIC_REPOSITORY is set but restic is not installed" >&2
+    exit 1
+  fi
+  restic -r "$RESTIC_REPOSITORY" backup "$DEST" --tag wobbly-chores --quiet
+  echo "OK: encrypted off-server copy completed"
+else
+  echo "WARN: RESTIC_REPOSITORY is unset; this backup is local only" >&2
 fi
 
 # Keep newest 14 backups
