@@ -1432,8 +1432,23 @@ export const api = {
 
   async health(): Promise<{ status: string }> {
     return request<{ status: string }>('GET', '/health', { force: true, timeoutMs: 5000 });
+  },
+
+  async featureFlags(): Promise<FeatureFlags> {
+    return request<FeatureFlags>('GET', '/config/flags');
   }
 };
+
+export interface FeatureFlags {
+  'ui.v2': boolean;
+  'engine3d.enabled': boolean;
+  'engine3d.species': string;
+  'house.v2': boolean;
+  'chores.steps_v2': boolean;
+  'push.enabled': boolean;
+  'pets.social': boolean;
+  'avatar.ragdoll': boolean;
+}
 
 function deviceLabel(): string {
   if (typeof navigator === 'undefined') return 'Web';

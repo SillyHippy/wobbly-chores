@@ -79,12 +79,13 @@ import {
   to12h
 } from './utils';
 
-type SettingsSection = 'security' | 'points' | 'economy' | 'ai' | 'chat' | 'audit';
+type SettingsSection = 'security' | 'points' | 'economy' | 'labs' | 'ai' | 'chat' | 'audit';
 
 const SECTION_OPTIONS: Array<{ value: SettingsSection; label: string; icon: ComponentChildren }> = [
   { value: 'security', label: 'Security', icon: <ShieldCheck size={15} /> },
   { value: 'points', label: 'Points', icon: <Sparkles size={15} /> },
   { value: 'economy', label: 'Economy', icon: <Lock size={15} /> },
+  { value: 'labs', label: 'Labs', icon: <Sparkles size={15} /> },
   { value: 'ai', label: 'AI chat', icon: <Bot size={15} /> },
   { value: 'chat', label: 'Chat logs', icon: <MessageSquare size={15} /> },
   { value: 'audit', label: 'Audit log', icon: <ScrollText size={15} /> }
@@ -287,6 +288,21 @@ export function SettingsAndAuditTab({ query }: { query: string }) {
         />
       ) : null}
 
+      {section === 'labs' && role !== 'admin' ? (
+        <p class="wc-fineprint" data-testid="owner-only-labs">Experimental feature switches are owner-only. Ask Joseph to change them.</p>
+      ) : null}
+
+      {section === 'labs' && role === 'admin' ? (
+        <LabsSection
+          api={api}
+          config={config}
+          demo={isDemo}
+          requestStepUp={requestStepUp}
+          onSaved={(patch) => configState.setData((current) => ({ ...(current ?? {}), ...patch }))}
+          toast={toast}
+        />
+      ) : null}
+
       {section === 'ai' && role !== 'admin' ? (
         <p class="wc-fineprint" data-testid="owner-only-ai">AI pet chat settings are owner-only. Ask Joseph to change them.</p>
       ) : null}
@@ -392,6 +408,101 @@ export function SettingsAndAuditTab({ query }: { query: string }) {
           }}
         />
       ) : null}
+    </div>
+  );
+}
+
+const LAB_FLAGS = [
+  { key: 'ui.v2', title: 'Refreshed family UI', hint: 'Enable the new screen layout and component styles.' },
+  { key: 'engine3d.enabled', title: '3D pet renderer', hint: 'Enable Three.js pets for the species allowlist below.' },
+  { key: 'house.v2', title: 'Multi-room house', hint: 'Enable the expandable house experience.' },
+  { key: 'chores.steps_v2', title: 'Step-by-step chores', hint: 'Enable the new ADHD-friendly chore flow.' },
+  { key: 'push.enabled', title: 'Web push notifications', hint: 'Allow opted-in devices to receive push notifications.' },
+  { key: 'pets.social', title: 'Pet social interactions', hint: 'Enable pet-to-pet play and companionship.' },
+  { key: 'avatar.ragdoll', title: 'Ragdoll avatar', hint: 'Enable the 3D Wobbly-style family avatar.' },
+] as const;
+
+function LabsSection({
+  api,
+  config,
+  demo,
+  requestStepUp,
+  onSaved,
+  toast
+}: {
+  api: ReturnType<typeof useAdmin>['api'];
+  config: AdminConfig;
+  demo: boolean;
+  requestStepUp: ReturnType<typeof useAdmin>['requestStepUp'];
+  onSaved: (patch: AdminConfig) => void;
+  toast: ReturnType<typeof useAdmin>['toast'];
+}) {
+  const [saving, setSaving] = useState<string | null>(null);
+  const [speciesDraft, setSpeciesDraft] = useState(String(config['engine3d.species'] ?? ''));
+
+  useEffect(() => {
+    setSpeciesDraft(String(config['engine3d.species'] ?? ''));
+  }, [config['engine3d.species']]);
+
+  const save = async (key: string, value: boolean | string) => {
+    setSaving(key);
+    try {
+      const stepUp = await requestStepUp({
+        action: 'config.update',
+        entityType: 'config',
+        summary: `Change experimental feature: ${key}`,
+        detail: `${key} → ${String(value)}`,
+        danger: value === true,
+        fast: false
+      });
+      if (!stepUp) return;
+      const patch = { [key]: value } as AdminConfig;
+      if (!demo) await api.put('/admin/config', patch, { stepUp });
+      onSaved(patch);
+      toast('Feature setting saved', { body: `${key} is now ${String(value)}.`, tone: 'success' });
+    } catch (caught) {
+      toast('Could not save feature setting', { body: errorMessage(caught), tone: 'error' });
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  return (
+    <div class="wc-stack">
+      <Card>
+        <CardHead title="Labs" subtitle="New features stay off until you turn them on. Each change is step-up protected and audited." />
+        <div class="wc-stack">
+          {LAB_FLAGS.map(({ key, title, hint }) => (
+            <Toggle
+              key={key}
+              label={title}
+              hint={hint}
+              checked={config[key] === true || config[key] === '1'}
+              disabled={saving !== null}
+              onChange={(checked) => void save(key, checked)}
+            />
+          ))}
+        </div>
+      </Card>
+      <Card>
+        <CardHead title="3D species allowlist" subtitle="Comma-separated species IDs. Only allow a species after its model is tested." />
+        <TextField
+          label="Enabled species IDs"
+          hint="Leave blank until the first 3D pet model is ready."
+          value={speciesDraft}
+          onInput={setSpeciesDraft}
+          placeholder="capybara,axolotl"
+          disabled={saving !== null}
+        />
+        <Btn
+          variant="primary"
+          disabled={saving !== null || speciesDraft === String(config['engine3d.species'] ?? '')}
+          loading={saving === 'engine3d.species'}
+          onClick={() => void save('engine3d.species', speciesDraft.split(',').map((item) => item.trim()).filter(Boolean).join(','))}
+        >
+          Save allowlist
+        </Btn>
+      </Card>
     </div>
   );
 }
