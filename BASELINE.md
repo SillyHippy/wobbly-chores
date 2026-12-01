@@ -35,7 +35,7 @@ package firewall. The original-checkout results above remain historical.
 | Client TypeScript | Pass |
 | Production bundle | Pass; main JS approximately 775 KB minified / 232 KB gzip |
 | Isolated existing browser suite | 40 checks pass, 0 fail |
-| New modernization browser regression suite | 10 checks pass, 0 fail |
+| New modernization browser regression suite | 15 checks pass, 0 fail |
 | New palette contrast check | 26 core light/dark text/surface pairs meet 4.5:1 |
 
 The browser suites used real headless Chromium and disposable SQLite databases.
@@ -56,6 +56,11 @@ They did not access the family's live accounts or database.
 - Gallery layout at 320, 390, 768 and 1200 pixels; equal row heights, aligned buttons,
   no horizontal overflow, and reduced-motion button behavior.
 - Member accounts cannot open the admin component gallery.
+- The new navigation has exactly five tabs; More reaches member screens, hides
+  adult controls from members, and restores keyboard focus after Escape.
+- House opens the persisted room editor. Settings theme and sound survive reload.
+- Collection actions clear the tab bar at 360×640 and 430×932.
+- Adult accounts retain the Grown-ups destination.
 
 ### Clean-install verification
 
@@ -66,7 +71,7 @@ Bun still runs the server and test files.
 A separate copy under `/tmp`, outside this workspace's dependency ancestry,
 successfully installed with `pnpm install --frozen-lockfile`. With its own
 dependencies it passed TypeScript, the production build, all 255 server tests,
-all 295 client tests, both browser suites (40 + 10 checks) and the 26 contrast pairs.
+all 295 client tests, both browser suites and the 26 contrast pairs.
 Node 24, Bun 1.3.6 and system Chromium 138 were used. Registry-approved packages
 were reused from pnpm's verified content-addressed store; this was a fresh
 node_modules installation, not a claim of an empty download cache.
@@ -85,3 +90,11 @@ but lazy-loading and performance work remain. These browser checks do not certif
 every screen/action, push delivery, real 3D, APK packaging, or performance on family
 phones. Off-site Restic backup, VPS staging, production deployment and the family
 trial remain unverified.
+
+## Continuous verification
+
+`.github/workflows/verify.yml` runs frozen installation, TypeScript, all tests,
+build, contrast checks and both Chromium browser suites on pull requests and
+master updates. Actions are pinned to their resolved commit SHAs and receive
+read-only repository permissions. Adding this file is not proof that a hosted
+run passed; inspect its actual GitHub result before claiming CI success.

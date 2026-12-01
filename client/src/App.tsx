@@ -11,6 +11,10 @@ import type { LoginResult } from './lib/api';
 import { getToken } from './lib/api';
 import { refreshFeatureFlags, useFlag } from './lib/flags';
 import { Gallery } from './screens/dev/Gallery';
+import { TabBar } from './ui/TabBar';
+import { HouseScreen } from './screens/kid/HouseScreen';
+import { CollectionScreen } from './screens/kid/CollectionScreen';
+import { PreferencesScreen, type ThemeChoice } from './screens/kid/PreferencesScreen';
 import { hydrateSession, installSessionGuards, lockSession, markPetSetup } from './lib/session';
 import { flushOutbox, startOfflineSync } from './lib/db-offline';
 import { useMe, useSession } from './lib/use-kid-data';
@@ -31,7 +35,7 @@ import { ForcePinChange } from './screens/kid/ForcePinChange';
 import { WorldScreen } from './screens/kid/world/WorldScreen';
 import type { AdminUser } from './screens/admin';
 
-type Tab = 'home' | 'jobs' | 'store' | 'closet' | 'reminders' | 'world' | 'admin';
+type Tab = 'home' | 'jobs' | 'store' | 'closet' | 'reminders' | 'world' | 'admin' | 'house' | 'collection' | 'settings';
 
 interface TabDef {
   key: Tab;
@@ -60,7 +64,10 @@ const HASH_TO_TAB: Record<string, Tab> = {
   closet: 'closet',
   reminders: 'reminders',
   world: 'world',
-  admin: 'admin'
+  admin: 'admin',
+  house: 'house',
+  collection: 'collection',
+  settings: 'settings'
 };
 
 function tabFromHash(): Tab {
@@ -161,16 +168,41 @@ function Splash() {
 
 export default function App() {
   const session = useSession();
+  const signedIn = Boolean(session.token) && Boolean(session.user);
+  const uiV2 = useFlag('ui.v2');
   const [tab, setTab] = useState<Tab>(tabFromHash);
   const [autoDailyDraw, setAutoDailyDraw] = useState<boolean>(() => wantsDailyDraw(window.location.hash));
   const [onboarding, setOnboarding] = useState(false);
   const [booted, setBooted] = useState(false);
   const [galleryRequested, setGalleryRequested] = useState(() => window.location.hash === '#/dev/gallery');
+  const [theme, setTheme] = useState<ThemeChoice>(() => {
+    try {
+      const saved = localStorage.getItem('kc.theme');
+      return saved === 'light' || saved === 'dark' ? saved : 'system';
+    } catch { return 'system'; }
+  });
+  useEffect(() => {
+    if (!signedIn || !uiV2 || tab === 'admin') return;
+    const previous = document.documentElement.getAttribute('data-theme');
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const apply = () => {
+      document.documentElement.dataset.theme = theme === 'system' ? (media.matches ? 'dark' : 'light') : theme;
+    };
+    apply();
+    media.addEventListener?.('change', apply);
+    return () => {
+      media.removeEventListener?.('change', apply);
+      if (previous) document.documentElement.setAttribute('data-theme', previous);
+      else document.documentElement.removeAttribute('data-theme');
+    };
+  }, [theme, tab, signedIn, uiV2]);
+  const chooseTheme = (next: ThemeChoice) => {
+    setTheme(next);
+    try { localStorage.setItem('kc.theme', next); } catch { /* private browsing */ }
+  };
 
-  const signedIn = Boolean(session.token) && Boolean(session.user);
   const me = useMe({ enabled: signedIn && !session.locked });
   const adminApi = useMemo(() => createAdminApi({ token: () => getToken() }), []);
-  const uiV2 = useFlag('ui.v2');
   const uiGallery = useFlag('ui.gallery');
   useEffect(() => {
     document.documentElement.dataset.ui = signedIn && uiV2 ? 'v2' : 'v1';
@@ -303,6 +335,12 @@ export default function App() {
         pendingCount={me.me?.pendingReviewCount}
       />
     );
+  } else if (tab === 'house') {
+    screen = <HouseScreen me={me.me} onOpenStore={() => navigate('store')} />;
+  } else if (tab === 'collection') {
+    screen = <CollectionScreen me={me.me} onMeChange={me.setMe} onAdopt={() => setOnboarding(true)} />;
+  } else if (tab === 'settings') {
+    screen = <PreferencesScreen me={me.me} theme={theme} onThemeChange={chooseTheme} />;
   } else if (tab === 'jobs') {
     screen = (
       <JobBoardScreen
@@ -369,7 +407,8 @@ export default function App() {
       <div class="kc-app">
         <main>{galleryRequested && canSeeAdmin(session.user?.role) && uiGallery ? <Gallery /> : screen}</main>
 
-        {tab !== 'admin' && (
+        {tab !== 'admin' && uiV2 && <TabBar active={tab} role={session.user?.role} onNavigate={navigate} onLock={handleLock} />}
+        {tab !== 'admin' && !uiV2 && (
           <nav class="kc-appnav" aria-label="Main">
             {TABS.filter((t) => visibleTabs(session.user?.role).includes(t.key)).map((t) => (
               <button
