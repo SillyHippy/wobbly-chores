@@ -12,10 +12,11 @@
  *
  *   cd client && bun test src/punchlist-2026-11-14.test.ts
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Window } from 'happy-dom';
+import { previewLoadout } from './lib/closet-loadout';
 
 const read = (p: string) => readFileSync(join(import.meta.dir, p), 'utf8');
 
@@ -47,6 +48,14 @@ let PetStage: any;
 let PetInteract: any;
 let ShopItemArt: any;
 let BallIcon: any;
+const mountedRoots: HTMLElement[] = [];
+
+afterEach(() => {
+  for (const root of mountedRoots.splice(0)) {
+    render(null, root);
+    root.remove();
+  }
+});
 
 /**
  * Re-install a FRESH happy-dom into the globals before every test. Other client suites each swap
@@ -97,6 +106,7 @@ afterAll(() => {
 const mount = (Comp: any, props: any) => {
   const root = document.createElement('div');
   document.body.appendChild(root);
+  mountedRoots.push(root);
   render(h(Comp, props), root);
   return root;
 };
@@ -254,9 +264,15 @@ describe('item 5: the worn stack is visible, slot by slot', () => {
   });
 
   test('the preview keeps every other slot while swapping one', () => {
-    const src = read('screens/kid/ClosetAndPetsScreen.tsx');
-    expect(src).toContain('const slot = selected?.slot ?? selected?.layerSlot');
-    expect(src).toContain('const base = activePet.equipped.filter((e) => !slot || e.slot !== slot)');
+    const hat = {
+      inventoryId: 'inv-hat', outfitId: 'cap', slug: 'cap', name: 'Cap',
+      slot: 'head', svgKey: 'acc_cap', colorHex: null, rarity: 'white' as const
+    };
+    const result = previewLoadout([hat], {
+      id: 'shades', slug: 'sunglasses', name: 'Sunglasses', slot: 'face', rarity: 'blue'
+    }, { id: 'inv-shades', outfitId: 'shades', svgKey: 'acc_sunglasses' });
+    expect(result).toContainEqual(hat);
+    expect(result.map((item) => item.slot)).toEqual(['head', 'face']);
   });
 
   test('the equip route only replaces the SAME slot', () => {

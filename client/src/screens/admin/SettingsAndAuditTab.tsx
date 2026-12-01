@@ -46,6 +46,7 @@ import {
   Badge,
   Btn,
   Card,
+  CardHead,
   Chip,
   CopyButton,
   EmptyState,
@@ -414,6 +415,7 @@ export function SettingsAndAuditTab({ query }: { query: string }) {
 
 const LAB_FLAGS = [
   { key: 'ui.v2', title: 'Refreshed family UI', hint: 'Enable the new screen layout and component styles.' },
+  { key: 'ui.gallery', title: 'Component gallery', hint: 'Allow grown-ups to inspect /#/dev/gallery.' },
   { key: 'engine3d.enabled', title: '3D pet renderer', hint: 'Enable Three.js pets for the species allowlist below.' },
   { key: 'house.v2', title: 'Multi-room house', hint: 'Enable the expandable house experience.' },
   { key: 'chores.steps_v2', title: 'Step-by-step chores', hint: 'Enable the new ADHD-friendly chore flow.' },

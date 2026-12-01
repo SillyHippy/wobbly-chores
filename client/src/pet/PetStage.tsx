@@ -119,8 +119,9 @@ const ANIM_CSS = `
 .kc-ps .kc-pet-anchor { transform-box: view-box; transform-origin: 100px 178px; transform: scaleX(var(--kc-yaw-squash, 1)); }
 .kc-ps .kc-depth { transform: translateX(calc(var(--kc-yaw-s, 0) * (var(--kc-depth, 1) - 1) * 11px)); }
 .kc-ps__side { position: absolute; inset: 0; transform-origin: 50% 82%; }
-.kc-ps__side--front { opacity: var(--kc-yaw-front, 1); }
-.kc-ps__side--back { opacity: var(--kc-yaw-back, 0); pointer-events: none; }
+.kc-ps__side--front { opacity: 1; }
+.kc-ps--turn .kc-ps__side--front { opacity: var(--kc-yaw-front, 1); }
+.kc-ps--turn .kc-ps__side--back { opacity: var(--kc-yaw-back, 0); pointer-events: none; }
 .kc-ps:not(.kc-ps--turn) .kc-ps__side { position: static; }
 .kc-ps--turn .kc-ps__side { position: absolute; }
 .kc-ps__room { position: absolute; inset: 0; pointer-events: none; }

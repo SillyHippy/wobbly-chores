@@ -2,11 +2,21 @@
   "name": "wobbly-chores",
   "version": "1.0.0",
   "private": true,
+  "packageManager": "pnpm@10.26.1",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "scripts": {
     "dev:server": "bun --watch server/src/index.ts",
     "start": "bun server/src/index.ts",
     "build": "cd client && bun run build",
-    "test": "bun test server && cd client && bun test src",
-    "typecheck": "cd client && bunx tsc --noEmit"
+    "test": "bun test server && pnpm --filter wobbly-chores-client test",
+    "typecheck": "pnpm --filter wobbly-chores-client typecheck",
+    "test:browser": "bun scripts/e2e-modernization.ts",
+    "test:hardening": "bash scripts/run-final-isolated.sh",
+    "test:contrast": "bun scripts/contrast-check.ts"
+  },
+  "devDependencies": {
+    "playwright": "1.65.2"
   }
 }

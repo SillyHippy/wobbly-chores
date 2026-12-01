@@ -9,6 +9,8 @@ import { useCallback, useEffect, useMemo, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import type { LoginResult } from './lib/api';
 import { getToken } from './lib/api';
+import { refreshFeatureFlags, useFlag } from './lib/flags';
+import { Gallery } from './screens/dev/Gallery';
 import { hydrateSession, installSessionGuards, lockSession, markPetSetup } from './lib/session';
 import { flushOutbox, startOfflineSync } from './lib/db-offline';
 import { useMe, useSession } from './lib/use-kid-data';
@@ -163,10 +165,19 @@ export default function App() {
   const [autoDailyDraw, setAutoDailyDraw] = useState<boolean>(() => wantsDailyDraw(window.location.hash));
   const [onboarding, setOnboarding] = useState(false);
   const [booted, setBooted] = useState(false);
+  const [galleryRequested, setGalleryRequested] = useState(() => window.location.hash === '#/dev/gallery');
 
   const signedIn = Boolean(session.token) && Boolean(session.user);
   const me = useMe({ enabled: signedIn && !session.locked });
   const adminApi = useMemo(() => createAdminApi({ token: () => getToken() }), []);
+  const uiV2 = useFlag('ui.v2');
+  const uiGallery = useFlag('ui.gallery');
+  useEffect(() => {
+    document.documentElement.dataset.ui = signedIn && uiV2 ? 'v2' : 'v1';
+  }, [signedIn, uiV2]);
+  useEffect(() => {
+    if (signedIn && !session.locked) void refreshFeatureFlags();
+  }, [signedIn, session.locked, me.me?.syncedAt]);
 
   /* session hydrate + guards (once). Guards adopt a server 423 / clear a revoked session; they never auto-lock. */
   useEffect(() => {
@@ -188,12 +199,16 @@ export default function App() {
   /* keep the URL hash and the visible tab in step */
   useEffect(() => {
     // A signed-out join link (#/join?code=...) belongs to SignedOutScreen; never overwrite it.
+    if (window.location.hash === '#/dev/gallery' && canSeeAdmin(session.user?.role)) return;
     if (!session.user && isJoinHash(window.location.hash)) return;
     writeHash(tab);
   }, [tab, session.user]);
 
   useEffect(() => {
-    const onHash = () => setTab(tabFromHash());
+    const onHash = () => {
+      setGalleryRequested(window.location.hash === '#/dev/gallery');
+      setTab(tabFromHash());
+    };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
@@ -206,6 +221,7 @@ export default function App() {
   }, [tab, session.user?.role]);
 
   const navigate = useCallback((next: Tab) => {
+    setGalleryRequested(false);
     setTab(next);
     writeHash(next);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -351,7 +367,7 @@ export default function App() {
     <>
       <style>{SHELL_CSS}</style>
       <div class="kc-app">
-        <main>{screen}</main>
+        <main>{galleryRequested && canSeeAdmin(session.user?.role) && uiGallery ? <Gallery /> : screen}</main>
 
         {tab !== 'admin' && (
           <nav class="kc-appnav" aria-label="Main">

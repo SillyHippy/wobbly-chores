@@ -152,6 +152,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let render: any;
 let h: any;
 let PetInteract: any;
+let act: any;
 
 beforeAll(async () => {
   for (const k of KEYS) {
@@ -171,6 +172,7 @@ beforeAll(async () => {
     }
   }
   ({ render, h } = await import('preact'));
+  ({ act } = await import('preact/test-utils'));
   ({ PetInteract } = await import('./screens/kid/PetInteract'));
 });
 
@@ -202,8 +204,10 @@ const mount = (props: any = {}) => {
 };
 /** Preact flushes effects (which zero the yaw on mount) after render returns. */
 const mountReady = async (props: any = {}) => {
-  const root = mount(props);
-  await sleep(20);
+  let root!: HTMLElement;
+  // Flush mount effects deterministically instead of racing Preact's next
+  // animation frame under load (the mount effect resets the turntable yaw).
+  await act(async () => { root = mount(props); });
   return root;
 };
 

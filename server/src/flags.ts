@@ -13,6 +13,7 @@ import { route, type Route } from './router'
 
 export const FEATURE_FLAG_DEFAULTS = [
   ['ui.v2', '0', 'bool', 'Use the refreshed family UI.'],
+  ['ui.gallery', '0', 'bool', 'Allow grown-ups to inspect the component gallery.'],
   ['engine3d.enabled', '0', 'bool', 'Enable the Three.js pet and house renderer.'],
   ['engine3d.species', '', 'string', 'Comma-separated species IDs enabled for 3D.'],
   ['house.v2', '0', 'bool', 'Enable the multi-room house experience.'],

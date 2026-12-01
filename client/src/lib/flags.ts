@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'preact/hooks';
-import { api, type FeatureFlags } from './api';
+import { api, getToken, type FeatureFlags } from './api';
 
 const STORAGE_KEY = 'kc.featureFlags';
 
 const DEFAULT_FLAGS: FeatureFlags = {
+  'ui.gallery': false,
   'ui.v2': false,
   'engine3d.enabled': false,
   'engine3d.species': '',
@@ -16,9 +17,11 @@ const DEFAULT_FLAGS: FeatureFlags = {
 
 let currentFlags = readCache();
 let inFlight: Promise<FeatureFlags> | null = null;
+let inFlightToken: string | null = null;
 const listeners = new Set<(flags: FeatureFlags) => void>();
 
 function readCache(): FeatureFlags {
+  if (!getToken()) return { ...DEFAULT_FLAGS };
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) return { ...DEFAULT_FLAGS, ...(JSON.parse(raw) as Partial<FeatureFlags>) };
@@ -47,15 +50,24 @@ export function isFeatureEnabled(key: Exclude<keyof FeatureFlags, 'engine3d.spec
 }
 
 export function refreshFeatureFlags(): Promise<FeatureFlags> {
-  if (!inFlight) {
+  const token = getToken();
+  if (!token) {
+    publish({ ...DEFAULT_FLAGS });
+    return Promise.resolve(getFeatureFlags());
+  }
+  if (!inFlight || inFlightToken !== token) {
+    inFlightToken = token;
     inFlight = api.featureFlags()
       .then((flags) => {
-        publish(flags);
+        if (getToken() === token) publish(flags);
         return getFeatureFlags();
       })
       .catch(() => getFeatureFlags())
       .finally(() => {
-        inFlight = null;
+        if (inFlightToken === token) {
+          inFlight = null;
+          inFlightToken = null;
+        }
       });
   }
   return inFlight;

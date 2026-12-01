@@ -47,6 +47,7 @@ describe('feature flags', () => {
     expect(response.status).toBe(200)
     expect(response.json.data).toEqual({
       'ui.v2': false,
+      'ui.gallery': false,
       'engine3d.enabled': false,
       'engine3d.species': '',
       'house.v2': false,

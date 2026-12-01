@@ -6,7 +6,7 @@ Captured from the public GitHub `master` branch on 2026-12-01.
 - Tracked files: 234
 - Repository size after shallow clone: 4.8 MB
 
-## Verification
+## Original checkout verification
 
 | Check | Result | Notes |
 |---|---|---|
@@ -21,3 +21,67 @@ The earlier reported baseline of 290 client tests is not confirmed against this 
 ## Scope boundary
 
 This is a fresh local clone. No production database, VPS, backup bucket, domain, or staging host was accessed or changed.
+
+## Power-mode verification — 2026-12-01
+
+The client dependency blocker was resolved for this workspace by installing
+current tooling with Replit's package installer, rather than bypassing the
+package firewall. The original-checkout results above remain historical.
+
+| Check | Current result |
+|---|---|
+| Server unit/integration suite | 255 pass, 0 fail |
+| Client suite | 295 pass, 0 fail; test effects now unmount deterministically |
+| Client TypeScript | Pass |
+| Production bundle | Pass; main JS approximately 775 KB minified / 232 KB gzip |
+| Isolated existing browser suite | 40 checks pass, 0 fail |
+| New modernization browser regression suite | 10 checks pass, 0 fail |
+| New palette contrast check | 26 core light/dark text/surface pairs meet 4.5:1 |
+
+The browser suites used real headless Chromium and disposable SQLite databases.
+They did not access the family's live accounts or database.
+
+### Browser coverage
+
+- Owner setup, invite signup, starter adoption and welcome dialog.
+- Security headers, self-hosted fonts, CSP, manifest, service worker registration.
+- Admin room pickers, labeled transport fallback, and prize copy.
+- Daily draw available/reveal/used flow and paid-draw controls.
+- Online claim celebration, offline queue, automatic replay after reconnect.
+- Hat + glasses + cape preserved across category tabs and reload.
+- Taking off glasses preserves the hat and cape.
+- Moving a hat to the avatar clears the pet's worn state while preserving its cape.
+- Non-turnable species remain visible at 180 degrees.
+- New UI defaults off and activates only through its rollout flag.
+- Gallery layout at 320, 390, 768 and 1200 pixels; equal row heights, aligned buttons,
+  no horizontal overflow, and reduced-motion button behavior.
+- Member accounts cannot open the admin component gallery.
+
+### Clean-install verification
+
+The repository now uses pnpm 10.26.1, one workspace lockfile, Vite 8.4.0 and
+TypeScript 7.0.2. The incompatible old Bun dependency lockfiles were replaced;
+Bun still runs the server and test files.
+
+A separate copy under `/tmp`, outside this workspace's dependency ancestry,
+successfully installed with `pnpm install --frozen-lockfile`. With its own
+dependencies it passed TypeScript, the production build, all 255 server tests,
+all 295 client tests, both browser suites (40 + 10 checks) and the 26 contrast pairs.
+Node 24, Bun 1.3.6 and system Chromium 138 were used. Registry-approved packages
+were reused from pnpm's verified content-addressed store; this was a fresh
+node_modules installation, not a claim of an empty download cache.
+
+The existing client DOM suites replace process-global browser objects and import
+singleton modules. A clean filesystem order exposed cross-file lifecycle leakage.
+`pnpm test` now runs all 33 client test files in separate processes with timeouts;
+assertion failures, uncaught errors and timeouts fail the command. No tests are
+excluded. The raw single-process `bun test src` command is not the supported
+whole-client runner.
+
+### Remaining verification
+
+The main bundle still produces a >500 KB chunk warning. It builds successfully,
+but lazy-loading and performance work remain. These browser checks do not certify
+every screen/action, push delivery, real 3D, APK packaging, or performance on family
+phones. Off-site Restic backup, VPS staging, production deployment and the family
+trial remain unverified.

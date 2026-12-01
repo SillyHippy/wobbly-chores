@@ -1304,6 +1304,8 @@ export const api = {
       appliesTo: str(o.appliesTo, 'both'),
       emoji: o.emoji ?? null,
       layerSlot: o.layerSlot ?? null,
+      svgKey: o.svgKey ?? null,
+      colorHex: o.colorHex ?? null,
       storeVisible: Boolean(o.storeVisible),
       isConsumable: Boolean(o.isConsumable),
       minTier: o.minTier ?? null
@@ -1440,6 +1442,7 @@ export const api = {
 };
 
 export interface FeatureFlags {
+  'ui.gallery': boolean;
   'ui.v2': boolean;
   'engine3d.enabled': boolean;
   'engine3d.species': string;

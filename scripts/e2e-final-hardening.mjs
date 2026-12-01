@@ -18,12 +18,12 @@ import { join } from 'node:path';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.PW_CORE || '/root/.npm/_npx/e41f203b7505f1fb/node_modules/playwright-core');
+const { chromium } = require(process.env.PW_CORE || 'playwright');
 
 const MODE = process.env.MODE || 'isolated';
 const BASE = (process.env.BASE || '').replace(/\/$/, '');
 const SHOTS = process.env.SHOTS || '/tmp/e2e-final-shots';
-const CHROME = process.env.CHROME || '/root/.cache/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-linux64/chrome-headless-shell';
+const CHROME = process.env.CHROME || chromium.executablePath();
 const ADMIN_PIN = process.env.ADMIN_PIN || '864209';
 const KID_PIN = process.env.KID_PIN || '270318';
 const ADMIN_NAME = 'QA-Owner';
@@ -283,7 +283,9 @@ async function isolated(browser) {
   } catch { /* none */ }
   await kid.getByRole('button', { name: /Capybara/ }).first().click();
   await kid.getByRole('button', { name: /Adopt Capybara/ }).click();
-  await kid.waitForTimeout(1500);
+  // Adoption deliberately keeps the modal open for the welcome-home panel.
+  // Dismiss it as a real child would before expecting the navigation to return.
+  await kid.getByRole('button', { name: /Let's go see/ }).click();
   await kid.locator('.kc-appnav').waitFor({ timeout: 15000 });
   log('PASS', 'isolated: QA kid signed in');
 
