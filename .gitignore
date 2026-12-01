@@ -14,3 +14,4 @@ FIRST-RUN-PINS.txt
 HOUSEHOLD-BOOTSTRAP.txt
 INVITE-*.txt
 client/dist-*/
+client/.tmp/
