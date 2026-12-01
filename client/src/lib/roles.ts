@@ -1,6 +1,6 @@
 // Small pure helpers shared by App.tsx and the auth screens (unit-tested in auth-flow.test.ts).
 
-export type AppTab = 'home' | 'jobs' | 'world' | 'store' | 'closet' | 'reminders' | 'admin';
+export type AppTab = 'home' | 'jobs' | 'world' | 'store' | 'closet' | 'reminders' | 'admin' | 'house' | 'collection' | 'settings';
 
 /** Only grown-ups ever get the admin surface. Children never render it (T10). */
 export function canSeeAdmin(role: string | null | undefined): boolean {

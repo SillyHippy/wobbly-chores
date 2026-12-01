@@ -7,6 +7,8 @@
   ownership and avatar/pet item transfers.
 - Spin transparency fix for species with no painted back view.
 - Initial `ui.v2` color/type/radius/shadow tokens and equal-height card primitives.
+- Five-tab v2 navigation and More with role-safe adult access, a persisted-room
+  House entry point, creature Collection and device-local appearance/sound settings.
 - New grid/card/chip/button/header gallery, gated by `ui.gallery` and an adult role.
 - Isolated browser regressions and portable final-hardening test launcher.
 
@@ -36,7 +38,7 @@ See `BASELINE.md` for the exact environment and successful clean-install checks.
 ## Remaining work — not complete
 
 - Finish the Phase 0 staging/off-site backup gate.
-- Complete Phase 1 navigation, Home/Jobs/Shop/Closet redesigns and screenshot
+- Complete Phase 1 Home/Jobs/Shop/Closet redesigns and screenshot
   diff baselines. The current CSS/card foundation is not the full new UI.
 - Build the real 3D engine, licensed/validated assets, true rotation, pet
   behaviors and interactions, outfit sockets, avatar ragdoll and expandable house.

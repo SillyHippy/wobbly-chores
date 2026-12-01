@@ -56,7 +56,7 @@ can still be run with `cd client && bun test src/path/to/file.test.ts`.
 
 New feature flags default **off**. Only implemented features should be enabled
 in the owner's Settings → Labs. `ui.v2` currently enables the initial design
-foundation, not the complete screen redesign. `ui.gallery` permits adult accounts
+foundation and five-tab navigation, not the complete screen redesign. `ui.gallery` permits adult accounts
 to inspect `/#/dev/gallery`. Real 3D and other planned features remain unfinished.
 
 Before deployment, back up the actual database and run the restore drill.
