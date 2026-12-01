@@ -15,6 +15,8 @@ import { prefersReducedMotion } from '../../pet/interaction';
 import { whoaParticles, whoaPlan, type WhoaPlan } from '../../pet/whoa';
 import { speciesName } from '../../lib/species';
 import { getOutfit } from '../../pet/outfits';
+import { isWornOnTarget, previewLoadout } from '../../lib/closet-loadout';
+import { newestMe } from './home-me';
 import { ShopItemArt } from './ShopItemArt';
 import { WobblyAvatar } from './WobblyAvatar';
 import { WorldRoomPane } from '../../world/WorldRoomPane';
@@ -68,7 +70,7 @@ export interface ClosetAndPetsScreenProps {
 
 export function ClosetAndPetsScreen(props: ClosetAndPetsScreenProps) {
   const hook = useMe();
-  const me = props.me ?? hook.me;
+  const me = newestMe(null, props.me, hook.me);
   const online = useOnline();
   const { toasts, push, dismiss } = useToasts();
 
@@ -161,7 +163,7 @@ export function ClosetAndPetsScreen(props: ClosetAndPetsScreenProps) {
     () =>
       inventory.filter((i) => {
         if (!i.equipped) return false;
-        if (target === 'avatar') return i.targetKind === 'avatar' || me?.avatarEquipped.some((a) => a.inventoryId === i.id);
+        if (target === 'avatar') return i.targetKind === 'avatar';
         /**
          * Exact pet only. With several pets owned, `targetKind === 'pet'` alone reported the OTHER
          * pet's hat as worn on the active one — the closet showed a stack the new pet did not have.
@@ -188,10 +190,13 @@ export function ClosetAndPetsScreen(props: ClosetAndPetsScreenProps) {
 
   const selected = items.find((o) => o.id === selectedId) ?? null;
   const selectedInv = selected ? ownedOutfits.get(selected.id) ?? inventory.find((i) => i.outfitId === selected.id) ?? null : null;
-  const selectedEquipped = Boolean(
-    selectedInv?.equipped ||
-    (selected && equippedForTarget.some((e) => e.outfitId === selected.id))
-  );
+  // Inventory.equipped is global to the account item. The current target's
+  // inventory target is authoritative: an item worn by another pet isn't "worn"
+  // here and must remain available to move to this target.
+  const selectedEquipped = Boolean(selected && isWornOnTarget(
+    equippedForTarget,
+    selected.id
+  ));
 
   const previewEquipped = useMemo(() => {
     if (!activePet) return [];
@@ -201,21 +206,7 @@ export function ClosetAndPetsScreen(props: ClosetAndPetsScreenProps) {
      * `selected.slot` used to arrive undefined from /outfits (the route sent only `layerSlot`),
      * which made this comparison false for every item and double-drew the slot.
      */
-    const slot = selected?.slot ?? selected?.layerSlot ?? '';
-    const base = activePet.equipped.filter((e) => !slot || e.slot !== slot);
-    if (selected && selectedInv && slot !== 'room') {
-      base.push({
-        inventoryId: selectedInv.id,
-        outfitId: selectedInv.outfitId,
-        slug: selected.slug,
-        name: selected.name,
-        slot,
-        svgKey: selectedInv.svgKey ?? '',
-        colorHex: null,
-        rarity: selected.rarity
-      });
-    }
-    return base;
+    return previewLoadout(activePet.equipped, selected, selectedInv);
   }, [activePet, selected, selectedInv]);
 
   const wear = async (outfit: OutfitItem) => {
@@ -245,7 +236,8 @@ export function ClosetAndPetsScreen(props: ClosetAndPetsScreenProps) {
         setInventory((prev) =>
           prev.map((i) => {
             if (i.id === inv.id) return { ...i, equipped: true, targetKind: kind, targetId };
-            const sameSlot = i.slot === inv.slot && (i.targetKind === kind || i.targetId === targetId);
+            const sameTarget = i.targetKind === kind && (kind === 'avatar' || i.targetId === targetId);
+            const sameSlot = i.slot === inv.slot && sameTarget;
             return sameSlot ? { ...i, equipped: false } : i;
           })
         );
@@ -253,19 +245,16 @@ export function ClosetAndPetsScreen(props: ClosetAndPetsScreenProps) {
         // Blueprint §5.5: the item lands with a 420ms beat (coin at 0, approve at 300).
         fireWhoa(outfit.slug, outfit.slot);
       }
-      // Item 5: the worn stack must SURVIVE the next wear. setMe used to patch only
-      // `activePet.equipped`; the pets effect then re-synced `pets` from the stale
-      // `me.pets` (fetched before any wear), so the preview forgot every earlier item
-      // and only the currently-selected one rendered. Patch the active pet inside
-      // `me.pets` too so the effect re-syncs from the updated stack.
-      const updatedActive = activePet ? { ...activePet, equipped: previewEquipped } : null;
-      hook.setMe({
-        ...me!,
-        activePet: updatedActive,
-        ...(me?.pets?.length && updatedActive
-          ? { pets: me.pets.map((p) => (p.id === updatedActive.id ? { ...p, equipped: previewEquipped } : p)) }
-          : {})
-      });
+      // Moving an inventory item also removes it from its previous pet/avatar.
+      // Refresh the whole snapshot instead of patching only the destination,
+      // which left the old target wearing a ghost copy until a page reload.
+      try {
+        const fresh = await api.me();
+        hook.setMe(fresh);
+        setPets(fresh.pets?.length ? fresh.pets : fresh.activePet ? [fresh.activePet] : []);
+      } catch {
+        push('Outfit saved. Reopen the closet to refresh the preview.', 'info');
+      }
     } catch (err) {
       push(isOffline(err) ? 'No signal — try again in a bit.' : kidCopy(errorMessage(err), "Couldn't change that."), 'warn');
       playSound('error');
@@ -468,7 +457,7 @@ export function ClosetAndPetsScreen(props: ClosetAndPetsScreenProps) {
           <div class="kc-item-grid">
             {items.map((outfit) => {
               const owned = ownedOutfits.get(outfit.id);
-              const equipped = Boolean(owned?.equipped) || equippedForTarget.some((e) => e.outfitId === outfit.id);
+              const equipped = equippedForTarget.some((e) => e.outfitId === outfit.id);
               const affordable = (me?.balances.scBalance ?? 0) >= (outfit.priceSc ?? 0);
               return (
                 <button

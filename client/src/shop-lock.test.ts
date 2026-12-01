@@ -11,7 +11,7 @@
  *   3. the wiring — StoreAndGachaScreen hands locked taps to the sheet (the
  *      old silent guard is gone) and the lock badge invites the tap.
  */
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Window } from 'happy-dom';
@@ -23,6 +23,14 @@ const saved: Record<string, PropertyDescriptor | undefined> = {};
 let shopLock: typeof import('./screens/kid/ShopLockFeedback');
 let render: any;
 let h: any;
+const mountedRoots: HTMLElement[] = [];
+
+afterEach(() => {
+  for (const root of mountedRoots.splice(0)) {
+    render(null, root);
+    root.remove();
+  }
+});
 
 beforeAll(async () => {
   for (const k of KEYS) {
@@ -50,6 +58,7 @@ const pointsToReach = (...args: Parameters<typeof shopLock.pointsToReach>) => sh
 function mountLocked(minTier: any, cpMonth: number, handlers: { onClose?: () => void; onOpenJobs?: () => void } = {}) {
   const root = document.createElement('div');
   document.body.appendChild(root);
+  mountedRoots.push(root);
   render(
     h(shopLock.ShopLockFeedback, {
       locked: minTier === null ? null : { minTier, cpMonth },

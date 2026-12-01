@@ -17,6 +17,7 @@ import { ensureHousesUsable } from './houses'
 import { ensurePetSourceStore } from './petStore'
 import { ensureContentTopup } from './contentTopup'
 import { ensureWorldRooms } from './rooms'
+import { ensureFeatureFlags } from './flags'
 import { runMonthlyResetIfNeeded } from './tz'
 
 const SRC_DIR = import.meta.dir
@@ -63,6 +64,7 @@ export function getDb(): Database {
   ensureContentTopup(conn)
   // 010: immersive world — kid_rooms, furniture catalog, placements, ownership (room-box, spec §6 Phase 1).
   ensureWorldRooms(conn)
+  ensureFeatureFlags(conn)
   // Non-destructive, once: existing installs move to the invite login model (see household.ts).
   migrateLoginModel(conn)
   applyConfigFixes(conn)

@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "bun test src",
+    "test": "bun ../scripts/test-client.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -19,10 +19,10 @@
     "preact": "^10.24.3"
   },
   "devDependencies": {
-    "@preact/preset-vite": "^2.9.1",
+    "@preact/preset-vite": "2.10.6",
     "fake-indexeddb": "^6.2.8",
     "happy-dom": "^21.0.4",
-    "typescript": "^5.6.3",
-    "vite": "^5.4.11"
+    "typescript": "7.0.2",
+    "vite": "8.4.0"
   }
 }

@@ -6,6 +6,7 @@ import App from './App';
 import './fonts';
 import './tokens.css';
 import './screens/kid/kid.css';
+import './ui/v2.css';
 
 const root = document.getElementById('app');
 if (!root) throw new Error('#app mount point is missing from index.html');
