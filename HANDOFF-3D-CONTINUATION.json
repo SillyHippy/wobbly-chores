@@ -120,12 +120,14 @@
         "live VPS deployment"
       ]
     },
-    "priorFullRegression": {
-      "result": "passed before the latest local follow-up",
-      "total": 635,
+    "latestFullRegression": {
+      "result": "pnpm test exited successfully after the latest engine, outfit, species, and skeleton changes",
+      "total": 646,
       "server": 255,
-      "client": 380,
-      "rule": "Run the full suite again on the exact review PR head; do not describe this earlier result as current full-suite verification."
+      "client": 391,
+      "clientFiles": 44,
+      "failedFiles": 0,
+      "scope": "Local test suite on the source now published to PR #4; includes latest local code. Hosted Actions remains unverified."
     },
     "hostedCiForPetBranch": "No Actions runs or check-runs were returned for the published PR head at verification time; hosted CI is not verified."
   },
