@@ -4,6 +4,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import './kid.css';
+import './lists-v2.css';
 import {
   api,
   ApiError,
@@ -29,6 +30,8 @@ import { countText, SHOP_SECTIONS, sectionOf } from '../../lib/shopSections';
 import { playSound, primeAudio } from '../../lib/sound';
 import type { MePayload, Rarity, TierKey } from '../../lib/types';
 import { useMe, useOnline, useToasts } from '../../lib/use-kid-data';
+import { useFlag } from '../../lib/flags';
+import { SkeletonList } from '../../ui/SkeletonList';
 import { prefersReducedMotion } from '../../pet/interaction';
 import { PetStage } from '../../pet/PetStage';
 import { EggHatch } from './EggHatch';
@@ -66,6 +69,18 @@ export interface StoreAndGachaScreenProps {
 }
 
 export function StoreAndGachaScreen(props: StoreAndGachaScreenProps) {
+  const v2 = useFlag('ui.v2');
+  const screenRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!v2 || !headerRef.current || typeof ResizeObserver === 'undefined') return;
+    const header = headerRef.current;
+    const measure = () => screenRef.current?.style.setProperty('--wc2-shop-header-height', `${header.getBoundingClientRect().height}px`);
+    const observer = new ResizeObserver(measure);
+    observer.observe(header);
+    measure();
+    return () => observer.disconnect();
+  }, [v2]);
   const hook = useMe();
   const me = props.me ?? hook.me;
   const online = useOnline();
@@ -93,9 +108,9 @@ export function StoreAndGachaScreen(props: StoreAndGachaScreenProps) {
   const activeTab: StoreTab = !realLife && tab === 'real' ? 'shop' : tab;
 
   return (
-    <div class={cn('kc-screen', props.class)}>
+    <div ref={screenRef} class={cn('kc-screen', v2 && 'wc2-shop-screen', props.class)}>
       <div class="kc-screen__inner">
-        <header class="kc-topbar">
+        <header ref={headerRef} class="kc-topbar">
           {props.onBack && (
             <button type="button" class="kc-icon-btn" aria-label="Back" onClick={props.onBack}>
               <Glyph name="back" />
@@ -142,6 +157,7 @@ export function StoreAndGachaScreen(props: StoreAndGachaScreenProps) {
           )}
           {activeTab === 'shop' && (
             <ShopTab
+              v2={v2}
               me={me}
               push={push}
               onRefresh={() => void hook.refresh()}
@@ -523,6 +539,7 @@ function PrizeButton(props: {
 }
 
 function ShopTab(props: {
+  v2?: boolean;
   me: MePayload | null;
   push: (m: string, tone?: 'success' | 'info' | 'warn') => void;
   onRefresh: () => void;
@@ -655,7 +672,9 @@ function ShopTab(props: {
           </div>
         </div>
       )}
-      {prizes === null && !loadFailed && <p class="kc-prize__desc" style={{ textAlign: 'center' }}>Loading the shop…</p>}
+      {prizes === null && !loadFailed && (props.v2
+        ? <SkeletonList count={4} grid label="Loading the shop…" />
+        : <p class="kc-prize__desc" style={{ textAlign: 'center' }}>Loading the shop…</p>)}
       {prizes && prizes.length > 0 && (
         <div class="kc-shop-sections" data-testid="shop-sections">
           {SHOP_SECTIONS.map((section) => {

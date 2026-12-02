@@ -1,0 +1,29 @@
+/* Additive presentation: legacy screens and all purchase/equip handlers stay intact. */
+[data-ui="v2"] .wc2-jobs-screen .kc-jobs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+[data-ui="v2"] .wc2-jobs-screen .kc-job { min-width: 0; width: 100%; border-radius: 20px; align-items: start; }
+[data-ui="v2"] .wc2-jobs-screen .kc-job__emoji { width: 64px; height: 64px; flex: 0 0 64px; display: grid; place-items: center; border-radius: 18px; }
+[data-ui="v2"] .wc2-jobs-screen .kc-job__title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+[data-ui="v2"] .wc2-jobs-screen .kc-job__points { align-self: center; }
+[data-ui="v2"] .wc2-job-filters { display: flex; gap: 8px; flex-wrap: wrap; }
+[data-ui="v2"] .wc2-job-filter { min-height: 44px; border: 1px solid var(--kc-border-strong); border-radius: 999px; padding: 8px 12px; font: inherit; font-size: 13px; font-weight: 800; color: var(--kc-text-muted); background: var(--kc-surface); cursor: pointer; }
+[data-ui="v2"] .wc2-job-filter[aria-pressed="true"] { color: var(--kc-brand-text); background: var(--kc-brand-soft); border-color: var(--kc-brand); }
+[data-ui="v2"] .wc2-job-filter:focus-visible { outline: 3px solid var(--kc-brand); outline-offset: 3px; }
+[data-ui="v2"] .wc2-shop-screen { overflow-x: clip; }
+[data-ui="v2"] .wc2-shop-screen .kc-topbar { position: sticky; top: 0; z-index: 20; background: var(--kc-bg); box-shadow: var(--kc-shadow-1); }
+[data-ui="v2"] .wc2-shop-screen .kc-store-tabs { position: sticky; top: var(--wc2-shop-header-height, 88px); z-index: 19; background: var(--kc-surface); box-shadow: var(--kc-shadow-1); }
+[data-ui="v2"] .kc-closet-preview { border-radius: 24px; }
+[data-ui="v2"] .kc-closet-preview > .kc-slot-chips { order: -1; width: 100%; justify-content: center; }
+[data-ui="v2"] .kc-item-grid .kc-item { padding: 10px 4px; aspect-ratio: auto; }
+[data-ui="v2"] .kc-item-grid .kc-item > span { flex-shrink: 0; }
+[data-ui="v2"] .kc-item-grid .kc-item.is-locked { opacity: 1; }
+[data-ui="v2"] .kc-item-grid .kc-item.is-locked .kc-item__emoji { opacity: .55; }
+[data-ui="v2"] .kc-item-grid .kc-item__price { font-size: 13px !important; }
+[data-ui="v2"] .kc-item-grid .kc-item__emoji { width: 100%; aspect-ratio: 1; display: grid; place-items: center; }
+[data-ui="v2"] .kc-prize__desc { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; min-height: 3.9em; flex: none; }
+[data-ui="v2"] .kc-pet-card { padding-bottom: 40px; }
+[data-ui="v2"] .kc-pet-card__owned { position: absolute; bottom: 12px; left: 8px; right: 8px; }
+[data-ui="v2"] .kc-prize__lock-hint { margin-top: auto; }
+@media (min-width: 900px) {
+  [data-ui="v2"] .wc2-jobs-screen .kc-jobs { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+  [data-ui="v2"] .wc2-jobs-screen .kc-job { height: 100%; box-sizing: border-box; }
+}

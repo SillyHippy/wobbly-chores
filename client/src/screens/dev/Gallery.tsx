@@ -1,4 +1,6 @@
 import { Button, Card, Chip, Grid, SectionHeader, Stack } from '../../ui/layout';
+import { SkeletonList } from '../../ui/SkeletonList';
+import { Toast } from '../../ui/Toast';
 
 export function Gallery() {
   return <div style={{ maxWidth: '960px', margin: '0 auto', padding: '24px 16px 120px' }}>
@@ -14,6 +16,9 @@ export function Gallery() {
           </Card>
         )}
       </Grid>
+      <SectionHeader description="Static when reduced motion is requested.">Loading and feedback</SectionHeader>
+      <SkeletonList count={2} label="Example loading state" />
+      <Toast toast={{ id: 'example', message: 'Saved! One small step at a time.', tone: 'success' }} onDismiss={() => {}} />
     </Stack>
   </div>;
 }

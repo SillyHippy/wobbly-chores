@@ -8,6 +8,7 @@ import {
   api,
   errorMessage,
   isOffline,
+  type Chore,
   type AppNotification,
   type CareResult,
   type CheckInResult
@@ -29,6 +30,10 @@ import { perkLine, rewardModeOf } from '../../lib/rewardCopy';
 import { playSound, primeAudio } from '../../lib/sound';
 import type { MePayload, ParadePet, PetMood, PetSummary } from '../../lib/types';
 import { useChores, useMe, useOutbox, useToasts } from '../../lib/use-kid-data';
+import { useFlag } from '../../lib/flags';
+import { HomeBlock, HomeStatus, HomeV2, LegacyHomeContent, NextStepCard } from './home/HomeV2';
+import { nextChore } from './home/next-chore';
+import { ChoreDetailModal } from './ChoreDetailModal';
 import {
   Button,
   Card,
@@ -87,10 +92,14 @@ export interface HomeScreenProps {
 }
 
 export function HomeScreen(props: HomeScreenProps) {
+  const uiV2 = useFlag('ui.v2');
+  const Content = uiV2 ? HomeV2 : LegacyHomeContent;
   const hook = useMe();
   const outbox = useOutbox();
   const { toasts, push, dismiss } = useToasts();
   const [localMe, setLocalMe] = useState<MePayload | null>(null);
+  const [selectedChore, setSelectedChore] = useState<Chore | null>(null);
+  const [submittedJobs, setSubmittedJobs] = useState<ReadonlySet<string>>(new Set());
   /* Item 13 (equip→render sync): props.me is only a hand-me-down snapshot from App
      (stamped when App last refreshed); it can predate a wear that happened in the
      Closet. A candidate with a strictly newer `syncedAt` wins regardless of which
@@ -135,6 +144,7 @@ export function HomeScreen(props: HomeScreenProps) {
 
   const today = useChores({ due: 'today', enabled: Boolean(me) });
   const todayChores = today.chores.slice(0, 6);
+  const suggestedChore = nextChore(today.chores, me?.user.id ?? '', new Set([...outbox.queued, ...submittedJobs]));
 
   const commit = (next: MePayload) => {
     // syncedAt is set here (not by callers): this snapshot is newer than the
@@ -457,10 +467,16 @@ export function HomeScreen(props: HomeScreenProps) {
         return;
       }
       const res: CareResult = await api.care(pet.id, kind);
-      updatePet({ ...pickPetCare(res.pet), freeSnackLeftToday: kind === 'snack' ? false : pet.freeSnackLeftToday });
-      if (res.balances?.scBalance != null) {
-        updateMe((prev) => ({ ...prev, balances: { ...prev.balances, scBalance: res.balances!.scBalance! } }));
-      }
+      // One snapshot: a second balance-only write used the pre-feed closure and
+      // could overwrite the server-confirmed FULL state from the first write.
+      const carePatch = { ...pickPetCare(res.pet), freeSnackLeftToday: kind === 'snack' ? false : pet.freeSnackLeftToday };
+      updateMe((prev) => ({
+        ...prev,
+        activePet: prev.activePet?.id === pet.id ? { ...prev.activePet, ...carePatch } : prev.activePet,
+        pets: prev.pets.map((p) => p.id === pet.id ? { ...p, ...carePatch } : p),
+        balances: res.balances?.scBalance != null
+          ? { ...prev.balances, scBalance: res.balances.scBalance } : prev.balances
+      }));
       playSound(kind === 'feed' ? 'coin' : 'step');
     } catch (err) {
       if (isOffline(err)) {
@@ -657,7 +673,8 @@ export function HomeScreen(props: HomeScreenProps) {
           </div>
         </header>
 
-        <div class="kc-content">
+        <Content>
+          <HomeBlock name="hud">
           {/* HUD */}
           <div class="kc-hud">
             <div class="kc-hud__pills">
@@ -686,7 +703,9 @@ export function HomeScreen(props: HomeScreenProps) {
               </button>
             )}
           </div>
+          </HomeBlock>
 
+          <HomeBlock name="pending">
           {/* Pending inspection — always visible while points are held */}
           {(balances?.cpHeld ?? 0) > 0 && (
             <button type="button" class="kc-pending-chip" onClick={() => props.onOpenChores?.()}>
@@ -697,7 +716,9 @@ export function HomeScreen(props: HomeScreenProps) {
               <Glyph name="chevron" size={18} />
             </button>
           )}
+          </HomeBlock>
 
+          <HomeBlock name="inbox">
           {/* Nudge inbox */}
           {(me.unreadNotifications > 0 || nudge) && (
             <button type="button" class="kc-banner kc-banner--nudge" onClick={() => void openInbox()} style={{ border: 'none', textAlign: 'left', cursor: 'pointer' }}>
@@ -709,7 +730,9 @@ export function HomeScreen(props: HomeScreenProps) {
               <Glyph name="chevron" size={18} />
             </button>
           )}
+          </HomeBlock>
 
+          <HomeBlock name="reset">
           {/* Monthly reset */}
           {isResetWindow(me.localDay) && (
             <div class="kc-banner">
@@ -720,7 +743,9 @@ export function HomeScreen(props: HomeScreenProps) {
               </div>
             </div>
           )}
+          </HomeBlock>
 
+          <HomeBlock name="tier">
           {/* Tier strip */}
           <div class="kc-tier-strip">
             <div class="kc-tier-strip__top">
@@ -738,7 +763,9 @@ export function HomeScreen(props: HomeScreenProps) {
             />
             <p class="kc-tier-strip__hint">{tierHint}</p>
           </div>
+          </HomeBlock>
 
+          <HomeBlock name="hero">
           {/* Pet hero */}
           <section
             class={cn(
@@ -805,6 +832,7 @@ export function HomeScreen(props: HomeScreenProps) {
                 live under the 232px stage + actions + bubble, ~250px below the 390x844
                 fold — a kid had to scroll past the pet to learn EP even exists. The
                 pet still leads the hero; the numbers that GROW the pet lead the fold. */}
+            {uiV2 ? <HomeStatus pet={pet} happiness={happiness} /> : <>
             <div class="kc-hero__ep" data-testid="home-ep">
               <div class="kc-hero__ep-row">
                 <span>✨ {formatNumber(pet.growthEp)} EP</span>
@@ -833,6 +861,7 @@ export function HomeScreen(props: HomeScreenProps) {
                 <span class="kc-meter__label">{happinessLabel(happiness)}</span>
               </div>
             </div>
+            </>}
 
             <div class="kc-hero__stage" style={{ position: 'relative' }}>
               <PetInteract
@@ -889,7 +918,9 @@ export function HomeScreen(props: HomeScreenProps) {
             )}
 
           </section>
+          </HomeBlock>
 
+          <HomeBlock name="checkin">
           {/* Check-in */}
           <Button
             full
@@ -911,7 +942,9 @@ export function HomeScreen(props: HomeScreenProps) {
               </span>
             </span>
           </Button>
+          </HomeBlock>
 
+          <HomeBlock name="care">
           {/* Pet care */}
           <section aria-label="Pet care">
             <div class="kc-carebar">
@@ -944,7 +977,7 @@ export function HomeScreen(props: HomeScreenProps) {
                 <span class="kc-care-btn__emoji" aria-hidden="true">🍖</span>
                 {(balances?.scBalance ?? 0) >= 5 ? 'Kibble · 5🪙' : 'Kibble · free'}
               </button>
-              <button
+              {!uiV2 && <button
                 type="button"
                 class={cn('kc-care-btn', readyToEvolve && 'is-ready')}
                 onClick={() => void onEvolve()}
@@ -953,8 +986,13 @@ export function HomeScreen(props: HomeScreenProps) {
               >
                 <span class="kc-care-btn__emoji" aria-hidden="true">✨</span>
                 {readyToEvolve ? 'Evolve!' : 'Evolve'}
-              </button>
+              </button>}
             </div>
+            <div class={uiV2 ? 'wc2-home__extra-care' : undefined}>
+            {uiV2 && <Button size="md" variant="secondary" onClick={() => void onEvolve()}
+              disabled={busy === 'evolve'} ariaLabel={readyToEvolve ? 'Evolve your pet' : 'Evolution progress'}>
+              ✨ {readyToEvolve ? 'Evolve!' : 'Growth'}
+            </Button>}
             {me.aiEnabled === false ? (
               <Button full variant="soft" size="md" onClick={openChat} class="kc-talk-btn is-sleeping" data-testid="talk-btn-sleeping">
                 <span aria-hidden="true">😴</span> {pet.name} is sleeping
@@ -964,8 +1002,11 @@ export function HomeScreen(props: HomeScreenProps) {
                 <span aria-hidden="true">💬</span> Talk to {pet.name}
               </Button>
             )}
+            </div>
           </section>
+          </HomeBlock>
 
+          <HomeBlock name="parade">
           {/* Parade */}
           <section aria-label="Household pet parade">
             <SectionTitle
@@ -1008,17 +1049,23 @@ export function HomeScreen(props: HomeScreenProps) {
               })}
             </div>
           </section>
+          </HomeBlock>
 
+          <HomeBlock name="draw">
           {/* Free daily draw (moved here from the Card Machine; paid draws + tickets stay in the store) */}
           <section aria-label="Daily draw">
             <DailyDrawCard onDraw={props.onOpenDailyDraw ?? props.onOpenStore} />
           </section>
+          </HomeBlock>
 
+          <HomeBlock name="reminders">
           {/* Reminders (server-computed due state, per-day done ticks) */}
           <section aria-label="Reminders">
-            <RemindersCard onOpen={props.onOpenReminders} />
+            <RemindersCard onOpen={props.onOpenReminders} limit={uiV2 ? 2 : undefined} />
           </section>
+          </HomeBlock>
 
+          <HomeBlock name="jobs">
           {/* Today */}
           <section aria-label="Today's jobs">
             <SectionTitle
@@ -1061,7 +1108,9 @@ export function HomeScreen(props: HomeScreenProps) {
               </div>
             )}
           </section>
+          </HomeBlock>
 
+          <HomeBlock name="secret">
           {/* Secret code */}
           <button type="button" class="kc-secret-card" onClick={openSecret}>
             <span class="kc-secret-card__emoji" aria-hidden="true">🎁</span>
@@ -1071,12 +1120,36 @@ export function HomeScreen(props: HomeScreenProps) {
             </span>
             <Glyph name="chevron" size={22} />
           </button>
+          </HomeBlock>
 
+          <HomeBlock name="error">
           {error && <div class="kc-login__error" role="alert">{error}</div>}
-        </div>
+          </HomeBlock>
+          <HomeBlock name="next">
+            {uiV2 && <NextStepCard chore={suggestedChore} loading={today.loading}
+              error={today.error} stale={today.stale || !outbox.online}
+              onRetry={() => void today.refresh()}
+              onBrowse={props.onOpenChores ?? props.onOpenJobBoard}
+              onStart={(chore) => {
+                primeAudio();
+                playSound('tap');
+                setSelectedChore(chore);
+              }} />}
+          </HomeBlock>
+        </Content>
       </div>
 
       {/* overlays */}
+      <ChoreDetailModal open={Boolean(selectedChore)} chore={selectedChore}
+        onClose={() => setSelectedChore(null)}
+        onSubmitted={(chore, result, queued) => {
+          setSubmittedJobs((prev) => new Set([...prev, chore.id]));
+          today.patchChore(chore.id, (current) => ({
+            ...current, myClaimStatus: 'pending', myOpenClaimId: result?.claim?.id ?? current.myOpenClaimId
+          }));
+          push(queued ? "Saved! It'll send when you're back online." : 'Sent to a grown-up to check.', queued ? 'info' : 'success');
+          void hook.refresh();
+        }} />
       <SecretCodeModal
         open={secretOpen}
         onClose={() => setSecretOpen(false)}

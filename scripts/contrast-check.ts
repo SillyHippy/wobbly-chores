@@ -26,7 +26,7 @@ for (const [theme, palette] of [['light', light], ['dark', dark]] as const) {
       assert.ok(ratio >= 4.5, `${theme} ${text} on ${surface}: ${ratio.toFixed(2)} < 4.5`)
     }
   }
-  const buttonContrast = (luminance('#ffffff') + .05) / (luminance(palette['--kc-brand-fill']!) + .05)
+  const buttonContrast = (luminance(palette['--kc-text-on-candy']!) + .05) / (luminance(palette['--kc-brand-fill']!) + .05)
   assert.ok(buttonContrast >= 4.5, `${theme} primary button contrast`)
 }
 console.log('PASS: 26 core light/dark v2 text/surface pairs meet WCAG AA (4.5:1)')
