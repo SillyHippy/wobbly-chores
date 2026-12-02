@@ -3,6 +3,9 @@
 
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import './kid.css';
+import './lists-v2.css';
+import { useFlag } from '../../lib/flags';
+import { SkeletonList } from '../../ui/SkeletonList';
 import {
   api,
   errorMessage,
@@ -69,6 +72,8 @@ export interface ClosetAndPetsScreenProps {
 }
 
 export function ClosetAndPetsScreen(props: ClosetAndPetsScreenProps) {
+  const v2 = useFlag('ui.v2');
+  const [loading, setLoading] = useState(true);
   const hook = useMe();
   const me = newestMe(null, props.me, hook.me);
   const online = useOnline();
@@ -113,6 +118,7 @@ export function ClosetAndPetsScreen(props: ClosetAndPetsScreenProps) {
 
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
     (async () => {
       try {
         const [inv, outfits, petList] = await Promise.all([api.inventory(), api.outfits(), api.pets()]);
@@ -150,6 +156,8 @@ export function ClosetAndPetsScreen(props: ClosetAndPetsScreenProps) {
             targetId: me?.user.id ?? null
           } satisfies InventoryItem))
         ]);
+      } finally {
+        if (!cancelled) setLoading(false);
       }
     })();
     return () => {
@@ -493,7 +501,8 @@ export function ClosetAndPetsScreen(props: ClosetAndPetsScreenProps) {
             })}
           </div>
 
-          {!items.length && (
+          {v2 && loading && !items.length && <SkeletonList count={4} grid label="Loading your closet…" />}
+          {!items.length && !(v2 && loading) && (
             <EmptyState
               emoji="🧺"
               title="Nothing here yet"

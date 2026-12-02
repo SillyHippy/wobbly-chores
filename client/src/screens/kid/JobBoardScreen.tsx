@@ -10,6 +10,10 @@ import type { MePayload } from '../../lib/types';
 import { useChores, useMe, useOutbox, useToasts } from '../../lib/use-kid-data';
 import { Button, Chip, Glyph, OfflineChip, Pill, ProgressBar, Segmented, ToastStack } from './ui';
 import { ChoreDetailModal } from './ChoreDetailModal';
+import { useFlag } from '../../lib/flags';
+import { filterJobs, JOB_FILTERS, type JobFilter } from '../../lib/job-filters';
+import './lists-v2.css';
+import { SkeletonList } from '../../ui/SkeletonList';
 
 const ROOMS: { tag: string; label: string; emoji: string }[] = [
   { tag: 'all', label: 'All', emoji: '🏠' },
@@ -33,6 +37,8 @@ export interface JobBoardScreenProps {
 }
 
 export function JobBoardScreen(props: JobBoardScreenProps) {
+  const v2 = useFlag('ui.v2');
+  const [filter, setFilter] = useState<JobFilter>('all');
   const [due, setDue] = useState<'today' | 'all'>('today');
   const [room, setRoom] = useState(props.initialRoom ?? 'all');
   const [selected, setSelected] = useState<Chore | null>(null);
@@ -75,6 +81,7 @@ export function JobBoardScreen(props: JobBoardScreenProps) {
     });
   }, [board.chores]);
 
+  const visibleJobs = v2 ? filterJobs(sorted, filter) : sorted;
   const approvedToday = board.chores.filter((c) => c.myClaimStatus === 'approved' && !c.bigChore).length;
   const bonusPct = Math.min(100, (approvedToday / BONUS_TARGET) * 100);
 
@@ -102,7 +109,7 @@ export function JobBoardScreen(props: JobBoardScreenProps) {
   };
 
   return (
-    <div class={cn('kc-screen', props.class)}>
+    <div class={cn('kc-screen', v2 && 'wc2-jobs-screen', props.class)}>
       <div class="kc-screen__inner">
         <header class="kc-topbar">
           {props.onBack ? (
@@ -138,6 +145,17 @@ export function JobBoardScreen(props: JobBoardScreenProps) {
               value={due}
               onChange={(v) => setDue(v)}
             />
+            {v2 && (
+              <div class="wc2-job-filters" role="group" aria-label="Job type">
+                {JOB_FILTERS.map((option) => (
+                  <button type="button" key={option.value}
+                    class="wc2-job-filter" aria-pressed={filter === option.value}
+                    onClick={() => setFilter(option.value)}>
+                    <span aria-hidden="true">{option.emoji}</span> {option.label}
+                  </button>
+                ))}
+              </div>
+            )}
             <div class="kc-room-chips" role="tablist" aria-label="Filter by room">
               {rooms.map((r) => (
                 <Chip key={r.tag} active={room === r.tag} onClick={() => setRoom(r.tag)} ariaLabel={`Filter ${r.label}`}>
@@ -148,12 +166,12 @@ export function JobBoardScreen(props: JobBoardScreenProps) {
           </div>
 
           {board.loading && !board.chores.length ? (
-            <div class="kc-jobs">
+            v2 ? <SkeletonList label="Loading your jobs…" /> : <div class="kc-jobs">
               {[0, 1, 2].map((i) => <div key={i} class="kc-card" style={{ height: '108px', opacity: 0.45 }} />)}
             </div>
-          ) : sorted.length ? (
-            <div class="kc-jobs">
-              {sorted.map((chore) => (
+          ) : visibleJobs.length ? (
+            <div class="kc-jobs" aria-label="Available jobs">
+              {visibleJobs.map((chore) => (
                 <JobTile key={chore.id} chore={chore} queued={queuedLocal.has(chore.id)} onClick={() => openChore(chore)} />
               ))}
             </div>
@@ -162,10 +180,14 @@ export function JobBoardScreen(props: JobBoardScreenProps) {
               <div class="kc-empty__emoji" aria-hidden="true">🧹</div>
               <h3>Board's clear</h3>
               <p>
-                {room !== 'all'
+                {v2 && filter !== 'all'
+                  ? 'No jobs match this filter. Try All or another room.'
+                  : room !== 'all'
                   ? `Nothing in ${rooms.find((r) => r.tag === room)?.label ?? 'this room'} right now. Try All.`
+                  : v2 ? 'No open jobs right now. You can take a break and check again later.'
                   : 'Everyone is grinding 🔥 — new jobs drop tomorrow morning.'}
               </p>
+              {v2 && filter !== 'all' && <Button variant="secondary" size="md" onClick={() => setFilter('all')}>Show all job types</Button>}
               {room !== 'all' && <Button variant="secondary" size="md" onClick={() => setRoom('all')}>Show all rooms</Button>}
             </div>
           )}

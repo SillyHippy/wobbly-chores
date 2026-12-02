@@ -15,6 +15,8 @@
   --kc-brand-text: #513aaf;
   --kc-brand-soft: #eee8ff;
   --kc-brand-contrast: #ffffff;
+  --kc-text-on-candy: #ffffff;
+  --kc-shadow-candy: 0 4px 0 #44328e, 0 8px 18px #6951d626;
   --kc-radius-card: 20px;
   --kc-radius-sheet: 28px;
   --kc-text-display-m: 32px;
@@ -50,6 +52,7 @@
   --kc-brand-soft: #372753;
 }
 [data-ui="v2"] .kc-card { border-radius: 20px; box-shadow: var(--kc-shadow-1); }
+:root[data-ui="v2"] .kc-btn--primary { --kc-btn-fg: var(--kc-brand-contrast); }
 [data-ui="v2"] .kc-prize-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); align-items: stretch; gap: 16px; }
 [data-ui="v2"] .kc-prize { height: 100%; min-width: 0; border-radius: 20px; box-sizing: border-box; }
 [data-ui="v2"] .kc-prize__art { aspect-ratio: 1; width: 100%; height: auto; min-height: 80px; display: grid; place-items: center; }

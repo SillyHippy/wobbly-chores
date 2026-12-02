@@ -12,6 +12,8 @@ import { getToken } from './lib/api';
 import { refreshFeatureFlags, useFlag } from './lib/flags';
 import { Gallery } from './screens/dev/Gallery';
 import { TabBar } from './ui/TabBar';
+import { installPressFeedback } from './ui/press';
+import './ui/feedback.css';
 import { HouseScreen } from './screens/kid/HouseScreen';
 import { CollectionScreen } from './screens/kid/CollectionScreen';
 import { PreferencesScreen, type ThemeChoice } from './screens/kid/PreferencesScreen';
@@ -170,6 +172,9 @@ export default function App() {
   const session = useSession();
   const signedIn = Boolean(session.token) && Boolean(session.user);
   const uiV2 = useFlag('ui.v2');
+  useEffect(() => {
+    if (uiV2) return installPressFeedback(document);
+  }, [uiV2]);
   const [tab, setTab] = useState<Tab>(tabFromHash);
   const [autoDailyDraw, setAutoDailyDraw] = useState<boolean>(() => wantsDailyDraw(window.location.hash));
   const [onboarding, setOnboarding] = useState(false);

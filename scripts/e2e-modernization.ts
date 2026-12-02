@@ -5,7 +5,7 @@
  * Requires playwright in the Node resolution path. Never accesses the VPS.
  */
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
@@ -48,12 +48,13 @@ try {
       .run(id!, user.id, now, now, outfitId!)
   }
   const me = await call('/me')
+  const executablePath = process.env.CHROME || process.env.REPLIT_PLAYWRIGHT_CHROMIUM_EXECUTABLE
   browser = await chromium.launch({
     headless: true,
-    ...(process.env.CHROME ? { executablePath: process.env.CHROME } : {}),
-    args: ['--no-sandbox']
+    ...(executablePath ? { executablePath } : {}),
+    args: ['--no-sandbox', '--disable-dev-shm-usage']
   })
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  let page = await browser.newPage({ viewport: { width: 390, height: 844 } })
   const errors: string[] = []
   page.on('pageerror', (err) => errors.push(err.message))
   await page.addInitScript(({ token, user }) => {
@@ -131,6 +132,157 @@ try {
   await page.waitForFunction(() => document.documentElement.dataset.ui === 'v2')
   assert.equal(await front.evaluate((el) => getComputedStyle(el).opacity), '1')
   console.log('PASS: enabled rollout flag applies the new design without hiding the pet')
+  const home = page.getByTestId('home-v2')
+  await home.waitFor()
+  const next = home.getByTestId('home-next-step')
+  const start = next.getByRole('button', { name: /^Start / })
+  await start.waitFor()
+  assert.equal(await home.getByRole('meter').count(), 3)
+  assert.equal(await page.getByRole('region', { name: "Today's jobs", exact: true }).count(), 0)
+  assert.equal(await home.locator('.kc-carebar > button').count(), 4)
+  const title = await next.locator('h3').innerText()
+  const claimsBefore = (db.query('SELECT COUNT(*) AS n FROM claims').get() as any).n
+  await start.click()
+  const detail = page.getByRole('dialog', { name: title, exact: true })
+  await detail.waitFor()
+  assert.equal((db.query('SELECT COUNT(*) AS n FROM claims').get() as any).n, claimsBefore)
+  await page.keyboard.press('Escape')
+  await detail.waitFor({ state: 'hidden' })
+  console.log('PASS: Home v2 has three status rings, four care buttons, and one next job; Start opens details without claiming')
+
+  for (const [id, time] of [['qa-rem-1', '08:00'], ['qa-rem-2', '09:00'], ['qa-rem-3', '10:00']]) {
+    db.query(`INSERT INTO reminders(id,user_id,created_by,title,time_of_day,created_at,updated_at,updated_by)
+      VALUES(?,?,?,?,?,?,?,?)`).run(id!, user.id, user.id, `Small reminder ${id!.slice(-1)}`, time!, now, now, user.id)
+  }
+  await page.reload()
+  await home.getByTestId('home-reminder-row').first().waitFor()
+  assert.equal(await home.getByTestId('home-reminder-row').count(), 2)
+  const markReminder = home.getByRole('button', { name: 'Mark Small reminder 1 done', exact: true })
+  const reminderSaved = page.waitForResponse((r) => r.url().includes('/reminders/qa-rem-1/') && r.request().method() === 'POST')
+  await markReminder.click()
+  assert.equal((await reminderSaved).status(), 200)
+  await home.getByRole('button', { name: 'Mark Small reminder 3 done', exact: true }).waitFor()
+  assert.equal(await home.getByTestId('home-reminder-row').count(), 2)
+  console.log('PASS: compact reminders show only two unfinished rows and advance after a done tick')
+
+  await home.getByRole('button', { name: 'Pet QA Buddy', exact: true }).click()
+  await home.getByTestId('play-btn').click()
+  const feed = page.waitForResponse((r) => r.url().includes('/care') && r.request().method() === 'POST')
+  await home.getByTestId('feed-btn').click()
+  assert.equal((await feed).status(), 200)
+  await home.getByTestId('hunger-full').waitFor()
+  assert.equal((await call('/me')).activePet.hunger, 100)
+  console.log('PASS: v2 Pet, Play and Feed use the existing care path and server-confirmed FULL state')
+
+  const screenshotDir = process.env.HOME_SCREENSHOT_DIR || 'client/.tmp/home-v2'
+  mkdirSync(screenshotDir, { recursive: true })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate((value) => {
+      localStorage.setItem('kc.theme', value)
+    }, theme)
+    await page.reload()
+    await home.getByTestId('home-next-step').getByRole('button', { name: /^Start / }).waitFor()
+    await page.evaluate(() => document.fonts.ready)
+    for (const width of [360, 390, 430]) {
+      await page.setViewportSize({ width, height: 844 })
+      await home.getByRole('meter', { name: 'Food', exact: true }).waitFor()
+      const primaryButton = home.getByTestId('home-next-step').getByRole('button', { name: /^Start / })
+      assert.equal(await primaryButton.evaluate((el) => getComputedStyle(el).color), 'rgb(255, 255, 255)', 'V2 primary buttons use the contrast-checked foreground')
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Home does not overflow at ${width}px in ${theme}`)
+      const careWidths = await home.locator('.kc-carebar > button').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width))
+      assert.ok(Math.max(...careWidths) - Math.min(...careWidths) < 1)
+      const [checkin, draw] = await Promise.all([
+        home.locator('.wc2-home__checkin').boundingBox(), home.getByRole('region', { name: 'Daily draw', exact: true }).boundingBox()
+      ])
+      assert.ok(checkin && draw && Math.abs(checkin.height - draw.height) < 1, 'Daily cards are equal height')
+      await page.screenshot({ path: join(screenshotDir, `${width}-${theme}.png`), fullPage: true, animations: 'disabled' })
+    }
+  }
+  await home.getByRole('button', { name: /Found a Secret Code/ }).scrollIntoViewIfNeeded()
+  const secretBounds = await home.getByRole('button', { name: /Found a Secret Code/ }).boundingBox()
+  const tabBounds = await page.getByRole('navigation', { name: 'Main', exact: true }).boundingBox()
+  assert.ok(secretBounds && tabBounds && secretBounds.y + secretBounds.height <= tabBounds.y, 'Home actions clear bottom navigation')
+  console.log('PASS: Home has no overflow, equal care/daily cards, and screenshots at 360/390/430px in light and dark; actions clear navigation')
+
+  // P1-T06: existing handlers in the new layouts, with real browser CSS.
+  const listScreenshotDir = process.env.LIST_SCREENSHOT_DIR || 'client/.tmp/lists-v2'
+  mkdirSync(listScreenshotDir, { recursive: true })
+  await page.goto(`${base}/#/jobs`)
+  const filters = page.getByRole('group', { name: 'Job type', exact: true })
+  await filters.waitFor()
+  await page.locator('.kc-job').first().waitFor()
+  await filters.getByRole('button', { name: /Quick < 10 min/ }).click()
+  await page.waitForFunction(() => document.querySelector('.wc2-job-filter[aria-pressed="true"]')?.textContent?.includes('Quick'))
+  const quickJobs = await page.locator('.kc-job__meta').allTextContents()
+  for (const meta of quickJobs) assert.match(meta, /[1-9] min/, 'Quick jobs have a known short estimate')
+  await filters.getByRole('button', { name: /Daily/, exact: false }).click()
+  for (const meta of await page.locator('.kc-job__meta').allTextContents()) assert.match(meta, /daily/)
+  await filters.getByRole('button', { name: /Deep clean/ }).click()
+  assert.equal(await filters.getByRole('button', { name: /Deep clean/ }).getAttribute('aria-pressed'), 'true')
+  await filters.getByRole('button', { name: /All/, exact: false }).click()
+  await page.locator('.kc-job').first().waitFor()
+  const claimsBeforeBrowse = (db.query('SELECT COUNT(*) AS n FROM claims').get() as any).n
+  console.log('PASS: Jobs v2 type filters are selectable and short/daily results match their labels')
+  for (const route of ['jobs', 'store', 'closet']) {
+    await page.goto(`${base}/#/${route}`)
+    if (route === 'jobs') await page.locator('.kc-job').first().waitFor()
+    if (route === 'store') {
+      await page.getByRole('tab', { name: /Items/ }).click()
+      await page.locator('.kc-prize-grid .kc-prize').first().waitFor()
+    }
+    if (route === 'closet') await page.getByTestId('closet-preview').waitFor()
+    for (const width of [360, 390, 430]) {
+      await page.setViewportSize({ width, height: 844 })
+      await page.evaluate(() => document.fonts.ready)
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${route} has no horizontal overflow at ${width}px`)
+      if (route === 'jobs') {
+        const tileWidth = await page.locator('.kc-job__emoji').first().evaluate((el) => el.getBoundingClientRect().width)
+        assert.equal(tileWidth, 64)
+      }
+      if (route === 'closet') {
+        const columns = await page.locator('.kc-item-grid').first().evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length)
+        assert.equal(columns, 4, `Closet has four columns at ${width}px`)
+      }
+      if (route === 'store') {
+        for (const shelf of await page.locator('.kc-prize-grid').all()) {
+          const cards = await shelf.locator('.kc-prize').evaluateAll((els) => els.map((el) => {
+            const rect = el.getBoundingClientRect()
+            const price = el.querySelector('.kc-prize__price')?.getBoundingClientRect()
+            return { top: rect.top, height: rect.height, priceBottom: price?.bottom }
+          }))
+          for (const a of cards) for (const b of cards) if (Math.abs(a.top - b.top) < 1) {
+            assert.ok(Math.abs(a.height - b.height) < 1, 'Shop cards have equal heights')
+            if (a.priceBottom && b.priceBottom) assert.ok(Math.abs(a.priceBottom - b.priceBottom) < 1, 'Shop prices align')
+          }
+        }
+        await page.evaluate(() => window.scrollTo(0, 600))
+        const header = await page.locator('.kc-topbar').boundingBox()
+        const tabs = await page.locator('.kc-store-tabs').boundingBox()
+        assert.ok(header && Math.abs(header.y) < 1, 'Shop balance header stays visible while scrolling')
+        assert.ok(tabs && header && tabs.y >= header.y + header.height - 1 && tabs.y < header.height + 20, 'Shop tabs stick below the measured header')
+        await page.evaluate(() => window.scrollTo(0, 0))
+      }
+      // The complete Shop is taller than Chromium's capture limit. Capture the
+      // phone viewport; the geometry assertions above still inspect every shelf.
+      await page.screenshot({ path: join(listScreenshotDir, `${route}-${width}.png`), animations: 'disabled' })
+    }
+  }
+  assert.equal((db.query('SELECT COUNT(*) AS n FROM claims').get() as any).n, claimsBeforeBrowse)
+  console.log('PASS: Jobs/Shop/Closet layouts at 360/390/430px: no overflow, fixed job art, aligned shelves, sticky Shop, four-column Closet; browsing creates no claims')
+  await page.goto(`${base}/#/home`)
+  await home.waitFor()
+
+  // Switching the rollout flag off restores the existing Home presentation.
+  db.query("UPDATE config SET value = '0' WHERE key = 'ui.v2'").run()
+  await page.reload()
+  await page.getByRole('region', { name: "Today's jobs", exact: true }).waitFor()
+  assert.equal(await page.getByTestId('home-v2').count(), 0)
+  assert.equal(await page.locator('.kc-carebar > button').count(), 5)
+  db.query("UPDATE config SET value = '1' WHERE key = 'ui.v2'").run()
+  await page.reload()
+  await home.waitFor()
+  console.log('PASS: switching ui.v2 off restores legacy Home and all five legacy care actions')
   const nav = page.getByRole('navigation', { name: 'Main', exact: true })
   assert.deepEqual(await nav.locator('button').allTextContents(), ['Home', 'Jobs', 'House', 'Shop', 'More'])
   await nav.getByRole('button', { name: 'More', exact: true }).click()
@@ -173,6 +325,9 @@ try {
   console.log('PASS: Collection last action stays above the safe-area tab bar at 360×640 and 430×932')
   const owner = db.query("SELECT * FROM users WHERE id = 'u_joseph'").get() as any
   const ownerSession = createSession(db, owner)
+  // This sandbox has a small memory limit. Never keep two full app contexts
+  // alive just to test roles; real screens still run, one account at a time.
+  await page.close()
   const gallery = await browser.newPage()
   gallery.on('pageerror', (err) => errors.push(err.message))
   await gallery.addInitScript(({ token, user }) => {
@@ -210,6 +365,14 @@ try {
   assert.ok(await gallery.getByRole('dialog', { name: 'More', exact: true }).getByRole('button', { name: /Grown-ups/ }).isVisible())
   await gallery.keyboard.press('Escape')
   console.log('PASS: grown-up accounts retain the admin destination in More')
+  await gallery.close()
+  page = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  page.on('pageerror', (err) => errors.push(err.message))
+  await page.addInitScript(({ token, user }) => {
+    localStorage.setItem('kc.token', token)
+    localStorage.setItem('kc.user', JSON.stringify(user))
+    localStorage.setItem('kc.locked', '0')
+  }, { token: session.token, user: me.user })
   await page.goto(`${base}/#/dev/gallery`)
   await page.waitForTimeout(350)
   assert.equal(await page.getByRole('heading', { name: /component gallery/ }).count(), 0)

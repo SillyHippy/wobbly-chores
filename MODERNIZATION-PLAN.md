@@ -1,5 +1,9 @@
 # Wobbly Chores Modernization Plan (v4)
 
+> Continuation checkpoint: P1-T05 Home v2 is implemented locally but **not accepted,
+> pushed, merged, or deployed**. See `docs/CHECKPOINTS.md` for evidence and remaining
+> checks. This status note does not change the original task scope or phase gates.
+
 **Version:** 4.0 · **Date:** 2026-12-01 · **Owner:** Joseph
 **Repo:** github.com/SillyHippy/wobbly-chores
 **Audience:** Joseph, and any AI coding model (including small or free ones) that is given tasks from this plan.

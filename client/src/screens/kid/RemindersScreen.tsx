@@ -346,7 +346,7 @@ export function RemindersScreen(props: RemindersScreenProps) {
 
 /* Home card: today's reminders with per-day done ticks. dueState comes from the server's family clock,
    never the phone clock. Honest states only: loading shows nothing, a failure says so (no invented reminders). */
-export function RemindersCard(props: { onOpen?: () => void }) {
+export function RemindersCard(props: { onOpen?: () => void; limit?: number }) {
   const [rows, setRows] = useState<Reminder[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -369,6 +369,10 @@ export function RemindersCard(props: { onOpen?: () => void }) {
   const total = sorted.length;
   const doneCount = sorted.filter((r) => r.doneToday).length;
   const nextId = sorted.find((r) => !r.doneToday && r.dueState !== 'upcoming')?.id ?? sorted.find((r) => !r.doneToday)?.id ?? null;
+  // Compact Home shows the next unfinished reminders, not already-completed rows.
+  // The default remains unchanged for legacy Home and its existing regressions.
+  const visible = props.limit == null ? sorted :
+    sorted.filter((r) => !r.doneToday).slice(0, Math.max(0, props.limit));
 
   const tick = async (r: Reminder) => {
     setBusyId(r.id);
@@ -413,7 +417,7 @@ export function RemindersCard(props: { onOpen?: () => void }) {
             </p>
           )}
           <ul class="kc-rem-list">
-            {sorted.map((r) => (
+            {visible.map((r) => (
               <li key={r.id} class={cn('kc-rem-item', r.id === nextId && 'is-next', r.doneToday && 'is-done')} data-testid="home-reminder-row">
                 <span class="kc-rem-item__time">{formatTimeOfDay(r.timeOfDay)}</span>
                 <span class="kc-rem-item__main">

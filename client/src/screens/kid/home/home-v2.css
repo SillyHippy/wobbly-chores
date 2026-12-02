@@ -1,0 +1,53 @@
+/* Home-only presentation. No legacy selectors or reward logic are replaced. */
+.wc2-home { gap: 20px; padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px)); }
+.wc2-home > *, .wc2-home__daily > *, .wc2-home__job > div { min-width: 0; }
+.wc2-home h2, .wc2-home h3 { overflow-wrap: anywhere; }
+.wc2-home .kc-hero { border-radius: 28px; box-shadow: var(--kc-shadow-2); overflow: hidden; }
+.wc2-home .kc-hero__stage { height: 300px; min-height: 300px; display: grid; place-items: center; }
+.wc2-home .kc-hero__name h2 { font-size: 28px; }
+.wc2-home .kc-hero__sub { font-size: 13px; }
+.wc2-home__meters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 8px 14px; }
+.wc2-home__meter { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; text-align: center; }
+.wc2-home__meter strong, .wc2-home__meter small { display: block; font-size: 12px; line-height: 1.5; }
+.wc2-home__meter small { color: var(--kc-text-muted); }
+.wc2-home__ring { --ring-color: var(--kc-brand); display: grid; place-items: center; flex-shrink: 0; width: 42px; height: 42px; border-radius: 50%; background: conic-gradient(var(--ring-color) var(--ring-value), var(--kc-border) 0); }
+.wc2-home__ring > span { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--kc-surface); font-size: 18px; }
+.wc2-home__ring--food { --ring-color: #ec795f; }
+.wc2-home__ring--happy { --ring-color: var(--kc-accent-mint); }
+.wc2-home .kc-carebar { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.wc2-home .kc-care-btn { min-height: 82px; border-radius: 24px; font-size: 12px; padding: 10px 4px; }
+.wc2-home .kc-care-btn__emoji { display: grid; place-items: center; width: 36px; height: 36px; background: var(--kc-surface); border-radius: 50%; }
+.wc2-home__extra-care { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; margin-top: 10px; }
+.wc2-home__extra-care .kc-talk-btn { margin: 0; min-height: 44px; }
+.wc2-home__next { border: 1px solid var(--kc-brand); background: var(--kc-brand-soft); }
+.wc2-home__eyebrow { font-size: 10px; font-weight: 800; letter-spacing: .12em; color: var(--kc-brand-text); }
+.wc2-home__next h2 { margin: 6px 0 18px; font-size: 23px; }
+.wc2-home__job { display: flex; align-items: center; gap: 12px; }
+.wc2-home__job h3 { margin: 0 0 4px; font-size: 19px; }
+.wc2-home__job p { margin: 0; color: var(--kc-text-muted); font-size: 13px; }
+.wc2-home__job-art { width: 56px; height: 56px; flex-shrink: 0; display: grid; place-items: center; background: var(--kc-surface); border-radius: 18px; font-size: 28px; }
+.wc2-home__next-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 20px; }
+.wc2-home__hint { font-size: 13px; color: var(--kc-text-muted); line-height: 1.5; }
+.wc2-home__daily { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
+.wc2-home__checkin { display: flex; }
+.wc2-home .kc-checkin { height: 100%; margin: 0; white-space: normal; padding: 16px 10px; border-radius: 20px; }
+.wc2-home .kc-checkin__label { font-size: 17px; }
+.wc2-home .kc-checkin__sub { font-size: 12px; line-height: 1.6; }
+.wc2-home__daily > section > .kc-card { height: 100%; box-sizing: border-box; padding: 16px 12px; }
+.wc2-home [data-testid="home-daily-draw"] { flex-direction: column; text-align: center; height: 100%; }
+.wc2-home [data-testid="home-daily-draw"] > div { flex: initial !important; }
+.wc2-home [data-testid="home-daily-draw"] .kc-row { justify-content: center; }
+.wc2-home [data-testid="home-daily-draw"] > button { margin-top: auto; width: 100%; }
+.wc2-home [data-testid="home-daily-draw-copy"] { line-height: 1.5; }
+.wc2-home .kc-para-scroll { padding-bottom: 10px; }
+.wc2-home .kc-secret-card { text-align: left; }
+.wc2-home__progress { display: flex; flex-direction: column; gap: 14px; }
+.wc2-home__progress .kc-pending-chip, .wc2-home__progress .kc-banner { width: 100%; box-sizing: border-box; }
+@media (prefers-reduced-motion: reduce) {
+  .wc2-home .kc-care-btn:active { transform: none; }
+}
+@media (max-width: 359px) {
+  .wc2-home__daily { gap: 8px; }
+  .wc2-home__meters { padding-left: 8px; padding-right: 8px; }
+  .wc2-home__job { align-items: flex-start; }
+}

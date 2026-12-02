@@ -1,0 +1,28 @@
+[data-ui="v2"] :is(.kc-btn, .wc2-button, .kc-care-btn, .kc-item, .kc-job, .wc2-job-filter) {
+  transition: transform 120ms ease-out, box-shadow 120ms ease-out;
+}
+:root[data-ui="v2"] :is(.kc-btn, .wc2-button, .kc-care-btn, .kc-item, .kc-job, .wc2-job-filter):active:not(:disabled) {
+  transform: scale(.97);
+}
+[data-ui="v2"] .kc-toast { animation-duration: 180ms; }
+.wc2-toast__close { display: none; margin-left: auto; font-size: 20px; line-height: 1; }
+[data-ui="v2"] .wc2-toast__close { display: inline; }
+.wc2-skeleton-list { display: grid; gap: 16px; }
+.wc2-skeleton-list--grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); }
+.wc2-skeleton { position: relative; overflow: hidden; display: flex; align-items: center; gap: 16px; min-height: 108px; padding: 16px; border-radius: 20px; background: var(--kc-surface); border: 1px solid var(--kc-border); }
+.wc2-skeleton::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 20%, var(--kc-brand-soft) 50%, transparent 80%); animation: wc2-shimmer 600ms ease-in-out infinite alternate; }
+.wc2-skeleton__art { flex: 0 0 48px; width: 48px; height: 48px; border-radius: 16px; background: var(--kc-surface-2); }
+.wc2-skeleton__lines { flex: 1; display: grid; gap: 12px; }
+.wc2-skeleton__lines i { display: block; height: 12px; border-radius: 6px; background: var(--kc-surface-2); }
+.wc2-skeleton__lines i:last-child { width: 65%; }
+.wc2-skeleton__label { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@keyframes wc2-shimmer { from { opacity: .25; } to { opacity: .75; } }
+@media (prefers-reduced-motion: reduce) {
+  :root[data-ui="v2"] *, :root[data-ui="v2"] *::before, :root[data-ui="v2"] *::after {
+    animation: none !important;
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+  :root[data-ui="v2"] button:active:not(:disabled) { transform: none !important; }
+  .wc2-skeleton::after { animation: none; opacity: .3; }
+}

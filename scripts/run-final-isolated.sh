@@ -17,4 +17,4 @@ for _ in $(seq 1 40); do
 done
 if [ "$READY" != 1 ]; then echo "Isolated server did not become ready" >&2; exit 1; fi
 DB_PATH="$T/iso.db" bun scripts/household-invite.ts --role member --name QA-Kid --out "$T/kid-invite.txt" >/dev/null
-CHROME="${CHROME:-$(command -v chromium || true)}" DB_PATH="$T/iso.db" TREE="$TREE" MODE=isolated BASE="http://127.0.0.1:$PORT" SETUP_FILE="$T/HOUSEHOLD-BOOTSTRAP.txt" KID_INVITE_FILE="$T/kid-invite.txt" SHOTS="$SHOTS" node scripts/e2e-final-hardening.mjs
+CHROME="${CHROME:-${REPLIT_PLAYWRIGHT_CHROMIUM_EXECUTABLE:-$(command -v chromium || true)}}" DB_PATH="$T/iso.db" TREE="$TREE" MODE=isolated BASE="http://127.0.0.1:$PORT" SETUP_FILE="$T/HOUSEHOLD-BOOTSTRAP.txt" KID_INVITE_FILE="$T/kid-invite.txt" SHOTS="$SHOTS" node scripts/e2e-final-hardening.mjs

@@ -9,6 +9,7 @@ import type { PetSummary, TierKey } from '../../lib/types';
 import { cn, initials, pct, safeAccent, tierLabel } from '../../lib/format';
 import { speciesEmoji } from '../../lib/species';
 import { isMuted, playSound, primeAudio, toggleMute } from '../../lib/sound';
+import { Toast } from '../../ui/Toast';
 
 export { cn };
 
@@ -540,10 +541,7 @@ export function ToastStack(props: { toasts: { id: string; message: string; tone:
   return (
     <div class="kc-toasts" aria-live="polite" aria-atomic="false">
       {props.toasts.map((t) => (
-        <button key={t.id} type="button" class={cn('kc-toast', `kc-toast--${t.tone}`)} onClick={() => props.onDismiss(t.id)}>
-          <span class="kc-toast__dot" aria-hidden="true" />
-          <span>{t.message}</span>
-        </button>
+        <Toast key={t.id} toast={t} onDismiss={props.onDismiss} />
       ))}
     </div>
   );
