@@ -10,6 +10,11 @@
     "mergedInterfacePullRequest": 3,
     "mergedInterfaceCiRun": "https://github.com/SillyHippy/wobbly-chores/actions/runs/46921221178",
     "livingPetBranch": "feat/living-pet-engine",
+    "livingPetPullRequest": {
+      "number": 4,
+      "url": "https://github.com/SillyHippy/wobbly-chores/pull/4",
+      "state": "open draft, unmerged"
+    },
     "livingPetBranchBaseEquivalent": "a656a45",
     "branchPublication": "Review branch intended for publication; this does not mean merged or deployed.",
     "deploymentVerified": false,

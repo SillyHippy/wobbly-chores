@@ -279,9 +279,9 @@ new flags off, and never claim a deployment without live evidence.
 - Base currently verified on GitHub: `master` includes merged PR #3, commit
   `aa3eafd95c18cb62eee26e1b06e171528cae3655`; post-merge Actions run
   `46921221178` passed. This does not certify the new 3D branch.
-- The 3D continuation has local commits on `feat/living-pet-engine`; publishing
-  that branch and opening the review PR are the handoff action for this update.
-  Do not re-create the work: check out the named branch, read its commits and
+- The 3D continuation is published on `feat/living-pet-engine` in draft PR #4:
+  https://github.com/SillyHippy/wobbly-chores/pull/4. Do not re-create the work:
+  check out that branch, read its commits and
   `docs/LIVING-WORLD-CHECKPOINT.md`, and continue from its current head.
 - Latest local follow-up for species mapping, socket accessories, tint and
   skeleton visual passed typecheck, 35 focused tests, production build, and
