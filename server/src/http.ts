@@ -219,7 +219,8 @@ export const safeJson = <T>(raw: string | null | undefined, fallback: T): T => {
 
 /**
  * Self-only CSP checked against the real hashed Vite build:
- * - script-src 'self': the build emits one external module script, no inline script.
+ * - script-src 'self' plus wasm-unsafe-eval: only first-party modules and the
+ *   WebAssembly decoder/physics runtime; never inline scripts or JavaScript eval.
  * - style-src 'unsafe-inline': the app shell renders a <style> element (App.tsx SHELL_CSS)
  *   and components use style attributes. No inline SCRIPT is ever allowed.
  * - font-src 'self': fonts are self-hosted (@fontsource, bundled), never a third-party host.
@@ -229,7 +230,7 @@ export const safeJson = <T>(raw: string | null | undefined, fallback: T): T => {
  */
 export const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
-  "script-src 'self'",
+  "script-src 'self' 'wasm-unsafe-eval'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
   "font-src 'self'",

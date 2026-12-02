@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "pets": {
+    "capybara": {
+      "file": "/assets/3d/pets/capybara.glb",
+      "license": "Original project-generated geometry; see ASSETS-LICENSES.md",
+      "stageScale": { "baby": 0.7, "teen": 0.85, "adult": 1, "elite": 1.1 }
+    },
+    "axolotl": { "file": "/assets/3d/pets/axolotl.glb", "license": "Original project asset", "stageScale": { "baby": 0.7, "teen": 0.85, "adult": 1, "elite": 1.1 } },
+    "cat": { "file": "/assets/3d/pets/cat.glb", "license": "Original project asset", "stageScale": { "baby": 0.7, "teen": 0.85, "adult": 1, "elite": 1.1 } },
+    "corgi": { "file": "/assets/3d/pets/corgi.glb", "license": "Original project asset", "stageScale": { "baby": 0.7, "teen": 0.85, "adult": 1, "elite": 1.1 } },
+    "frog": { "file": "/assets/3d/pets/frog.glb", "license": "Original project asset", "stageScale": { "baby": 0.7, "teen": 0.85, "adult": 1, "elite": 1.1 } },
+    "trex": { "file": "/assets/3d/pets/trex.glb", "license": "Original project asset", "stageScale": { "baby": 0.7, "teen": 0.85, "adult": 1, "elite": 1.1 } },
+    "penguin": { "file": "/assets/3d/pets/penguin.glb", "license": "Original project asset", "stageScale": { "baby": 0.7, "teen": 0.85, "adult": 1, "elite": 1.1 } },
+    "dragon": { "file": "/assets/3d/pets/dragon.glb", "license": "Original project asset", "stageScale": { "baby": 0.7, "teen": 0.85, "adult": 1, "elite": 1.1 } }
+  }
+}
