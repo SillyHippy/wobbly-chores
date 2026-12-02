@@ -243,6 +243,11 @@ try {
       if (route === 'closet') {
         const columns = await page.locator('.kc-item-grid').first().evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length)
         assert.equal(columns, 4, `Closet has four columns at ${width}px`)
+        const contained = await page.locator('.kc-item-grid .kc-item').evaluateAll((tiles) => tiles.every((tile) => {
+          const box = tile.getBoundingClientRect()
+          return [...tile.querySelectorAll('.kc-item__name, .kc-item__price')].every((label) => label.getBoundingClientRect().bottom <= box.bottom + 1)
+        }))
+        assert.ok(contained, `Closet names and prices stay inside their cards at ${width}px`)
       }
       if (route === 'store') {
         for (const shelf of await page.locator('.kc-prize-grid').all()) {

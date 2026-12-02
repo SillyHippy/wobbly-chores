@@ -188,9 +188,21 @@ async function goTab(page, label) {
 }
 async function dialogSelectOptions(page) {
   return page.evaluate(() => {
-    const dlg = [...document.querySelectorAll('[role=dialog]')].pop() || document;
+    const dlg = [...document.querySelectorAll('[role=dialog]')].filter((el) => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden').pop() || document;
     return [...dlg.querySelectorAll('select')].map((s) => [...s.options].map((o) => o.text.trim()));
   });
+}
+async function waitForRoomOptions(page, expected) {
+  // Room data is asynchronous. A fixed 900ms sleep produced false failures on
+  // constrained machines even though the exact same candidate passed hosted CI.
+  await page.waitForFunction((expected) => {
+    const dialog = [...document.querySelectorAll('[role=dialog]')]
+      .filter((el) => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden').pop();
+    if (!dialog) return false;
+    const wanted = [...expected].sort().join('|');
+    return [...dialog.querySelectorAll('select')].some((select) =>
+      [...select.options].map((option) => option.text.trim()).sort().join('|') === wanted);
+  }, expected, { timeout: 15000 });
 }
 const sameSet = (a, b) => a.length === b.length && [...a].sort().join('|') === [...b].sort().join('|');
 
@@ -219,7 +231,7 @@ async function isolated(browser) {
   await step('admin chore editor room picker', async () => {
     await goTab(admin, 'Chores');
     await admin.getByRole('button', { name: /New chore/ }).first().click();
-    await admin.waitForTimeout(900);
+    await waitForRoomOptions(admin, expected);
     const opts = await dialogSelectOptions(admin);
     const roomOpts = opts.find((o) => o.some((t) => expected.includes(t))) || [];
     check(sameSet(roomOpts, expected), 'Chores > New chore: Room picker options == GET /api/v1/rooms', `ui=${roomOpts.length} api=${expected.length}`);
@@ -236,7 +248,7 @@ async function isolated(browser) {
     await admin.locator('.wc-botnav').waitFor();
     await goTab(admin, 'Codes');
     await admin.getByRole('button', { name: /New code|Create a code/ }).first().click();
-    await admin.waitForTimeout(900);
+    await waitForRoomOptions(admin, expected);
     const opts = await dialogSelectOptions(admin);
     const roomOpts = opts.find((o) => o.some((t) => expected.includes(t))) || [];
     check(sameSet(roomOpts, expected), 'Secret codes > New code: Room picker options == GET /api/v1/rooms', `ui=${roomOpts.length} api=${expected.length}`);
@@ -272,6 +284,9 @@ async function isolated(browser) {
     await shot(admin, 'a04-prizes-no-earner-estimate');
   });
 
+  const adminCsp = await admin.evaluate(() => window.__csp || []);
+  // One full app context at a time on low-memory development machines.
+  await adminCtx.close();
   // ---------------------------------------------------------------- kid
   const kidCtx = await phone(browser);
   const kid = await kidCtx.newPage();
@@ -282,7 +297,10 @@ async function isolated(browser) {
     await kid.getByRole('button', { name: 'Skip' }).click();
   } catch { /* none */ }
   await kid.getByRole('button', { name: /Capybara/ }).first().click();
+  const adoption = kid.waitForResponse((response) => response.url().endsWith('/api/v1/pets/adopt') && response.request().method() === 'POST');
   await kid.getByRole('button', { name: /Adopt Capybara/ }).click();
+  const adoptedResponse = await adoption;
+  if (!adoptedResponse.ok()) throw new Error(`Synthetic starter adoption failed: HTTP ${adoptedResponse.status()}`);
   // Adoption deliberately keeps the modal open for the welcome-home panel.
   // Dismiss it as a real child would before expecting the navigation to return.
   await kid.getByRole('button', { name: /Let's go see/ }).click();
@@ -416,13 +434,11 @@ async function isolated(browser) {
   });
 
   const kidCsp = await kid.evaluate(() => window.__csp || []);
-  const adminCsp = await admin.evaluate(() => window.__csp || []);
   check(kidCsp.length === 0 && adminCsp.length === 0, 'signed-in admin + kid pages: zero CSP violations', JSON.stringify([...kidCsp, ...adminCsp]).slice(0, 200));
-  await adminCtx.close();
   await kidCtx.close();
 }
 
-const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'] });
+const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 try {
   await step('security headers', headerChecks);
   await step('signed-out', () => signedOut(browser, MODE));

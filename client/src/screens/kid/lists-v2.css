@@ -13,7 +13,11 @@
 [data-ui="v2"] .wc2-shop-screen .kc-store-tabs { position: sticky; top: var(--wc2-shop-header-height, 88px); z-index: 19; background: var(--kc-surface); box-shadow: var(--kc-shadow-1); }
 [data-ui="v2"] .kc-closet-preview { border-radius: 24px; }
 [data-ui="v2"] .kc-closet-preview > .kc-slot-chips { order: -1; width: 100%; justify-content: center; }
-[data-ui="v2"] .kc-item-grid .kc-item { padding: 10px 4px; }
+[data-ui="v2"] .kc-item-grid .kc-item { padding: 10px 4px; aspect-ratio: auto; }
+[data-ui="v2"] .kc-item-grid .kc-item > span { flex-shrink: 0; }
+[data-ui="v2"] .kc-item-grid .kc-item.is-locked { opacity: 1; }
+[data-ui="v2"] .kc-item-grid .kc-item.is-locked .kc-item__emoji { opacity: .55; }
+[data-ui="v2"] .kc-item-grid .kc-item__price { font-size: 13px !important; }
 [data-ui="v2"] .kc-item-grid .kc-item__emoji { width: 100%; aspect-ratio: 1; display: grid; place-items: center; }
 [data-ui="v2"] .kc-prize__desc { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; min-height: 3.9em; flex: none; }
 [data-ui="v2"] .kc-pet-card { padding-bottom: 40px; }

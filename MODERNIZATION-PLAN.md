@@ -1,8 +1,12 @@
 # Wobbly Chores Modernization Plan (v4)
 
-> Continuation checkpoint: P1-T05 Home v2 is implemented locally but **not accepted,
-> pushed, merged, or deployed**. See `docs/CHECKPOINTS.md` for evidence and remaining
-> checks. This status note does not change the original task scope or phase gates.
+> Continuation checkpoint: Home v2, Jobs/Shop/Closet v2, and accessible feedback
+> are implemented. [Draft PR #3](https://github.com/SillyHippy/wobbly-chores/pull/3)
+> backs up the interface continuation; its initial hosted verification passed.
+> The follow-up adds deterministic screenshot comparisons and a Closet label
+> containment correction. See `docs/CHECKPOINTS.md` for exact verification scope.
+> **No phase gate, merge, deployment, real-phone review, or staging trial is
+> claimed complete.** Phases 2–12 remain unfinished.
 
 **Version:** 4.0 · **Date:** 2026-12-01 · **Owner:** Joseph
 **Repo:** github.com/SillyHippy/wobbly-chores

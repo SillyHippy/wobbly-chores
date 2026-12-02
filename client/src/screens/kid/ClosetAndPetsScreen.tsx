@@ -492,7 +492,7 @@ export function ClosetAndPetsScreen(props: ClosetAndPetsScreenProps) {
                   <span class="kc-item__name">{outfit.name}</span>
                   {equipped && <span class="kc-item__badge" aria-hidden="true">✓</span>}
                   {!owned && (
-                    <span style={{ fontSize: '10px', fontWeight: 700, color: affordable ? 'var(--kc-sc-text)' : 'var(--kc-text-subtle)' }}>
+                    <span class="kc-item__price" style={{ fontSize: '10px', fontWeight: 700, color: affordable ? 'var(--kc-sc-text)' : 'var(--kc-text-subtle)' }}>
                       {outfit.priceSc ? `${formatNumber(outfit.priceSc)} 🪙` : 'Shop'}
                     </span>
                   )}
