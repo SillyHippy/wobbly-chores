@@ -284,10 +284,12 @@ new flags off, and never claim a deployment without live evidence.
   check out that branch, read its commits and
   `docs/LIVING-WORLD-CHECKPOINT.md`, and continue from its current head.
 - Latest local follow-up for species mapping, socket accessories, tint and
-  skeleton visual passed typecheck, 35 focused tests, production build, and
-  10 engine browser checks. The browser checks validate pet loading/interactions
-  and lifecycle, not live Closet persistence or visual fit of accessories.
-  Hosted CI and physical-phone review remain outstanding for this branch.
+  skeleton visual passed typecheck, the full `pnpm test` suite (255 server +
+  391 client = 646; 44 isolated client files; zero failed files), 35 focused
+  tests, production build, and 10 engine browser checks. The browser checks
+  validate pet loading/interactions and lifecycle, not live Closet persistence
+  or visual fit of accessories. Hosted CI and physical-phone review remain
+  outstanding for this branch.
 - `HANDOFF-3D-CONTINUATION.json` lists the local commits, latest verification
   scope, all affected paths, exact remaining phase tasks and non-goals. It is a
   machine-readable engineering handoff, not a verbatim chat export.
