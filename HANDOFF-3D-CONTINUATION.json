@@ -1,0 +1,292 @@
+{
+  "title": "Wobbly Chores living-pet continuation and remaining-work handoff",
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-02",
+  "purpose": "Machine-readable engineering handoff for another coding agent. This is not a verbatim chat transcript and does not claim the product is released.",
+  "repository": {
+    "url": "https://github.com/SillyHippy/wobbly-chores",
+    "defaultBranch": "master",
+    "verifiedMasterCommit": "aa3eafd95c18cb62eee26e1b06e171528cae3655",
+    "mergedInterfacePullRequest": 3,
+    "mergedInterfaceCiRun": "https://github.com/SillyHippy/wobbly-chores/actions/runs/46921221178",
+    "livingPetBranch": "feat/living-pet-engine",
+    "livingPetPullRequest": {
+      "number": 4,
+      "url": "https://github.com/SillyHippy/wobbly-chores/pull/4",
+      "state": "open draft, unmerged"
+    },
+    "livingPetBranchBaseCommit": "aa3eafd95c18cb62eee26e1b06e171528cae3655",
+    "publishedBranchHistoryBeforeThisManifestUpdate": [
+      {
+        "sha": "bf99dc869556a6cf361ff6f6724fc8e7b64c3c34",
+        "subject": "feat: living pet prototype and detailed handoff"
+      },
+      {
+        "sha": "486535fbe9f7bcaa1f9836871366cf6e28f169f4",
+        "subject": "docs: link review PR from agent handoff"
+      }
+    ],
+    "branchPublication": "Review branch intended for publication; this does not mean merged or deployed.",
+    "deploymentVerified": false,
+    "productionTouched": false,
+    "phaseGatesAccepted": []
+  },
+  "developmentCommits": [
+    {
+      "sha": "3bfc3d0df22fc32e6b70ade1b76ff3f516710203",
+      "subject": "chore(p2): add three and rapier",
+      "summary": "Pinned Three.js, Rapier, type definitions, and glTF tooling; updated lockfile and bundle notes."
+    },
+    {
+      "sha": "65eb7eeabe7ca0d04e93cc98b19906dc0c4efaae",
+      "subject": "feat(p2): renderer, lifecycle and lazy Scene3D wrapper",
+      "summary": "Added lazy renderer module, resize/visibility lifecycle, quality monitor, wrapper, fallback, and initial browser proof."
+    },
+    {
+      "sha": "528f017f1a93022e0cfbc56340979c27839e0164",
+      "subject": "feat(p2): asset loader, toon materials, dispose",
+      "summary": "Added GLB loader/cache, instance cloning, toon/outline materials, manifest validation, and resource cleanup tests."
+    },
+    {
+      "sha": "b85008c9b371de40abf77c48d9fca689d4695e0c",
+      "subject": "feat(p2): input and gestures",
+      "summary": "Added tap, long-press, drag, rub, pinch, orbit/zoom classification and pointer capture cleanup."
+    },
+    {
+      "sha": "dd6d05b39ac8e2f84908e59563d1b1469a8f282d",
+      "subject": "fix(security): allow first-party WebAssembly without JavaScript eval",
+      "summary": "Allowed wasm-unsafe-eval for WebAssembly compilation; kept JavaScript unsafe-eval and inline scripts disallowed; updated CSP tests."
+    },
+    {
+      "sha": "18297bf87bd8972d5f00d2b26dbf70992863e35f",
+      "subject": "art(p3): add eight original validated animated pet models",
+      "summary": "Added eight generated GLB assets, animation/socket models, asset generator, license/provenance notes, validator and tests."
+    },
+    {
+      "sha": "ce0e6d6731de3c6faa33bb94d1bc8708c4d250d0",
+      "subject": "feat(p3): living pet actors, real rotation and held dragging",
+      "summary": "Added behavior state machine, actor, Gallery selector, real drag rotation, long-press move event, and expanded browser checks."
+    }
+  ],
+  "latestLocalFollowup": {
+    "status": "Local follow-up files have been typechecked, focused-tested, built, and the engine browser suite passed; visual phone review and hosted CI remain outstanding.",
+    "changes": [
+      "Explicit species ID to model map and two-part feature-flag/allowlist check.",
+      "PetSummary to engine view-model conversion, including equipped-slot and tint data.",
+      "Procedural 3D outfit prototypes attached to named sockets with per-slot replacement.",
+      "Coat tint application and one shared skeleton representation."
+    ],
+    "knownLimit": "The outfits are not wired into Closet's live server-backed preview/equip persistence. The skeleton visual is a first prototype, not the full spec acceptance. Home remains on its existing renderer."
+  },
+  "verification": {
+    "latestTypecheck": "passed",
+    "latestFocusedTests": {
+      "result": "passed",
+      "count": 35,
+      "files": [
+        "client/src/engine-outfits.test.ts",
+        "client/src/engine-species.test.ts",
+        "client/src/engine-behaviours.test.ts",
+        "client/src/engine-asset-validation.test.ts"
+      ]
+    },
+    "latestProductionBuild": {
+      "result": "passed",
+      "mainChunkMinifiedKb": 496.54,
+      "mainChunkGzipKb": 150.28,
+      "previousMainChunkMinifiedKb": 797.14,
+      "mainChunkIncreaseKb": -300.6,
+      "lazyEngineChunkMinifiedKb": 719.34,
+      "lazyEngineChunkGzipKb": 185.34,
+      "warning": "Bundler warns that the lazy engine chunk exceeds 500 kB minified; it remains dynamically imported and is not fetched on the legacy Home path."
+    },
+    "latestBrowserProof": {
+      "result": "10 checks passed",
+      "webgl": "Chromium WebGL2 software rendering; zero reported GL error",
+      "covered": [
+        "legacy Home does not fetch the engine chunk",
+        "all eight GLB pets load in the same canvas",
+        "feed/play preview states and raycast tap",
+        "drag rotation and long-press movement event",
+        "360/390/430 pixel viewport fit",
+        "20 mount/unmount cycles release registered geometries and textures",
+        "unsupported-WebGL fallback",
+        "zero uncaught JavaScript errors"
+      ],
+      "notProven": [
+        "physical Android/iPhone FPS or thermals",
+        "Home production integration",
+        "Closet outfit persistence",
+        "one-day staging trial",
+        "live VPS deployment"
+      ]
+    },
+    "latestFullRegression": {
+      "result": "pnpm test exited successfully after the latest engine, outfit, species, and skeleton changes",
+      "total": 649,
+      "server": 256,
+      "client": 393,
+      "clientFiles": 44,
+      "failedFiles": 0,
+      "scope": "Local test suite on the source now published to PR #4; includes latest local code. Hosted Actions remains unverified."
+    },
+    "hostedCiForPetBranch": "Green on da8f56e including visual and hardening: https://github.com/SillyHippy/wobbly-chores/actions/runs/47014658047. jobs-430.png 0.0000%. Threshold stayed 0.5%.",
+    "engineChunk": {
+      "beforeMinifiedKb": 719.34,
+      "beforeGzipKb": 185.34,
+      "after": "glue 22.25, three-webgl 303.45, three-shaders 229.49, GLTFLoader 82.11, meshopt 26.48 lazy"
+    },
+    "browserMatrix": "docs/E2E-STATUS.md local Chrome: 36 pass, 0 fail, 18 gaps. Redo walk included. Flags off. penalty.free_sendbacks stayed 2."
+  },
+  "remainingWork": [
+    {
+      "phase": "P0",
+      "status": "gate open",
+      "tasks": [
+        "Run the real VPS encrypted off-server backup and restore drill; verify integrity and compare required row counts without exposing secrets.",
+        "Create and verify isolated protected staging with separate checkout, database, port, proxy authentication and rollback path.",
+        "Verify clean-install feature flags default off and admin/audit protections work.",
+        "Record redacted evidence in docs/OPS.md. Do not claim P0 complete from synthetic local backups."
+      ]
+    },
+    {
+      "phase": "P1",
+      "status": "implementation merged; real acceptance open",
+      "tasks": [
+        "Re-run all 33 deterministic visual comparisons on the chosen final candidate at 360/390/430 px without relaxing the 0.5% threshold.",
+        "Have Joseph review the interface on a real target phone and record OS/browser, findings and fixes.",
+        "Complete a one-day protected staging trial after P0; attach health/errors/rollback evidence.",
+        "Do not equate CI success with phone or staging acceptance."
+      ]
+    },
+    {
+      "phase": "P2",
+      "status": "engine code prototype; phone gate open",
+      "tasks": [
+        "Run full test/typecheck/build/contrast/asset validation and hosted CI on exact review head.",
+        "Measure >=50 FPS on Joseph's physical Android device and desktop target; software Chromium does not qualify.",
+        "Verify no renderer/resource growth across 20 real-device scene cycles, tab stability, reduced-motion behavior and fallback.",
+        "Preserve lazy loading so the off-flag legacy Home does not download engine code."
+      ]
+    },
+    {
+      "phase": "P3",
+      "status": "partial; Home integration and acceptance open",
+      "tasks": [
+        "Review and refine all eight pet silhouettes, faces, colors and named animations with Joseph; current low-poly generated models are prototypes, not finished Pocket Love-level art.",
+        "Test every state transition, clip fallback, bedtime/hunger behavior, blink/head response, reduced motion, skeleton restrictions/revival.",
+        "Complete Finch-style rub/care API semantics, speech bubble projection, heart/sparkle feedback, mute-aware sound, tickle, wake, toy throw/return and drag-food-to-feed.",
+        "Complete tested spin timing, inertia, camera orbit and no-white-flash frame continuity.",
+        "Wire Scene3D into Home behind engine3d.enabled plus exact species allowlist; retain legacy renderer for flags-off and unsupported species.",
+        "Use current Home care handlers and server-confirmed stats only; verify offline queue and no duplicate or currency-spending cosmetic actions.",
+        "Complete Android and iPhone interaction checklist, >=50 FPS, resource cleanup and staging cohort acceptance."
+      ]
+    },
+    {
+      "phase": "P4",
+      "status": "early socket prototype; Closet/persistence not implemented",
+      "tasks": [
+        "Map every seeded outfit and server/client slot to exactly one named socket; reject unknown keys.",
+        "Complete 20 distinct validated accessories; fit all 20 across all eight pets and have Joseph review all 160 combinations.",
+        "Wire Closet's actual server-backed preview/equip/unequip state; test three simultaneous slots survive tab switch and reload.",
+        "Create unique outfit/furniture thumbnails and hash-check distinct hats.",
+        "Pass phone review, fit review and persistence tests before the P4 flag gate."
+      ]
+    },
+    {
+      "phase": "P5",
+      "status": "not started",
+      "tasks": [
+        "Add idempotent companion/friendship schema and ownership/limit-safe APIs.",
+        "Add at least four social behaviors and read-only family-house visits.",
+        "Test 3 pets interacting within one minute, cross-family permission boundaries and >=45 FPS with four pets."
+      ]
+    },
+    {
+      "phase": "P6",
+      "status": "not started",
+      "tasks": [
+        "Create validated avatar base model and eight required clips.",
+        "Implement active ragdoll with finite transforms for 600 steps and five recovery cycles.",
+        "Add persistent avatar creator and unknown-key rejection; test avatar plus two pets at >=50 FPS."
+      ]
+    },
+    {
+      "phase": "P7",
+      "status": "not started",
+      "tasks": [
+        "Inventory existing house data and write old-to-new mapping before schema changes.",
+        "Implement additive idempotent room/placement schema and APIs with >=25 route tests for fit, adjacency, overlap, ownership, money, idempotency and visitor read-only.",
+        "Share house placement-rule fixtures across client and server.",
+        "Build cutaway multi-room 3D house, furniture catalog, move/rotate/store and expansion flow; verify server state end-to-end.",
+        "Map legacy castle ownership to exterior unlock; deliver house tab and phone-reviewed furniture style.",
+        "Meet >=50 FPS normally and >=40 FPS while dragging."
+      ]
+    },
+    {
+      "phase": "P8",
+      "status": "not started",
+      "tasks": [
+        "Add validated step format without schema-table change; preserve step IDs in claim snapshots.",
+        "Build resumable kid focus mode and parent builder under 60 seconds; validate template library and admin/audit renew/version behavior.",
+        "Test three real chores with family review while preserving legacy claim tests."
+      ]
+    },
+    {
+      "phase": "P9",
+      "status": "not started",
+      "tasks": [
+        "Implement server push, 410 cleanup, quiet hours/urgent bypass, service-worker open behavior and opt-in.",
+        "Implement restart-safe reminder scheduler with fake-clock single-send, batching and quiet-hour tests.",
+        "Verify test pushes on opted-in Android/iPhone devices before enabling push.enabled."
+      ]
+    },
+    {
+      "phase": "P10",
+      "status": "not accepted to modernization task cards",
+      "tasks": [
+        "Complete send-back fairness response/UI and freeRetriesLeft.",
+        "Synchronize tier unlock map with admin edits.",
+        "Add secret-code reward types and replay/multi-use tests.",
+        "Pass economy guard under ten seconds without changing payout/reward rules."
+      ]
+    },
+    {
+      "phase": "P11",
+      "status": "not started; required by existing owner handoff",
+      "tasks": [
+        "Set up local model on VPS and document child-safety/privacy guardrails.",
+        "Test refusal/abuse, timeout/offline behavior and data handling without external paid services or data sharing absent approval."
+      ]
+    },
+    {
+      "phase": "P12",
+      "status": "optional and not started",
+      "tasks": [
+        "Keep 3D town outside pet/house completion; execute only as a separately approved later phase."
+      ]
+    },
+    {
+      "phase": "P13",
+      "status": "not started",
+      "tasks": [
+        "Complete physical-device performance, quality, accessibility, low-end fallback, offline and data-integrity sweep.",
+        "Only after earlier gates, roll out one flag at a time with 2-3 day observation and rollback thresholds.",
+        "Run actual family trial, incorporate feedback and obtain explicit release approval.",
+        "Keep Android APK as a separate optional deliverable."
+      ]
+    }
+  ],
+  "safetyAndReleaseRules": [
+    "Do not merge the 3D continuation or deploy until the owner's original phase gates are accepted.",
+    "Keep new feature flags off until each feature's tests and device/staging gates pass.",
+    "Use synthetic development data; do not copy or modify family production data during implementation.",
+    "Never put secrets or credentials in commits, chat, screenshots or this JSON.",
+    "A green browser run on software rendering does not establish physical-device FPS.",
+    "A successful GitHub merge does not prove a VPS deployment or live end-to-end success."
+  ],
+  "transcript": {
+    "included": false,
+    "reason": "This JSON is a code-and-evidence handoff; it is not a full conversation export. It intentionally avoids fabricating verbatim chat history."
+  }
+}

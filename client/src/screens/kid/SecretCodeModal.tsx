@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import './kid.css';
 import { api, ApiError, errorMessage, isOffline, type CodeRedeemResult } from '../../lib/api';
+import { codeIcon } from '../../lib/code-icons';
 import { kidCopy, cn, formatNumber } from '../../lib/format';
 import { playSound, primeAudio } from '../../lib/sound';
 import { useOnline } from '../../lib/use-kid-data';
@@ -126,10 +127,15 @@ export function SecretCodeModal(props: SecretCodeModalProps) {
       window.setTimeout(() => setShake(false), 380);
       if (err instanceof ApiError) {
         switch (err.code) {
-          case 'CODE_NOT_FOUND':
+          case 'NOT_FOUND':
+          case 'CODE_NOT_FOUND': {
             setTone('warn');
-            setMessage("That code isn't active. Check the letters — some look alike!");
+            const hint = typeof err.details?.hint === 'string' ? err.details.hint : '';
+            setMessage(hint
+              ? `Check the letters — some look alike. Hint: ${hint}`
+              : "That code isn't active. Check the letters — some look alike!");
             break;
+          }
           case 'CODE_EXPIRED':
             setTone('warn');
             setMessage('That treasure expired — nice try though!');
@@ -209,7 +215,7 @@ export function SecretCodeModal(props: SecretCodeModalProps) {
       {win ? (
         <div class="kc-code__win">
           {!skipped && <ConfettiBurst count={70} tone="rare" />}
-          <div class="kc-code__win-emoji" aria-hidden="true">🎁</div>
+          <div class="kc-code__win-emoji" data-testid="redeem-icon" role="img" aria-label={codeIcon(result?.redemption?.iconKey).label}>{codeIcon(result?.redemption?.iconKey).emoji}</div>
           <h2 style={{ margin: 0, fontFamily: 'var(--kc-font-display)', fontSize: 'var(--kc-text-display-m)' }}>
             Treasure found!
           </h2>

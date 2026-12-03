@@ -437,7 +437,7 @@ export function HomeScreen(props: HomeScreenProps) {
     }
   };
 
-  const onCare = async (kind: 'pet' | 'play' | 'snack' | 'feed') => {
+  const onCare = async (kind: 'pet' | 'play' | 'snack' | 'feed' | 'rest') => {
     if (!pet || busy) return;
     primeAudio();
 
@@ -454,10 +454,10 @@ export function HomeScreen(props: HomeScreenProps) {
         ? { hunger: clamp(0, 100, pet.hunger + 10), full: pet.hunger + 10 >= 100, mood: 'happy', freeSnackLeftToday: false }
         : kind === 'feed'
           ? { hunger: clamp(0, 100, pet.hunger + 100), full: true, mood: 'happy' }
-          : { mood: 'happy' };
+          : kind === 'rest'
+            ? { mood: 'sleeping' }
+            : { mood: 'happy' };
     updatePet(optimisticPet);
-
-    if (kind === 'pet' || kind === 'play') return; // free, local-only unless the server wants a heartbeat
 
     setBusy(`care:${kind}`);
     try {
@@ -955,6 +955,10 @@ export function HomeScreen(props: HomeScreenProps) {
               <button type="button" class="kc-care-btn" onClick={() => void onCare('play')} aria-label={`Play ball with ${pet.name} (free)`} data-testid="play-btn">
                 <span class="kc-care-btn__emoji" aria-hidden="true"><BallIcon size={24} class="kc-care-btn__ball" /></span>
                 Play
+              </button>
+              <button type="button" class="kc-care-btn" onClick={() => void onCare('rest')} aria-label={`Let ${pet.name} rest`} data-testid="rest-btn">
+                <span class="kc-care-btn__emoji" aria-hidden="true">😴</span>
+                Rest
               </button>
               <button
                 type="button"

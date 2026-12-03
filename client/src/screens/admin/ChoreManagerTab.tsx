@@ -120,6 +120,12 @@ export function ChoreManagerTab({ query }: { query: string }) {
   const [localQuery, setLocalQuery] = useState('');
   const [editor, setEditor] = useState<{ mode: 'new' | 'edit'; draft: AdminChore } | null>(null);
   const [batchOpen, setBatchOpen] = useState(false);
+  const [templateOpen, setTemplateOpen] = useState(false);
+  const [templates, setTemplates] = useState<Array<{
+    id: string; title: string; emoji: string; roomTag: string; pointsBase: number; minutes: number;
+    steps: string[]; checklist: string[]; deepCleanTasks: string[]; deepCleanBonus: number;
+  }>>([]);
+  const [calendar, setCalendar] = useState<Array<{ day: string; kid: string; chore: string; status: string; points: number }> | null>(null);
   const [archiveFor, setArchiveFor] = useState<AdminChore | null>(null);
 
   /* A draft opened before the rooms arrived gets the first real room once they do. */
@@ -162,6 +168,67 @@ export function ChoreManagerTab({ query }: { query: string }) {
   const openNew = useCallback(() => {
     setEditor({ mode: 'new', draft: blankChore(rooms) });
   }, [rooms]);
+
+  const openTemplates = useCallback(async () => {
+    setTemplateOpen(true);
+    if (demo) return;
+    try {
+      setTemplates(await api.get('/admin/chore-templates'));
+    } catch (caught) {
+      toast('Could not load templates', { body: errorMessage(caught), tone: 'error' });
+    }
+  }, [api, demo, toast]);
+
+  const useTemplate = (template: (typeof templates)[number]) => {
+    const room = rooms.find((item) => item.roomTag === template.roomTag) ?? rooms[0];
+    setEditor({
+      mode: 'new',
+      draft: {
+        ...blankChore(rooms),
+        title: template.title,
+        emoji: template.emoji,
+        roomTag: room?.roomTag ?? template.roomTag,
+        roomName: room?.name ?? template.roomTag,
+        pointsBase: template.pointsBase,
+        estimatedMinutes: template.minutes,
+        steps: template.steps,
+        checklist: template.checklist,
+        deepCleanTasks: template.deepCleanTasks,
+        deepCleanBonus: template.deepCleanBonus,
+        deepCleanEnabled: template.deepCleanTasks.length > 0,
+      },
+    });
+    setTemplateOpen(false);
+  };
+
+  const renewChore = async (chore: AdminChore) => {
+    const today = new Date().toISOString().slice(0, 10);
+    const end = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
+    const stepUp = await requestStepUp({
+      action: 'chore.renew',
+      entityType: 'chore',
+      entityId: chore.id,
+      summary: `Renew “${chore.title}”`,
+      detail: `Open it again from ${today} to ${end}. Old claims stay as they are.`,
+      fast: false,
+    });
+    if (!stepUp) return;
+    try {
+      await api.post(`/chores/${chore.id}/renew`, { availableFrom: today, availableTo: end }, { stepUp });
+      toast(`Renewed ${chore.title}`, { tone: 'success' });
+      reload();
+    } catch (caught) {
+      toast('Could not renew that chore', { body: errorMessage(caught), tone: 'error' });
+    }
+  };
+
+  const openCalendar = async () => {
+    try {
+      setCalendar(demo ? [] : await api.get('/admin/calendar'));
+    } catch (caught) {
+      toast('Could not load the calendar', { body: errorMessage(caught), tone: 'error' });
+    }
+  };
 
   const openEdit = useCallback(async (chore: AdminChore) => {
     if (isDemo) {
@@ -354,6 +421,12 @@ export function ChoreManagerTab({ query }: { query: string }) {
           </p>
         </div>
         <div class="wc-pagehead__actions">
+          <Btn variant="secondary" icon={<LayoutGrid size={16} />} onClick={() => void openTemplates()}>
+            Add from template
+          </Btn>
+          <Btn variant="secondary" onClick={() => void openCalendar()}>
+            Calendar
+          </Btn>
           <Btn variant="secondary" icon={<ClipboardPaste size={16} />} onClick={() => setBatchOpen(true)}>
             Batch add
           </Btn>
@@ -430,6 +503,7 @@ export function ChoreManagerTab({ query }: { query: string }) {
             <ul class="wc-chorelist">
               {group.chores.map((chore) => (
                 <li key={chore.id}>
+                  <Btn size="sm" variant="ghost" onClick={(event) => { event.stopPropagation(); void renewChore(chore); }}>Renew</Btn>
                   <button type="button" class={cls('wc-chorerow', !chore.active && 'is-archived')} onClick={() => void openEdit(chore)}>
                     <span class="wc-chorerow__emoji" aria-hidden="true">{chore.emoji}</span>
                     <span class="wc-chorerow__main">
@@ -470,6 +544,45 @@ export function ChoreManagerTab({ query }: { query: string }) {
           onArchive={(draft) => { setEditor(null); setArchiveFor(draft); }}
         />
       ) : null}
+
+      <Sheet
+        open={templateOpen}
+        onClose={() => setTemplateOpen(false)}
+        title="Add from template"
+        subtitle="Pick one, then change the words before you publish."
+        width={560}
+      >
+        <div class="wc-chorelist">
+          {templates.map((template) => (
+            <button key={template.id} type="button" class="wc-chorerow" onClick={() => useTemplate(template)}>
+              <span class="wc-chorerow__emoji" aria-hidden="true">{template.emoji}</span>
+              <span class="wc-chorerow__main">
+                <span class="wc-chorerow__title">{template.title}</span>
+                <span class="wc-chorerow__tags">
+                  <span class="wc-muted wc-small">{template.steps.length} steps · {template.pointsBase} pts · {template.minutes} min</span>
+                </span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </Sheet>
+
+      <Sheet
+        open={calendar !== null}
+        onClose={() => setCalendar(null)}
+        title="Who did what"
+        subtitle="The last 14 days. This is a list, not a wall calendar."
+        width={560}
+      >
+        {calendar && calendar.length === 0 ? <p class="wc-prose">No claims in the last 14 days.</p> : null}
+        <ul class="wc-chorelist">
+          {(calendar ?? []).map((row, index) => (
+            <li key={`${row.day}-${row.kid}-${row.chore}-${index}`} class="wc-prose">
+              <strong>{row.day}</strong> · {row.kid} · {row.chore} · {row.status} · {row.points} pts
+            </li>
+          ))}
+        </ul>
+      </Sheet>
 
       <BatchSheet
         open={batchOpen}

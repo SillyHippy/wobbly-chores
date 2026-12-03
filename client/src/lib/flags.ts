@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { api, getToken, type FeatureFlags } from './api';
+import { has3D } from '../engine/speciesMap';
 
 const STORAGE_KEY = 'kc.featureFlags';
 
@@ -84,6 +85,19 @@ export function useFlag(key: Exclude<keyof FeatureFlags, 'engine3d.species'>): b
       listeners.delete(update);
     };
   }, [key]);
+  return enabled;
+}
+
+export function useEngine3D(speciesId: string | undefined): boolean {
+  const evaluate = (flags: FeatureFlags) => has3D(speciesId ?? '', flags['engine3d.enabled'], flags['engine3d.species']);
+  const [enabled, setEnabled] = useState(() => evaluate(currentFlags));
+  useEffect(() => {
+    const update = (flags: FeatureFlags) => setEnabled(evaluate(flags));
+    listeners.add(update);
+    update(currentFlags);
+    void refreshFeatureFlags();
+    return () => { listeners.delete(update); };
+  }, [speciesId]);
   return enabled;
 }
 

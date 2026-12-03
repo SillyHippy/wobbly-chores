@@ -13,9 +13,12 @@
     "test": "bun test server && pnpm --filter wobbly-chores-client test",
     "typecheck": "pnpm --filter wobbly-chores-client typecheck",
     "test:browser": "bun scripts/e2e-modernization.ts",
+    "test:engine": "bun scripts/e2e-engine.ts",
     "test:hardening": "bash scripts/run-final-isolated.sh",
     "test:contrast": "bun scripts/contrast-check.ts",
-    "test:visual": "node scripts/screens.mjs"
+    "test:visual": "node scripts/screens.mjs",
+    "test:assets": "bun scripts/validate-assets.ts",
+    "test:matrix": "bun scripts/e2e-product-matrix.ts"
   },
   "devDependencies": {
     "playwright": "1.65.2"

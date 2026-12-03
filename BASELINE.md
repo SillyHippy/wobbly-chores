@@ -98,3 +98,14 @@ build, contrast checks and both Chromium browser suites on pull requests and
 master updates. Actions are pinned to their resolved commit SHAs and receive
 read-only repository permissions. Adding this file is not proof that a hosted
 run passed; inspect its actual GitHub result before claiming CI success.
+
+## Living 3D continuation: pinned dependencies
+
+P2-T01 installed Three.js `0.187.0`, Rapier compatibility `0.21.0`,
+Three.js types `0.187.0`, and glTF Transform CLI/core `4.5.1` with exact
+versions in the workspace lockfile. The production build passed. Before the
+engine integration, the main JavaScript chunk is 790.65 kB minified / 238.36 kB
+gzip. Installing the packages alone does not import them into the application.
+The scene wrapper must use a dynamic import; subsequent build evidence must
+show a separate engine chunk. No 3D, phone-performance, or deployment gate is
+accepted by this dependency checkpoint.

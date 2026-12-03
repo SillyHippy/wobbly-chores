@@ -1,0 +1,13 @@
+[Unit]
+Description=Wobbly Chores staging
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/wobbly-staging
+EnvironmentFile=/etc/wobbly-staging.env
+ExecStart=/usr/bin/bun server/src/index.ts
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

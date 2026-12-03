@@ -2,20 +2,21 @@ name: Verify Wobbly Chores
 
 on:
   push:
-    branches: [master]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: verify-${{ github.ref }}
-  cancel-in-progress: true
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -35,6 +36,17 @@ jobs:
       - run: pnpm test
       - run: pnpm build
       - run: pnpm test:contrast
+      - run: pnpm test:assets
+      - run: VISUAL_EMOJI_INSTALL=1 bash scripts/pin-visual-emoji.sh
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:browser
+      - run: pnpm test:matrix
+      - run: pnpm test:engine
+      - run: pnpm test:visual
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: visual-actual
+          path: client/.tmp/visual-actual
+          if-no-files-found: ignore
       - run: pnpm test:hardening

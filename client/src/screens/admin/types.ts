@@ -147,6 +147,7 @@ export interface SecretCode {
   label: string;
   locationNote: string;
   hint?: string;
+  iconKey?: string;
   roomTag?: string;
   awards: { cp: number; ep: number; sc: number; drawTickets: number };
   redemptionMode: CodeMode;

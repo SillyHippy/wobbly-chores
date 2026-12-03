@@ -3043,6 +3043,12 @@
   font-size: 30px;
 }
 
+.wc-slip__icon,
+.wc-codecard__mark {
+  font-size: 28px;
+  line-height: 1;
+}
+
 .wc-created__meta {
   display: flex;
   flex-direction: column;

@@ -10,32 +10,23 @@ import type { ComponentChildren } from 'preact';
 import type { LoginResult } from './lib/api';
 import { getToken } from './lib/api';
 import { refreshFeatureFlags, useFlag } from './lib/flags';
-import { Gallery } from './screens/dev/Gallery';
 import { TabBar } from './ui/TabBar';
 import { installPressFeedback } from './ui/press';
 import './ui/feedback.css';
-import { HouseScreen } from './screens/kid/HouseScreen';
-import { CollectionScreen } from './screens/kid/CollectionScreen';
 import { PreferencesScreen, type ThemeChoice } from './screens/kid/PreferencesScreen';
 import { hydrateSession, installSessionGuards, lockSession, markPetSetup } from './lib/session';
 import { flushOutbox, startOfflineSync } from './lib/db-offline';
 import { useMe, useSession } from './lib/use-kid-data';
-import {
-  ClosetAndPetsScreen,
-  HomeScreen,
-  JobBoardScreen,
-  LoginScreen,
-  StarterPickerModal,
-  StoreAndGachaScreen,
-  RemindersScreen
-} from './screens/kid';
-import { AdminDashboard, createAdminApi } from './screens/admin';
+import { HomeScreen } from './screens/kid/HomeScreen';
+import { JobBoardScreen } from './screens/kid/JobBoardScreen';
+import { LoginScreen } from './screens/kid/LoginScreen';
+import { StarterPickerModal } from './screens/kid/StarterPickerModal';
+import { RemindersScreen } from './screens/kid/RemindersScreen';
 import { SignedOutScreen } from './screens/auth/SignedOutScreen';
 import { canSeeAdmin, isJoinHash, resolveTab, visibleTabs } from './lib/roles';
 import { wantsDailyDraw } from './lib/deeplink';
 import { ForcePinChange } from './screens/kid/ForcePinChange';
-import { WorldScreen } from './screens/kid/world/WorldScreen';
-import type { AdminUser } from './screens/admin';
+import type { AdminUser } from './screens/admin/types';
 
 type Tab = 'home' | 'jobs' | 'store' | 'closet' | 'reminders' | 'world' | 'admin' | 'house' | 'collection' | 'settings';
 
@@ -207,8 +198,60 @@ export default function App() {
   };
 
   const me = useMe({ enabled: signedIn && !session.locked });
-  const adminApi = useMemo(() => createAdminApi({ token: () => getToken() }), []);
   const uiGallery = useFlag('ui.gallery');
+  const [adminMod, setAdminMod] = useState<typeof import('./screens/admin') | null>(null);
+  const [storeMod, setStoreMod] = useState<typeof import('./screens/kid/StoreAndGachaScreen') | null>(null);
+  const [closetMod, setClosetMod] = useState<typeof import('./screens/kid/ClosetAndPetsScreen') | null>(null);
+  const [worldMod, setWorldMod] = useState<typeof import('./screens/kid/world/WorldScreen') | null>(null);
+  const [houseMod, setHouseMod] = useState<typeof import('./screens/kid/HouseScreen') | null>(null);
+  const [collectionMod, setCollectionMod] = useState<typeof import('./screens/kid/CollectionScreen') | null>(null);
+  const [galleryMod, setGalleryMod] = useState<typeof import('./screens/dev/Gallery') | null>(null);
+  useEffect(() => {
+    if (tab !== 'admin') return;
+    let cancel = false;
+    void import('./screens/admin').then((mod) => { if (!cancel) setAdminMod(mod); });
+    return () => { cancel = true; };
+  }, [tab]);
+  useEffect(() => {
+    if (tab !== 'store') return;
+    let cancel = false;
+    void import('./screens/kid/StoreAndGachaScreen').then((mod) => { if (!cancel) setStoreMod(mod); });
+    return () => { cancel = true; };
+  }, [tab]);
+  useEffect(() => {
+    if (tab !== 'closet') return;
+    let cancel = false;
+    void import('./screens/kid/ClosetAndPetsScreen').then((mod) => { if (!cancel) setClosetMod(mod); });
+    return () => { cancel = true; };
+  }, [tab]);
+  useEffect(() => {
+    if (tab !== 'world') return;
+    let cancel = false;
+    void import('./screens/kid/world/WorldScreen').then((mod) => { if (!cancel) setWorldMod(mod); });
+    return () => { cancel = true; };
+  }, [tab]);
+  useEffect(() => {
+    if (tab !== 'house') return;
+    let cancel = false;
+    void import('./screens/kid/HouseScreen').then((mod) => { if (!cancel) setHouseMod(mod); });
+    return () => { cancel = true; };
+  }, [tab]);
+  useEffect(() => {
+    if (tab !== 'collection') return;
+    let cancel = false;
+    void import('./screens/kid/CollectionScreen').then((mod) => { if (!cancel) setCollectionMod(mod); });
+    return () => { cancel = true; };
+  }, [tab]);
+  useEffect(() => {
+    if (!galleryRequested) return;
+    let cancel = false;
+    void import('./screens/dev/Gallery').then((mod) => { if (!cancel) setGalleryMod(mod); });
+    return () => { cancel = true; };
+  }, [galleryRequested]);
+  const adminApi = useMemo(
+    () => (adminMod ? adminMod.createAdminApi({ token: () => getToken() }) : null),
+    [adminMod],
+  );
   useEffect(() => {
     document.documentElement.dataset.ui = signedIn && uiV2 ? 'v2' : 'v1';
   }, [signedIn, uiV2]);
@@ -332,18 +375,23 @@ export default function App() {
   // Children never get admin screens: the server refuses every parent route, and the
   // client never even mounts the dashboard for a non-parent role.
   if (tab === 'admin' && isAdmin) {
-    screen = (
+    const AdminDashboard = adminMod?.AdminDashboard;
+    screen = AdminDashboard && adminApi ? (
       <AdminDashboard
         api={adminApi}
         user={adminUser}
         onExit={() => navigate('home')}
         pendingCount={me.me?.pendingReviewCount}
       />
-    );
+    ) : <Splash />;
   } else if (tab === 'house') {
-    screen = <HouseScreen me={me.me} onOpenStore={() => navigate('store')} />;
+    const House = houseMod?.HouseScreen;
+    screen = House ? <House me={me.me} onOpenStore={() => navigate('store')} /> : <Splash />;
   } else if (tab === 'collection') {
-    screen = <CollectionScreen me={me.me} onMeChange={me.setMe} onAdopt={() => setOnboarding(true)} />;
+    const Collection = collectionMod?.CollectionScreen;
+    screen = Collection
+      ? <Collection me={me.me} onMeChange={me.setMe} onAdopt={() => setOnboarding(true)} />
+      : <Splash />;
   } else if (tab === 'settings') {
     screen = <PreferencesScreen me={me.me} theme={theme} onThemeChange={chooseTheme} />;
   } else if (tab === 'jobs') {
@@ -357,8 +405,9 @@ export default function App() {
       />
     );
   } else if (tab === 'store') {
-    screen = (
-      <StoreAndGachaScreen
+    const Store = storeMod?.StoreAndGachaScreen;
+    screen = Store ? (
+      <Store
         me={me.me}
         initialTab="draw"
         autoDailyDraw={autoDailyDraw}
@@ -366,9 +415,10 @@ export default function App() {
         onBack={() => navigate('home')}
         onOpenCloset={() => navigate('closet')}
       />
-    );
+    ) : <Splash />;
   } else if (tab === 'world') {
-    screen = <WorldScreen me={me.me} onBack={() => navigate('home')} />;
+    const World = worldMod?.WorldScreen;
+    screen = World ? <World me={me.me} onBack={() => navigate('home')} /> : <Splash />;
   } else if (tab === 'reminders') {
     screen = (
       <RemindersScreen
@@ -378,14 +428,15 @@ export default function App() {
       />
     );
   } else if (tab === 'closet') {
-    screen = (
-      <ClosetAndPetsScreen
+    const Closet = closetMod?.ClosetAndPetsScreen;
+    screen = Closet ? (
+      <Closet
         me={me.me}
         onBack={() => navigate('home')}
         onOpenStore={() => navigate('store')}
         onAdopt={() => setOnboarding(true)}
       />
-    );
+    ) : <Splash />;
   } else {
     screen = (
       <HomeScreen
@@ -406,11 +457,15 @@ export default function App() {
     );
   }
 
+  const GalleryView = galleryMod?.Gallery;
+
   return (
     <>
       <style>{SHELL_CSS}</style>
       <div class="kc-app">
-        <main>{galleryRequested && canSeeAdmin(session.user?.role) && uiGallery ? <Gallery /> : screen}</main>
+        <main>{galleryRequested && canSeeAdmin(session.user?.role) && uiGallery
+          ? (GalleryView ? <GalleryView /> : <Splash />)
+          : screen}</main>
 
         {tab !== 'admin' && uiV2 && <TabBar active={tab} role={session.user?.role} onNavigate={navigate} onLock={handleLock} />}
         {tab !== 'admin' && !uiV2 && (

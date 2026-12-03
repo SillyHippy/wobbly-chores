@@ -990,7 +990,7 @@ function EconomySection({
               min={1}
               max={4}
               suffix="free"
-              hint="The third send-back is the first one that costs points."
+              hint={`The first ${draft.freeSendbacks} inspection${draft.freeSendbacks === 1 ? '' : 's'} with issues ${draft.freeSendbacks === 1 ? 'is' : 'are'} free. The next one can deduct ${draft.penaltyPct}%.`}
             />
           </div>
 

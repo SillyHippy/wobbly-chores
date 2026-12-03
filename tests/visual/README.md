@@ -21,10 +21,23 @@ the More sheet, and the admin-only component gallery. Closet captures additional
 check that names and prices stay inside their cards.
 
 The visual test does not replace the unit, functional browser, contrast, security,
-or real-phone acceptance checks. It is renderer-dependent: update and compare
-using the same Chromium build. Initial baselines used Chromium 157.0.8103.38 on
-this Linux environment. Hosted CI's functional browser checks are separate; a
-passing local visual comparison does not claim a hosted pixel comparison.
+or real-phone acceptance checks. It is renderer-dependent. The comparison always
+launches Playwright's pinned Chromium from this repo (`playwright` 1.65.2,
+Chrome for Testing 159.0.8154.6) and ignores `CHROME`. Launch args include
+`--font-render-hinting=none`. A system Chrome build is not a valid baseline
+browser for these images.
+
+`jobs-430.png` was 0.8928% on the GitHub runner and 0.0000% here, with the same
+Playwright Chromium. Replacing the runner's Noto Color Emoji 2.051 with the
+2.047 file these baselines used (sha256
+`93cdc4ee9aa40e2afceecc63da0ca05ec7aab4bec991ece51a6b52389f48a477`) did not move
+that number. The changed pixels are only the two visible bounty pills. U+26A1
+is a text glyph, and Ubuntu 26.04 gives it a different width than 24.04, so
+"Bounty" shifts. The snapshot draw replaces that one character with a fixed
+bolt before the screenshot. The three jobs baselines were refreshed after that
+substitution; the cards, titles, and points are the same. The 0.5% limit was
+not raised. `scripts/pin-visual-emoji.sh` still installs emoji font 2.047 so the
+color emoji that remain are the same file on both sides.
 
 Review changed images before accepting an update. Never regenerate baselines
 just to hide a regression. The original 0.5% limit has not been increased.

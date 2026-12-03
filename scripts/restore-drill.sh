@@ -3,7 +3,20 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
+# shellcheck source=backup-env.sh
+source "$SCRIPT_DIR/backup-env.sh"
 BACKUP_DIR="${BACKUP_DIR:-$PROJECT_ROOT/backups}"
+
+if [ "${1:-}" = "--dry-run" ]; then
+  echo "DRY RUN: would restore the newest backup into a temporary directory, check integrity, print row counts, then delete that temporary copy"
+  if [ -n "${RESTIC_REPOSITORY:-}" ]; then
+    echo "DRY RUN: source would be the newest tagged off-server snapshot (repository value is not printed)"
+  else
+    echo "DRY RUN: source would be the newest local snapshot in BACKUP_DIR"
+  fi
+  echo "DRY RUN: this does not touch a live database"
+  exit 0
+fi
 RESTORE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/wobbly-restore.XXXXXX")"
 trap 'rm -rf "$RESTORE_DIR"' EXIT
 

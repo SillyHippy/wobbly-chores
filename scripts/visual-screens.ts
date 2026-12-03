@@ -4,9 +4,11 @@
  * The baseline is renderer-dependent; use the same Chromium to update and check.
  */
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { setSystemTime } from 'bun:test';
 import { chromium, type Page } from 'playwright';
 
@@ -32,11 +34,18 @@ const server = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: handleRequest 
 const base = `http://127.0.0.1:${server.port}`;
 mkdirSync(actual, { recursive: true });
 if (update) mkdirSync(baseline, { recursive: true });
+const pin = spawnSync('bash', [resolve(dirname(fileURLToPath(import.meta.url)), 'pin-visual-emoji.sh')], { encoding: 'utf8' })
+if (pin.status !== 0) throw new Error(pin.stderr || pin.stdout || 'emoji font pin failed')
+process.env.FONTCONFIG_FILE = pin.stdout.trim().split('\n').pop()
+// Baselines are for Playwright's pinned Chromium and Noto Color Emoji 2.047.
+// A system Chrome build rasterizes text differently, so CHROME is ignored here.
 const browser = await chromium.launch({
   headless: true,
-  executablePath: process.env.CHROME || process.env.REPLIT_PLAYWRIGHT_CHROMIUM_EXECUTABLE || chromium.executablePath(),
-  args: ['--no-sandbox', '--disable-dev-shm-usage']
+  executablePath: chromium.executablePath(),
+  args: ['--no-sandbox', '--disable-dev-shm-usage', '--font-render-hinting=none']
 });
+console.log(`Visual browser: ${chromium.executablePath()}`);
+console.log(`Visual emoji fontconfig: ${process.env.FONTCONFIG_FILE}`);
 const pageErrors: string[] = [];
 const results: { screen: string; width: number; changedPercent: number; passed: boolean }[] = [];
 
@@ -78,8 +87,45 @@ async function compare(page: Page, image: Buffer, path: string): Promise<number>
   }, { current: image.toString('base64'), reference: reference.toString('base64') });
 }
 
+async function stabilizeMarks(page: Page) {
+  // U+26A1 is a text-presentation glyph. Ubuntu 26.04 gives it a different
+  // advance width than 24.04, so the bounty pills shift even when the color
+  // emoji file is byte-for-byte the same. Draw a fixed bolt for the snapshot.
+  await page.evaluate(() => {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const hits: Text[] = [];
+    while (walker.nextNode()) {
+      if (walker.currentNode.textContent?.includes('\u26A1')) hits.push(walker.currentNode as Text);
+    }
+    for (const node of hits) {
+      const parts = (node.textContent || '').split('\u26A1');
+      const parent = node.parentNode;
+      if (!parent) continue;
+      const frag = document.createDocumentFragment();
+      parts.forEach((part, index) => {
+        if (part) frag.appendChild(document.createTextNode(part));
+        if (index === parts.length - 1) return;
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 16 16');
+        svg.setAttribute('width', '12');
+        svg.setAttribute('height', '12');
+        svg.setAttribute('aria-hidden', 'true');
+        svg.style.display = 'inline-block';
+        svg.style.verticalAlign = '-2px';
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('fill', 'currentColor');
+        path.setAttribute('d', 'M9.2 1 3 9.2h3.6L5.8 15 13 6.6H9.2L9.2 1z');
+        svg.appendChild(path);
+        frag.appendChild(svg);
+      });
+      parent.replaceChild(frag, node);
+    }
+  });
+}
+
 async function capture(page: Page, screen: string) {
   await page.evaluate(() => document.fonts.ready);
+  await stabilizeMarks(page);
   for (const width of [360, 390, 430]) {
     await page.setViewportSize({ width, height: 844 });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${screen} overflow at ${width}`);
@@ -147,6 +193,12 @@ try {
   });
   await gallery.goto(`${base}/#/dev/gallery`);
   await gallery.getByRole('heading', { name: /component gallery/ }).waitFor();
+  // The pet workshop is a live WebGL canvas. Engine checks cover it.
+  // The 0.5% comparison stays on the component cards.
+  await gallery.evaluate(() => {
+    const heading = [...document.querySelectorAll('h2')].find((node) => node.textContent?.includes('Living world'));
+    heading?.closest('article')?.remove();
+  });
   await capture(gallery, 'gallery');
   await gallery.close();
   assert.deepEqual(pageErrors, [], 'No browser JavaScript errors');

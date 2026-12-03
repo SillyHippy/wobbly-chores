@@ -201,7 +201,7 @@ export function ReviewQueueTab({ query }: { query: string }) {
       detail: `${chips.length || 1} reason${chips.length === 1 ? '' : 's'} shared with ${claim.userName}. ${
         claim.sendbackCount + 1 > settings.freeSendbacks
           ? `This is send-back #${claim.sendbackCount + 1}; ${settings.penaltyPct}% recheck penalty applies.`
-          : 'No penalty — still inside the two free send-backs.'
+          : `No penalty — still inside the ${settings.freeSendbacks} free send-back${settings.freeSendbacks === 1 ? '' : 's'}.`
       }`,
       fast: true
     });

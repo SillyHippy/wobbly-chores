@@ -1,5 +1,22 @@
 # Continuation checkpoints
 
+## 2026-12-03 living-pet continuation — local, not a gate
+
+Branch `feat/living-pet-engine`, PR #4, still unmerged. No production data, no deploy, no flag turned on.
+
+- Hosted Actions had no run on `965a790`. The workflow only started on pushes to `master`, and the pull request's only issue event was `ready_for_review`, which the workflow did not list. The workflow now also runs on branch pushes, `ready_for_review`, and manual dispatch.
+- Hosted run on `e9e0023` failed visual comparison: https://github.com/SillyHippy/wobbly-chores/actions/runs/47007090496
+- Hosted run on `a19052c` failed one image: https://github.com/SillyHippy/wobbly-chores/actions/runs/47007911205 — `jobs-430.png` changed 0.8928% under Playwright Chrome 159. The same file is 0.0000% locally. The 0.5% threshold was not raised.
+- Hosted run on `da8f56e` is green, including visual and hardening: https://github.com/SillyHippy/wobbly-chores/actions/runs/47014658047. `jobs-430.png` is 0.0000% there. Tag `checkpoint/2026-12-03-hosted-green`. A pull_request run of the same SHA timed out once waiting for the bathroom-mirror sheet to close; the push run's browser step passed.
+- Local `pnpm test` and `pnpm typecheck` on `e9e0023`: 256 server + 392 client = 648, typecheck passed. Not a hosted result.
+- Engine chunk before: 719.34 kB minified / 185.34 kB gzip. After: glue 22.25 kB, WebGL 303.45 kB, shaders 229.49 kB, glTF 82.11 kB, meshopt 26.48 kB (not used by the current pets). Main app chunk was about 798 kB and is now 496.54 kB minified / 150.28 kB gzip, because admin, shop, closet, world, house, collection, and gallery load on demand.
+- `jobs-430.png` at 0.8928% on hosted Playwright Chrome 159 was the bounty bolt, not a layout change. The same browser and the same Noto Color Emoji 2.047 bytes still missed, because U+26A1 is a text glyph and Ubuntu 26.04 measures it differently from 24.04. The snapshot now draws a fixed bolt, and the three jobs baselines were refreshed. The 0.5% threshold was not raised. See `tests/visual/README.md`.
+- Browser matrix on local Chrome: `docs/E2E-STATUS.md` (36 pass, 0 fail, 18 gaps). The redo walk sent Dishes back once (free, then approve at 40) and sent Clear the table back three times (third accrues 2, approve pays 18). Flags off. Home did not request the engine.
+- Redo default left at 2 free send-backs. Joseph asked for 1. See `docs/CHORES-V2-NOTES.md`. No per-kid chore allow-list.
+- P0/P1 gates remain open.
+
+
+
 ## Home v2 — browser and hosted CI verified, release acceptance incomplete
 
 Upstream starting point: `cf91263673d974ec60a6aea00aba77c8fe9a1325`.
