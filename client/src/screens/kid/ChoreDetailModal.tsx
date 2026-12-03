@@ -5,7 +5,7 @@ import './kid.css';
 import { api, errorMessage, isOffline, type Chore, type ClaimResult, type ClaimSubmission } from '../../lib/api';
 import { queueClaim } from '../../lib/db-offline';
 import { cn, formatNumber, kidCopy, minutesLabel } from '../../lib/format';
-import { playSound, primeAudio } from '../../lib/sound';
+import { playSound, primeAudio, speakStep, stopSpeaking } from '../../lib/sound';
 import { useOnline } from '../../lib/use-kid-data';
 import { Button, Card, Celebration, Glyph, Pill, Sheet } from './ui';
 
@@ -25,6 +25,7 @@ export function ChoreDetailModal(props: ChoreDetailModalProps) {
   const [deepClean, setDeepClean] = useState(false);
   const [showInstructions, setShowInstructions] = useState(false);
   const [focusOpen, setFocusOpen] = useState(Boolean(props.startInFocus));
+  const [focusIndex, setFocusIndex] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState<'queued' | 'pending' | null>(null);
@@ -37,6 +38,7 @@ export function ChoreDetailModal(props: ChoreDetailModalProps) {
     setDeepClean(false);
     setShowInstructions(false);
     setFocusOpen(Boolean(props.startInFocus));
+    setFocusIndex(0);
     setError(null);
     setSubmitted(null);
     setCelebrating(null);
@@ -307,6 +309,8 @@ export function ChoreDetailModal(props: ChoreDetailModalProps) {
       {focusOpen && (
         <FocusMode
           chore={chore}
+          index={focusIndex}
+          onIndex={setFocusIndex}
           onExit={() => setFocusOpen(false)}
           onFinish={finishFocus}
         />
@@ -332,17 +336,21 @@ export function ChoreDetailModal(props: ChoreDetailModalProps) {
 
 /* -------------------------------------------------------------- focus mode */
 
-function FocusMode(props: { chore: Chore; onExit: () => void; onFinish: () => void }) {
+function FocusMode(props: { chore: Chore; index: number; onIndex: (index: number) => void; onExit: () => void; onFinish: () => void }) {
   const { chore } = props;
   const steps = useMemo(
     () => (chore.steps.length ? chore.steps : chore.checklist.map((c) => c.text)),
     [chore.id, chore.steps, chore.checklist]
   );
-  const [index, setIndex] = useState(0);
+  const index = Math.min(props.index, Math.max(0, steps.length - 1));
+  const setIndex = (next: number | ((current: number) => number)) => {
+    props.onIndex(typeof next === 'function' ? next(index) : next);
+  };
   const [confirmExit, setConfirmExit] = useState(false);
 
   useEffect(() => {
     playSound('step');
+    return () => stopSpeaking();
   }, []);
 
   useEffect(() => {
@@ -398,6 +406,7 @@ function FocusMode(props: { chore: Chore; onExit: () => void; onFinish: () => vo
       <div class="kc-focus__stage">
         <div class="kc-focus__ico" aria-hidden="true">{chore.emoji}</div>
         <h1 class="kc-focus__title">{stepText}</h1>
+        <button type="button" class="kc-focus__hear" onClick={() => speakStep(stepText)}>Hear it</button>
         <p class="kc-focus__hint">
           {isLast ? 'Last one. Then we check the list together.' : 'Just this. Nothing else yet.'}
         </p>

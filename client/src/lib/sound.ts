@@ -38,6 +38,21 @@ export function isMuted(): boolean {
   return muted;
 }
 
+/** Device speech only. No network, no third-party voice. Mute wins. */
+export function speakStep(text: string): void {
+  const synth = window.speechSynthesis;
+  if (!synth || muted || !text.trim()) return;
+  synth.cancel();
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = 'en-US';
+  utterance.rate = 0.95;
+  synth.speak(utterance);
+}
+
+export function stopSpeaking(): void {
+  window.speechSynthesis?.cancel();
+}
+
 export function setMuted(next: boolean): void {
   muted = next;
   try {
