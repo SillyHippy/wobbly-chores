@@ -36,4 +36,22 @@ cat > "$dest/fonts.conf" <<EOF
 </fontconfig>
 EOF
 fc-cache -f "$dest" >/dev/null
+if [[ "${VISUAL_EMOJI_INSTALL:-}" == "1" ]]; then
+  # Chromium on the GitHub runner keeps drawing the system emoji file even when
+  # FONTCONFIG_FILE points at 2.047. Replace those files in place. The bytes are
+  # the Ubuntu 24.04 font, and this does not touch the snapshot baselines.
+  while IFS= read -r line; do
+    file="${line%%:*}"
+    [[ -n "$file" && -f "$file" ]] || continue
+    sudo cp "$ttf" "$file"
+  done < <(fc-list "Noto Color Emoji" file || true)
+  sudo fc-cache -f >/dev/null
+  echo "pinned emoji files:" >&2
+  fc-list "Noto Color Emoji" file >&2 || true
+  while IFS= read -r line; do
+    file="${line%%:*}"
+    [[ -n "$file" && -f "$file" ]] || continue
+    sha256sum "$file" >&2
+  done < <(fc-list "Noto Color Emoji" file || true)
+fi
 printf '%s\n' "$dest/fonts.conf"

@@ -35,9 +35,10 @@ Playwright Chromium then reports `jobs-430.png` at 0.8928%, `jobs-390.png` at
 `fonts-noto-color-emoji` package does not change that, because 2.051 is already
 installed. `scripts/pin-visual-emoji.sh` downloads the Ubuntu 24.04 package
 `fonts-noto-color-emoji_2.047-0ubuntu0.24.04.1` (sha256
-`93cdc4ee9aa40e2afceecc63da0ca05ec7aab4bec991ece51a6b52389f48a477`) and hides the
-system copy for the visual process. That is a font mismatch, not a layout
-change, and the 0.5% limit was not raised.
+`93cdc4ee9aa40e2afceecc63da0ca05ec7aab4bec991ece51a6b52389f48a477`). Pointing
+fontconfig at that file did not change the hosted pixels, so CI also copies
+those bytes over the system Noto Color Emoji files before the comparison. That
+is a font mismatch, not a layout change, and the 0.5% limit was not raised.
 
 Review changed images before accepting an update. Never regenerate baselines
 just to hide a regression. The original 0.5% limit has not been increased.

@@ -37,6 +37,7 @@ jobs:
       - run: pnpm build
       - run: pnpm test:contrast
       - run: pnpm test:assets
+      - run: VISUAL_EMOJI_INSTALL=1 bash scripts/pin-visual-emoji.sh
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:browser
       - run: pnpm test:matrix
