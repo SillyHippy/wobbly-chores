@@ -4,7 +4,10 @@
 
 Branch `feat/living-pet-engine`, PR #4, still unmerged. No production data, no deploy, no flag turned on.
 
-- Hosted Actions had no run on `965a790`. The workflow only started on pushes to `master`, and the pull request's only issue event was `ready_for_review`, which the workflow did not list. The workflow now also runs on branch pushes, `ready_for_review`, and manual dispatch. The hosted result has to be read from Actions after the push. It is not claimed here.
+- Hosted Actions had no run on `965a790`. The workflow only started on pushes to `master`, and the pull request's only issue event was `ready_for_review`, which the workflow did not list. The workflow now also runs on branch pushes, `ready_for_review`, and manual dispatch.
+- Hosted run on `e9e0023` failed visual comparison: https://github.com/SillyHippy/wobbly-chores/actions/runs/47007090496
+- Hosted run on `a19052c` still fails one image: https://github.com/SillyHippy/wobbly-chores/actions/runs/47007911205 — `jobs-430.png` changed 0.8928% under Playwright Chrome 159. The same file is 0.0000% on the local Chrome used for the baselines. The 0.5% threshold was not raised. Gallery is 0.0000% after the live 3D card is left out of that snapshot. Typecheck, unit tests, build, contrast, browser, engine, and asset steps in that run had already passed before the visual step stopped the job. Hardening did not run.
+- Local `pnpm test` and `pnpm typecheck` on `e9e0023`: 256 server + 392 client = 648, typecheck passed. Not a hosted result.
 - Engine chunk before: 719.34 kB minified / 185.34 kB gzip. After: glue 22.25 kB, WebGL 303.45 kB, shaders 229.49 kB, glTF 82.11 kB, meshopt 26.48 kB (not used by the current pets). Main app chunk remains about 798 kB.
 - Browser matrix on local Chrome: `docs/E2E-STATUS.md` (27 pass, 3 fail, 18 gaps). Flags off. Home did not request the engine.
 - Redo default left at 2 free send-backs. Joseph asked for 1. See `docs/CHORES-V2-NOTES.md`.
