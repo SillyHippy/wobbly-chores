@@ -51,6 +51,10 @@ Read `docs/TASK-BOARD.md`, `docs/E2E-STATUS.md`, `docs/GAP-REVIEW.md`, and `docs
 
 The redo control already exists. Free send-backs default to **2**, then 10 percent. You asked for **1** free pass so the second inspection deducts. That default was not changed, because it changes when points come off. You can set Free send-backs to 1 in Settings today. There is still no way to block one kid from claiming one chore.
 
+A browser pass now walks both redo cases on a throwaway household. The first send-back is free. The kid fixes the chore and sends it again. Approval pays the full points. A second chore is sent back past the free limit, and the deduction shows up in the points ledger when it is approved. See `docs/E2E-STATUS.md`.
+
+The main app file was about 798 kB. Shop, Closet, the parent screens, and the world screens now download when you open them. The first file is 496.54 kB.
+
 ## Remaining work — detailed handoff, not complete
 
 **Current release state:** PR #3 is merged to `master` and its post-merge hosted

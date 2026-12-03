@@ -4,12 +4,15 @@ This continues the merged interface work. It is not a completed pet/house releas
 
 ## Verified engine foundation
 
-- The main bundle is about 798 kB minified. Three.js is still dynamically
-  imported. The single engine chunk that was 719.34 kB minified / 185.34 kB
-  gzip is now split: glue 22.25 kB, WebGL renderer 303.45 kB, shaders 229.49 kB,
-  glTF loader 82.11 kB. Meshopt (26.48 kB) loads only if a GLB uses it. The
-  current pets do not. Existing Home does not request those chunks while the
-  engine flag is off. The main app chunk is still over 500 kB.
+- The main bundle was about 798 kB minified. Home, Jobs, and Reminders stay in
+  the entry. Admin, Shop, Closet, World, House, Collection, and the dev Gallery
+  now load when that screen opens. After that split the entry is 496.54 kB
+  minified / 150.28 kB gzip. Admin is a separate 222.11 kB chunk. Three.js is
+  still dynamically imported. The single engine chunk that was 719.34 kB
+  minified / 185.34 kB gzip is now split: glue 22.25 kB, WebGL renderer 303.45 kB,
+  shaders 229.49 kB, glTF loader 82.11 kB. Meshopt (26.48 kB) loads only if a GLB
+  uses it. The current pets do not. Existing Home does not request those chunks
+  while the engine flag is off.
 - Real Chromium WebGL2 rendered the gallery test model without GL errors.
 - The canvas fit 360/390/430px viewports.
 - Twenty mount/unmount cycles returned the renderer's registered geometry and

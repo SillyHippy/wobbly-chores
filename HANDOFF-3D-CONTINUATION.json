@@ -92,9 +92,10 @@
     },
     "latestProductionBuild": {
       "result": "passed",
-      "mainChunkMinifiedKb": 797.14,
-      "previousMainChunkMinifiedKb": 790.65,
-      "mainChunkIncreaseKb": 6.49,
+      "mainChunkMinifiedKb": 496.54,
+      "mainChunkGzipKb": 150.28,
+      "previousMainChunkMinifiedKb": 797.14,
+      "mainChunkIncreaseKb": -300.6,
       "lazyEngineChunkMinifiedKb": 719.34,
       "lazyEngineChunkGzipKb": 185.34,
       "warning": "Bundler warns that the lazy engine chunk exceeds 500 kB minified; it remains dynamically imported and is not fetched on the legacy Home path."
@@ -122,9 +123,9 @@
     },
     "latestFullRegression": {
       "result": "pnpm test exited successfully after the latest engine, outfit, species, and skeleton changes",
-      "total": 646,
-      "server": 255,
-      "client": 391,
+      "total": 649,
+      "server": 256,
+      "client": 393,
       "clientFiles": 44,
       "failedFiles": 0,
       "scope": "Local test suite on the source now published to PR #4; includes latest local code. Hosted Actions remains unverified."
@@ -135,7 +136,7 @@
       "beforeGzipKb": 185.34,
       "after": "glue 22.25, three-webgl 303.45, three-shaders 229.49, GLTFLoader 82.11, meshopt 26.48 lazy"
     },
-    "browserMatrix": "docs/E2E-STATUS.md local Chrome: 27 pass, 3 fail, 18 gaps. Flags off."
+    "browserMatrix": "docs/E2E-STATUS.md local Chrome: 36 pass, 0 fail, 18 gaps. Redo walk included. Flags off. penalty.free_sendbacks stayed 2."
   },
   "remainingWork": [
     {
