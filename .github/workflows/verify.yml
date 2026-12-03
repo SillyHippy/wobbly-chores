@@ -43,4 +43,10 @@ jobs:
       - run: pnpm test:matrix
       - run: pnpm test:engine
       - run: pnpm test:visual
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: visual-actual
+          path: client/.tmp/visual-actual
+          if-no-files-found: ignore
       - run: pnpm test:hardening
