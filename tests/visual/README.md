@@ -27,18 +27,17 @@ Chrome for Testing 159.0.8154.6) and ignores `CHROME`. Launch args include
 `--font-render-hinting=none`. A system Chrome build is not a valid baseline
 browser for these images.
 
-Emoji still come from the operating system. The jobs screens differ by emoji
-pixels only. GitHub's Ubuntu 26.04 image has Noto Color Emoji 2.051. These
-baselines were drawn with 2.047, which is what this machine has. The same
-Playwright Chromium then reports `jobs-430.png` at 0.8928%, `jobs-390.png` at
-0.4508%, and `jobs-360.png` at 0.4884%. Installing the runner's own
-`fonts-noto-color-emoji` package does not change that, because 2.051 is already
-installed. `scripts/pin-visual-emoji.sh` downloads the Ubuntu 24.04 package
-`fonts-noto-color-emoji_2.047-0ubuntu0.24.04.1` (sha256
-`93cdc4ee9aa40e2afceecc63da0ca05ec7aab4bec991ece51a6b52389f48a477`). Pointing
-fontconfig at that file did not change the hosted pixels, so CI also copies
-those bytes over the system Noto Color Emoji files before the comparison. That
-is a font mismatch, not a layout change, and the 0.5% limit was not raised.
+`jobs-430.png` was 0.8928% on the GitHub runner and 0.0000% here, with the same
+Playwright Chromium. Replacing the runner's Noto Color Emoji 2.051 with the
+2.047 file these baselines used (sha256
+`93cdc4ee9aa40e2afceecc63da0ca05ec7aab4bec991ece51a6b52389f48a477`) did not move
+that number. The changed pixels are only the two visible bounty pills. U+26A1
+is a text glyph, and Ubuntu 26.04 gives it a different width than 24.04, so
+"Bounty" shifts. The snapshot draw replaces that one character with a fixed
+bolt before the screenshot. The three jobs baselines were refreshed after that
+substitution; the cards, titles, and points are the same. The 0.5% limit was
+not raised. `scripts/pin-visual-emoji.sh` still installs emoji font 2.047 so the
+color emoji that remain are the same file on both sides.
 
 Review changed images before accepting an update. Never regenerate baselines
 just to hide a regression. The original 0.5% limit has not been increased.
