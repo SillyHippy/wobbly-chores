@@ -55,6 +55,8 @@ A browser pass now walks both redo cases on a throwaway household. The first sen
 
 The main app file was about 798 kB. Shop, Closet, the parent screens, and the world screens now download when you open them. The first file is 496.54 kB.
 
+Hosted checks on `da8f56e` passed, including the picture comparison and the hardening pass: https://github.com/SillyHippy/wobbly-chores/actions/runs/47014658047. The jobs picture that was 0.8928% off is 0.0000% on that run. The 0.5% limit was not raised.
+
 ## Remaining work — detailed handoff, not complete
 
 **Current release state:** PR #3 is merged to `master` and its post-merge hosted

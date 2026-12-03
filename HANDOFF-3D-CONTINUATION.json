@@ -130,7 +130,7 @@
       "failedFiles": 0,
       "scope": "Local test suite on the source now published to PR #4; includes latest local code. Hosted Actions remains unverified."
     },
-    "hostedCiForPetBranch": "No Actions run existed for 965a790. Workflow push was master-only and ready_for_review was not a trigger. Workflow updated on this branch. Hosted result must be read after the follow-up push. Not claimed here.",
+    "hostedCiForPetBranch": "Green on da8f56e including visual and hardening: https://github.com/SillyHippy/wobbly-chores/actions/runs/47014658047. jobs-430.png 0.0000%. Threshold stayed 0.5%.",
     "engineChunk": {
       "beforeMinifiedKb": 719.34,
       "beforeGzipKb": 185.34,
