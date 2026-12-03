@@ -4,9 +4,11 @@
  * The baseline is renderer-dependent; use the same Chromium to update and check.
  */
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { setSystemTime } from 'bun:test';
 import { chromium, type Page } from 'playwright';
 
@@ -32,14 +34,18 @@ const server = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: handleRequest 
 const base = `http://127.0.0.1:${server.port}`;
 mkdirSync(actual, { recursive: true });
 if (update) mkdirSync(baseline, { recursive: true });
-// Baselines are for Playwright's pinned Chromium only. A system Chrome build
-// rasterizes text differently, so CHROME is intentionally ignored here.
+const pin = spawnSync('bash', [resolve(dirname(fileURLToPath(import.meta.url)), 'pin-visual-emoji.sh')], { encoding: 'utf8' })
+if (pin.status !== 0) throw new Error(pin.stderr || pin.stdout || 'emoji font pin failed')
+process.env.FONTCONFIG_FILE = pin.stdout.trim().split('\n').pop()
+// Baselines are for Playwright's pinned Chromium and Noto Color Emoji 2.047.
+// A system Chrome build rasterizes text differently, so CHROME is ignored here.
 const browser = await chromium.launch({
   headless: true,
   executablePath: chromium.executablePath(),
   args: ['--no-sandbox', '--disable-dev-shm-usage', '--font-render-hinting=none']
 });
 console.log(`Visual browser: ${chromium.executablePath()}`);
+console.log(`Visual emoji fontconfig: ${process.env.FONTCONFIG_FILE}`);
 const pageErrors: string[] = [];
 const results: { screen: string; width: number; changedPercent: number; passed: boolean }[] = [];
 
