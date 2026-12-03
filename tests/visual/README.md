@@ -21,10 +21,17 @@ the More sheet, and the admin-only component gallery. Closet captures additional
 check that names and prices stay inside their cards.
 
 The visual test does not replace the unit, functional browser, contrast, security,
-or real-phone acceptance checks. It is renderer-dependent: update and compare
-using the same Chromium build. Initial baselines used Chromium 157.0.8103.38 on
-this Linux environment. Hosted CI's functional browser checks are separate; a
-passing local visual comparison does not claim a hosted pixel comparison.
+or real-phone acceptance checks. It is renderer-dependent. The comparison always
+launches Playwright's pinned Chromium from this repo (`playwright` 1.65.2,
+Chrome for Testing 159.0.8154.6) and ignores `CHROME`. Launch args include
+`--font-render-hinting=none`. A system Chrome build is not a valid baseline
+browser for these images.
+
+Emoji still come from the operating system. The baseline machine and hosted CI
+both install Ubuntu's `fonts-noto-color-emoji` package before the comparison.
+A missing color-emoji font is what made `jobs-430.png` miss by 0.8928% on the
+GitHub runner while the same Playwright Chromium on this machine stayed at
+0.0000%. That was not a layout change, and the 0.5% limit was not raised.
 
 Review changed images before accepting an update. Never regenerate baselines
 just to hide a regression. The original 0.5% limit has not been increased.

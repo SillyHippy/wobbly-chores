@@ -92,7 +92,15 @@ export function ChoreDetailModal(props: ChoreDetailModalProps) {
         onSubmitted?.(chore, null, true);
         return;
       }
-      const res = await api.submitClaim(payload);
+      const res = sentBack && chore.myOpenClaimId
+        ? await api.resubmitClaim(chore.myOpenClaimId, {
+          deepClean: payload.deepClean,
+          checklist: payload.checklist,
+          stepsSeen: payload.stepsSeen,
+          clientRequestId: payload.clientRequestId,
+          clientCreatedAt: payload.clientCreatedAt
+        })
+        : await api.submitClaim(payload);
       setSubmitted('pending');
       setCelebrating('pending');
       playSound('whoosh');
@@ -146,7 +154,7 @@ export function ChoreDetailModal(props: ChoreDetailModalProps) {
                 🌙 Focus
               </Button>
               <Button full size="lg" onClick={() => void submit()} disabled={!canClaim} loading={busy}>
-                {busy ? 'Sending…' : `Claim · +${formatNumber(points)} 🪙`}
+                {busy ? 'Sending…' : sentBack ? `Send again · +${formatNumber(points)} 🪙` : `Claim · +${formatNumber(points)} 🪙`}
               </Button>
             </div>
           )

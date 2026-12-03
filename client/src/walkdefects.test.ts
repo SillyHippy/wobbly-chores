@@ -39,6 +39,15 @@ describe('L1: adopt success panel', () => {
   });
 });
 
+describe('sent-back claims resubmit the open claim', () => {
+  test('the kid screen calls resubmitClaim instead of opening a second claim', () => {
+    const src = read('screens/kid/ChoreDetailModal.tsx');
+    expect(src).toContain('api.resubmitClaim(chore.myOpenClaimId');
+    expect(src).toContain('Send again ·');
+    expect(src).toContain("sentBack && chore.myOpenClaimId");
+  });
+});
+
 describe('L2: deep-clean toggle role', () => {
   test('deep-clean toggle is a switch, distinct from the checklist rows', () => {
     const src = read('screens/kid/ChoreDetailModal.tsx');

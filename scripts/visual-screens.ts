@@ -32,11 +32,14 @@ const server = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: handleRequest 
 const base = `http://127.0.0.1:${server.port}`;
 mkdirSync(actual, { recursive: true });
 if (update) mkdirSync(baseline, { recursive: true });
+// Baselines are for Playwright's pinned Chromium only. A system Chrome build
+// rasterizes text differently, so CHROME is intentionally ignored here.
 const browser = await chromium.launch({
   headless: true,
-  executablePath: process.env.CHROME || process.env.REPLIT_PLAYWRIGHT_CHROMIUM_EXECUTABLE || chromium.executablePath(),
-  args: ['--no-sandbox', '--disable-dev-shm-usage']
+  executablePath: chromium.executablePath(),
+  args: ['--no-sandbox', '--disable-dev-shm-usage', '--font-render-hinting=none']
 });
+console.log(`Visual browser: ${chromium.executablePath()}`);
 const pageErrors: string[] = [];
 const results: { screen: string; width: number; changedPercent: number; passed: boolean }[] = [];
 
