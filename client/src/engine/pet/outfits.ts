@@ -1,6 +1,6 @@
 import {
-  BoxGeometry, ConeGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry,
-  Group, IcosahedronGeometry, Mesh, Shape, SphereGeometry, TorusGeometry,
+  BoxGeometry, ConeGeometry, CylinderGeometry,
+  Group, IcosahedronGeometry, Mesh, SphereGeometry, TorusGeometry,
   type BufferGeometry
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -50,10 +50,9 @@ export function createOutfit(item: Outfit3D) {
       }
       ball('#b69bd9', 0, .12, .38, .065, .08, .025);
     } else if (key.includes('cheese')) {
-      const shape = new Shape(); shape.moveTo(0, .4); shape.lineTo(-.43, -.28); shape.lineTo(.43, -.28); shape.closePath();
-      const wedge = part(new ExtrudeGeometry(shape, { depth: .2, bevelEnabled: true, bevelSize: .02, bevelThickness: .02, bevelSegments: 1, steps: 1 }), '#f5cb64', 0, .02, 0);
-      wedge.rotation.x = -Math.PI / 2;
-      for (const [x, z] of [[-.18, .1], [.12, .05], [0, -.18]]) ball('#d99e42', x, .245, z, .06, .012, .05);
+      const wedge = part(new ConeGeometry(.42, .32, 3), '#f5cb64', 0, .18, 0);
+      wedge.rotation.x = Math.PI;
+      for (const [x, z] of [[-.12, .08], [.1, .02], [0, -.12]]) ball('#d99e42', x, .22, z, .05, .012, .04);
     } else if (key.includes('wizard')) {
       band(color, .49, 0);
       part(new ConeGeometry(.35, .8, 12), color, 0, .4, 0);
@@ -115,9 +114,7 @@ export function createOutfit(item: Outfit3D) {
         feather.rotation.z = side * -.5;
       }
     } else {
-      const shape = new Shape(); shape.moveTo(-.24, 0); shape.lineTo(.24, 0); shape.lineTo(.48, -.86); shape.quadraticCurveTo(0, -.74, -.48, -.86); shape.closePath();
-      const cape = part(new ExtrudeGeometry(shape, { depth: .025, bevelEnabled: false, curveSegments: 5 }), color, 0, 0, -.12);
-      cape.material.side = DoubleSide;
+      part(new BoxGeometry(.72, .92, .04), color, 0, -.42, -.14);
     }
   } else if (slot === 'socket_body') {
     ball(key.includes('lab') ? '#fff5e8' : color, 0, 0, 0, .59, .49, .48);

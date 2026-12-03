@@ -1,9 +1,8 @@
 import {
-  CapsuleGeometry, Group, Mesh, MeshStandardMaterial,
+  Group, Mesh, SphereGeometry,
   type AnimationClip, type BufferGeometry, type Material, type Texture
 } from 'three';
-import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { disposeObject } from './dispose';
 import { modelEntry } from './manifest';
@@ -11,10 +10,35 @@ import { addOutline, makeToon, outlineMaterial } from './materials';
 
 export interface LoadedAsset { root: Group; animations: AnimationClip[]; fallback: boolean }
 export type AssetLoader = (url: string) => Promise<GLTF>;
+
+/** True only when the GLB JSON chunk declares meshopt compression. */
+export function glbUsesMeshopt(buffer: ArrayBuffer): boolean {
+  if (buffer.byteLength < 20) return false;
+  const view = new DataView(buffer);
+  if (view.getUint32(0, true) !== 0x46546c67) return false;
+  const length = view.getUint32(12, true);
+  const type = view.getUint32(16, true);
+  if (type !== 0x4e4f534a || length < 0 || 20 + length > buffer.byteLength) return false;
+  return new TextDecoder().decode(new Uint8Array(buffer, 20, length)).includes('EXT_meshopt_compression');
+}
+
+async function loadGltf(url: string): Promise<GLTF> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Couldn't load model (${response.status})`);
+  const buffer = await response.arrayBuffer();
+  const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
+  const loader = new GLTFLoader();
+  if (glbUsesMeshopt(buffer)) {
+    const { MeshoptDecoder } = await import('three/examples/jsm/libs/meshopt_decoder.module.js');
+    loader.setMeshoptDecoder(MeshoptDecoder);
+  }
+  return loader.parseAsync(buffer, url.slice(0, url.lastIndexOf('/') + 1));
+}
+
 export function placeholder(): LoadedAsset {
   const root = new Group();
   root.name = 'Unavailable model';
-  const mesh = new Mesh(new CapsuleGeometry(.4, .5, 4, 12), makeToon(null, '#bab1c5'));
+  const mesh = new Mesh(new SphereGeometry(.45, 12, 8), makeToon(null, '#bab1c5'));
   mesh.position.y = .65;
   root.add(mesh);
   return { root, animations: [], fallback: true };
@@ -26,9 +50,7 @@ export class AssetStore {
   private closed = false;
   private loader: AssetLoader;
   constructor(private onError: (message: string) => void = () => {}, loader?: AssetLoader) {
-    const gltf = new GLTFLoader();
-    gltf.setMeshoptDecoder(MeshoptDecoder);
-    this.loader = loader ?? ((url) => gltf.loadAsync(url));
+    this.loader = loader ?? loadGltf;
   }
   async load(key: string): Promise<LoadedAsset> {
     if (this.closed) return placeholder();
@@ -50,7 +72,7 @@ export class AssetStore {
         mesh.geometry = geometries.get(mesh.geometry)!;
         const convert = (material: Material) => {
           if (materials.has(material)) return materials.get(material)!;
-          const original = material as MeshStandardMaterial;
+          const original = material as Material & { map?: Texture | null; color?: string; vertexColors?: boolean; transparent?: boolean; opacity?: number; side?: number };
           const sourceMap = original.map ?? null;
           if (sourceMap && !textures.has(sourceMap)) {
             const texture = sourceMap.clone();

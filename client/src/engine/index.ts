@@ -1,10 +1,11 @@
-import { Box3, BoxGeometry, Group, Mesh, MeshStandardMaterial, Plane, Raycaster, Vector2, Vector3 } from 'three';
+import { Box3, BoxGeometry, Group, Mesh, Plane, Raycaster, Vector2, Vector3 } from 'three';
 import { createRenderer, type RenderStats } from './renderer';
 import { disposeObject } from './dispose';
 import type { Quality } from './quality';
 import { AssetStore } from './assets';
 import { attachInput } from './input';
-import { PetActor } from './pet/PetActor';
+import { makeToon } from './materials';
+import type { PetActor } from './pet/PetActor';
 import type { PetView, PetAction, RayHit, Outfit3D } from './types';
 
 export type EngineEvent = 'fps' | 'error' | 'pet:tapped' | 'pet:petted' | 'pet:moved' | 'pet:state';
@@ -44,7 +45,7 @@ export function createEngine(canvas: HTMLCanvasElement): Engine {
     } else root.rotation.y += delta * (turn > 0 ? 5 : reducedMotion.matches ? 0 : .28);
     turn = Math.max(0, turn - delta);
   }, (stats) => emit('fps', { ...stats, petState: actor?.behaviour.state, yaw: actor?.group.rotation.y }));
-  const cube = new Mesh(new BoxGeometry(1.15, 1.15, 1.15, 2, 2, 2), new MeshStandardMaterial({ color: '#b8a3e8', roughness: .72 }));
+  const cube = new Mesh(new BoxGeometry(1.15, 1.15, 1.15, 2, 2, 2), makeToon(null, '#b8a3e8'));
   cube.position.y = .82;
   cube.rotation.z = .08;
   cube.castShadow = true;
@@ -136,6 +137,7 @@ export function createEngine(canvas: HTMLCanvasElement): Engine {
       disposeObject(root);
       root.rotation.set(0, 0, 0);
       runtime.scene.add(root);
+      const { PetActor } = await import('./pet/PetActor');
       actor = new PetActor(loaded, pet);
       root.add(actor.group);
       lastState = '';

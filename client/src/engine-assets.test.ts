@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Texture } from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { AssetStore } from './engine/assets';
+import { AssetStore, glbUsesMeshopt } from './engine/assets';
 import { disposeObject } from './engine/dispose';
 import { modelEntry } from './engine/manifest';
 
@@ -13,6 +13,25 @@ function source() {
   return { scene, animations: [] } as unknown as GLTF;
 }
 describe('asset lifetime and failure safety', () => {
+  test('meshopt is detected from the glb json chunk only', () => {
+    const json = JSON.stringify({ extensionsUsed: ['EXT_meshopt_compression'] });
+    const encoded = new TextEncoder().encode(json);
+    const buffer = new ArrayBuffer(20 + encoded.length);
+    const view = new DataView(buffer);
+    view.setUint32(0, 0x46546c67, true);
+    view.setUint32(12, encoded.length, true);
+    view.setUint32(16, 0x4e4f534a, true);
+    new Uint8Array(buffer, 20).set(encoded);
+    expect(glbUsesMeshopt(buffer)).toBe(true);
+    expect(glbUsesMeshopt(new ArrayBuffer(8))).toBe(false);
+    const plain = new ArrayBuffer(20 + encoded.length);
+    const plainView = new DataView(plain);
+    plainView.setUint32(0, 0x46546c67, true);
+    plainView.setUint32(12, encoded.length, true);
+    plainView.setUint32(16, 0x4e4f534a, true);
+    new Uint8Array(plain, 20).set(new TextEncoder().encode('{"asset":{"version":"2.0"}}'));
+    expect(glbUsesMeshopt(plain)).toBe(false);
+  });
   test('two concurrent requests fetch once and return independent objects', async () => {
     let fetched = 0;
     const store = new AssetStore(() => {}, async () => { fetched++; return source(); });
