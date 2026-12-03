@@ -147,6 +147,12 @@ try {
   });
   await gallery.goto(`${base}/#/dev/gallery`);
   await gallery.getByRole('heading', { name: /component gallery/ }).waitFor();
+  // The pet workshop is a live WebGL canvas. Engine checks cover it.
+  // The 0.5% comparison stays on the component cards.
+  await gallery.evaluate(() => {
+    const heading = [...document.querySelectorAll('h2')].find((node) => node.textContent?.includes('Living world'));
+    heading?.closest('article')?.remove();
+  });
   await capture(gallery, 'gallery');
   await gallery.close();
   assert.deepEqual(pageErrors, [], 'No browser JavaScript errors');
