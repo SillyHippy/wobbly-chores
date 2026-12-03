@@ -1,0 +1,65 @@
+# End-to-end status
+
+Browser walk on a throwaway database. Local only. Not a phone, staging, or production check.
+
+- Commit at run start: `965a790`
+- Chrome: `/usr/local/bin/google-chrome`
+- Result: 27 passed, 3 failed, 18 recorded gaps
+- Feature flags stayed at their defaults. The 3D engine was not enabled.
+
+| Check | Area | Status | What happened |
+| --- | --- | --- | --- |
+| parent-setup | Parent | pass | Owner claimed a fresh household in the browser and reached the admin shell. |
+| flags-default-off | Flags | pass | Clean household flags: {"ui.v2":false,"ui.gallery":false,"engine3d.enabled":false,"engine3d.species":"","house.v2":false,"chores.steps_v2":false,"push.enabled":false,"pets.social":false,"avatar.ragdoll":false} |
+| chore-create-steps | Chores | pass | Parent published a daily chore with two saved steps and a checklist line. |
+| saved-chore-persists | Chores | pass | Dishes steps=["Rinse the plates","Load the dishwasher"] repeat=daily |
+| weekly-seed-chore | Chores | pass | Seeded weekly chore keeps its steps without re-entry. steps=4 repeat=weekly |
+| chore-templates | Chores | gap | No template library and no Add-from-template control. P8-T05 is not built. |
+| chore-renew-button | Chores | gap | No Renew or Renew-all action. A saved daily/weekly chore comes back on the next pay period by repeat_policy, which is not the same as the P8 renew tool. |
+| kid-login-pet | Kid | pass | Kid joined with an invite, chose a pet, and reached Home. Flags stayed off, so this is the 2D pet. |
+| engine-not-loaded | 3D | pass | Home engine requests while flags are off: 0 |
+| home-3d-actor | 3D | gap | Home still uses the flat pet stage. The 3D actor is only in the dev gallery. |
+| rest-action | Pet | gap | There is no Rest button. Sleep exists only in the unreleased 3D behavior prototype. |
+| pet-play-local-only | Pet | gap | Pet and Play update the picture on this phone and do not call the care API, so attention is not saved. |
+| pet-snack | Pet | pass | Snack care HTTP 200 |
+| pet-feed | Pet | pass | Feed HTTP 200; hunger 80 -> 100 |
+| focus-hear | Chores | pass | Focus Mode has an offline Hear it button. It uses the device voice and does nothing when sound is muted. |
+| focus-resume-session | Chores | pass | Leaving Focus and opening it again kept step 2 while the chore sheet stayed open. |
+| focus-resume-reload | Chores | gap | Closing the app still forgets the step. P8 asks for Dexie resume, and that is not built. |
+| kid-claim-evidence | Chores | pass | Kid finished the steps and sent a checklist claim. Evidence is the checklist, not a photo. |
+| same-day-repeat-blocked | Chores | pass | Same-day status after one claim: pending. Pending means a parent still has to approve. |
+| no-auto-approve | Review | pass | Kid approve attempt HTTP 403 INSUFFICIENT_ROLE. Claims are not auto-approved. |
+| kid-admin-api | Accounts | pass | Kid admin config HTTP 403 INSUFFICIENT_ROLE |
+| kid-admin-ui | Accounts | pass | A kid hash for admin does not open the parent dashboard. |
+| reminders | Reminders | pass | Kid saved a reminder and saw it on Home. Push delivery is not built. |
+| quiet-hours | Reminders | gap | Quiet hours are specified for future web push. There is no push scheduler yet. |
+| parent-kid-surfaces | Accounts | pass | The parent account opens the kid Home. Care buttons show after that account has a pet. This owner has not adopted one. |
+| parent-dashboard | Accounts | pass | The same parent account also opens the admin dashboard. |
+| second-parent-invite | Household | pass | The owner invited a second grown-up. One install is one household; a second parent joins that household. |
+| many-households | Household | gap | There is no multi-family signup on one server. Each deployment is a single household the owner claims. |
+| per-kid-assignment | Fairness | gap | Parents set points on each chore. A chore is either first-come or shared by every kid. There is no assign-this-chore-to-this-kid control, and no automatic age scaling. |
+| calendar-view | Chores | gap | No calendar of who claimed which chore on which day. Repeat policy and the job list are the schedule. |
+| offline-sync | Chores | gap | Claims, check-in, care, codes and store can queue offline and replay. Pet and Play attention still do not sync. This pass did not drop the network. |
+| parent-pin | Review | pass | Approval reused the parent PIN from the invite just confirmed. A new session still has to enter it, and a kid cannot approve. |
+| review-approve | Review | pass | Approved the dishes claim. Kid store coins=40. Step-up was required. |
+| redo-default | Review | gap | This browser pass approved on the first inspection, so it did not walk a redo. The shipped setting penalty.free_sendbacks defaults to 2 and penalty.recheck_pct to 10. Send-backs 1 and 2 are free; the third deducts 10 percent through the ledger. Joseph asked for a default of 1 free pass. That default was not changed in this run. |
+| tiers | Rewards | gap | Tier math exists on the server. This pass did not show a kid-facing tier change from one 40-point chore. |
+| code-create | Codes | fail | click: Timeout 30000ms exceeded. |
+| code-hidden-from-kid | Codes | pass | Home does not show the hiding spot or hint before the kid enters a code. |
+| code-wrong-hides-hint | Codes | pass | A wrong code does not reveal the hint or hiding spot. |
+| code-hint-promise | Codes | gap | The parent form says the hint is shown after a wrong guess. The redeem API does not return it. |
+| code-once | Codes | fail | The browser did not finish creating the slip, so redemption was not claimed as a pass. |
+| shop-redeem | Rewards | fail | click: Timeout 30000ms exceeded. |
+| closet-wear | Closet | pass | Closet wore the glasses through the existing server equip flow. The preview is not a 3D scene. |
+| closet-3d | Closet | gap | 3D outfit sockets are a gallery prototype and are not the Closet preview. |
+| external-links | Safety | pass | Kid screens in this pass exposed no off-site links, ads, or stranger chat. |
+| read-aloud-scope | Safety | gap | Hear it covers the current focus step only. The rest of the app is not read aloud. |
+| age-tone | Safety | gap | Settings has light, dark, and match-device. There is no older-kid tone for a 13-year-old. |
+| coppa | Safety | gap | This is a private parent-gated household, not a public kids service. There is no verifiable-consent record, child data export, or age-based experience. Birth year can be stored. See docs/GAP-REVIEW.md. |
+| page-errors | Safety | pass | No uncaught page errors in the owner and kid contexts that were watched. |
+
+Failures are blockers until a later run records them as passing. Gaps are missing product work and are also on `docs/TASK-BOARD.md`. A green row is this local browser only.
+
+The three failures are the secret-code composer click, the redemption that depends on that composer, and the Shop buy click. Closet wear of Nerd Glasses did complete in the same browser. Server tests already cover code create, one-time redemption, and send-back grace. This browser pass approved the dishes claim on the first inspection, so it did not itself walk a redo.
+
+Redo rule, verified in code and `server/src/server.test.ts`, not changed here: `penalty.free_sendbacks` defaults to **2** and `penalty.recheck_pct` defaults to **10**. The first two inspections are free. The third accrues 10 percent and the ledger posts it when the claim is approved. Joseph asked for a default of **1** free pass so the second return deducts. A parent can set Free send-backs to 1 in Settings today (owner PIN, audited). The shipped default was left at 2 because changing it changes when points are deducted and the phase gates are open. There is no separate point cap besides that percent (UI allows 0–50) and `penalty.max_sendbacks` (default 3).

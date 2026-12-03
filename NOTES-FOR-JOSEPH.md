@@ -45,6 +45,12 @@ temporary test users/data, removes its database on
 exit, and saves masked screenshots under ignored `client/.tmp/final-hardening/`.
 See `BASELINE.md` for the exact environment and successful clean-install checks.
 
+## 2026-12-03 continuation
+
+Read `docs/TASK-BOARD.md`, `docs/E2E-STATUS.md`, `docs/GAP-REVIEW.md`, and `docs/CHORES-V2-NOTES.md`. PR #4 is still open and unmerged. No gate is accepted.
+
+The redo control already exists. Free send-backs default to **2**, then 10 percent. You asked for **1** free pass so the second inspection deducts. That default was not changed, because it changes when points come off. You can set Free send-backs to 1 in Settings today. There is still no way to block one kid from claiming one chore.
+
 ## Remaining work — detailed handoff, not complete
 
 **Current release state:** PR #3 is merged to `master` and its post-merge hosted

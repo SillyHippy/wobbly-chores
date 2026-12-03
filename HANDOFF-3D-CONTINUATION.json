@@ -129,7 +129,13 @@
       "failedFiles": 0,
       "scope": "Local test suite on the source now published to PR #4; includes latest local code. Hosted Actions remains unverified."
     },
-    "hostedCiForPetBranch": "No Actions runs or check-runs were returned for the published PR head at verification time; hosted CI is not verified."
+    "hostedCiForPetBranch": "No Actions run existed for 965a790. Workflow push was master-only and ready_for_review was not a trigger. Workflow updated on this branch. Hosted result must be read after the follow-up push. Not claimed here.",
+    "engineChunk": {
+      "beforeMinifiedKb": 719.34,
+      "beforeGzipKb": 185.34,
+      "after": "glue 22.25, three-webgl 303.45, three-shaders 229.49, GLTFLoader 82.11, meshopt 26.48 lazy"
+    },
+    "browserMatrix": "docs/E2E-STATUS.md local Chrome: 27 pass, 3 fail, 18 gaps. Flags off."
   },
   "remainingWork": [
     {

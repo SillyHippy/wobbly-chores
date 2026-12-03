@@ -1,5 +1,17 @@
 # Continuation checkpoints
 
+## 2026-12-03 living-pet continuation — local, not a gate
+
+Branch `feat/living-pet-engine`, PR #4, still unmerged. No production data, no deploy, no flag turned on.
+
+- Hosted Actions had no run on `965a790`. The workflow only started on pushes to `master`, and the pull request's only issue event was `ready_for_review`, which the workflow did not list. The workflow now also runs on branch pushes, `ready_for_review`, and manual dispatch. The hosted result has to be read from Actions after the push. It is not claimed here.
+- Engine chunk before: 719.34 kB minified / 185.34 kB gzip. After: glue 22.25 kB, WebGL 303.45 kB, shaders 229.49 kB, glTF 82.11 kB, meshopt 26.48 kB (not used by the current pets). Main app chunk remains about 798 kB.
+- Browser matrix on local Chrome: `docs/E2E-STATUS.md` (27 pass, 3 fail, 18 gaps). Flags off. Home did not request the engine.
+- Redo default left at 2 free send-backs. Joseph asked for 1. See `docs/CHORES-V2-NOTES.md`.
+- P0/P1 gates remain open.
+
+
+
 ## Home v2 — browser and hosted CI verified, release acceptance incomplete
 
 Upstream starting point: `cf91263673d974ec60a6aea00aba77c8fe9a1325`.
