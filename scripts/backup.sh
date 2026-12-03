@@ -3,8 +3,25 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
+# shellcheck source=backup-env.sh
+source "$SCRIPT_DIR/backup-env.sh"
 DB_PATH="${DB_PATH:-$PROJECT_ROOT/data/chores.db}"
 BACKUP_DIR="${BACKUP_DIR:-$PROJECT_ROOT/backups}"
+
+if [ "${1:-}" = "--dry-run" ]; then
+  echo "DRY RUN: would snapshot the database at the configured DB_PATH into BACKUP_DIR"
+  if [ -n "${RESTIC_REPOSITORY:-}" ]; then
+    if [ -n "${RESTIC_PASSWORD:-}" ]; then
+      echo "DRY RUN: an encrypted off-server copy is configured (repository and password are set; values are not printed)"
+    else
+      echo "DRY RUN: RESTIC repository is set but the password is missing; a real run would fail"
+    fi
+  else
+    echo "DRY RUN: no off-server repository is configured; a real run would stay on this machine"
+  fi
+  exit 0
+fi
+
 mkdir -p "$BACKUP_DIR"
 
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
