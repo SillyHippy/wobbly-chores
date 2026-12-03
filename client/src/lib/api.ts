@@ -294,7 +294,7 @@ export function toLoginResult(raw: Raw, fallbackName = ''): LoginResult {
 
 export interface CodeRedeemResult {
   redeemed: boolean;
-  redemption?: { id: string; codeLabel?: string | null; redeemedAt?: string };
+  redemption?: { id: string; codeLabel?: string | null; iconKey?: string | null; redeemedAt?: string };
   awards: { cp: number; ep: number; sc: number; drawTickets?: number };
   balances?: Partial<Balances>;
   pet?: Partial<PetSummary>;
@@ -1189,7 +1189,7 @@ export const api = {
     return normalizePet(await request<Raw>('PATCH', `/pets/${encodeURIComponent(petId)}`, { body: { name } }));
   },
 
-  async care(petId: string, kind: 'pet' | 'play' | 'snack' | 'feed', itemId?: string, key = newIdempotencyKey()): Promise<CareResult> {
+  async care(petId: string, kind: 'pet' | 'play' | 'snack' | 'feed' | 'rest', itemId?: string, key = newIdempotencyKey()): Promise<CareResult> {
     return request<CareResult>('POST', `/pets/${encodeURIComponent(petId)}/care`, {
       body: { kind, itemId },
       idempotencyKey: key

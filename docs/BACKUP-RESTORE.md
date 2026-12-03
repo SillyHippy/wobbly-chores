@@ -1,6 +1,16 @@
 # Backup and restore runbook
 
-Not a completed drill. Do not paste passwords, repository URLs, or row contents from the family database into git or chat.
+Not a completed drill. Do not paste passwords, repository URLs, or row contents from the family database into git or chat. Do not deploy from this document.
+
+Joseph’s direction on 3 December 2026: encryption of the backup is **not** required. The app will run on Zo Computer for now, and may move to DartNode later. A copy of the SQLite file, checked with `PRAGMA integrity_check`, is the backup. An encrypted restic copy is optional, not the gate.
+
+## Zo Computer, then maybe DartNode
+
+1. On Zo, keep the live database only on that machine. Set `DB_PATH` in the service environment.
+2. `./scripts/backup.sh` writes a timestamped SQLite snapshot under `BACKUP_DIR` and checks integrity. Copy that snapshot off Zo to a place Joseph controls (another disk he owns). Do not commit it.
+3. Restore by stopping the app, replacing `DB_PATH` with a snapshot that passed `integrity_check`, and starting again. Practice that on a copy, not on the live file, the first time.
+4. A later move to DartNode is the same file copy: stop Zo, copy the latest good snapshot, start on DartNode with a new `DB_PATH`. Do not run both copies as the live app at once.
+5. Leave `RESTIC_*` unset unless Joseph later asks for an encrypted off-server copy. The script still supports it. It is not required.
 
 ## Environment
 

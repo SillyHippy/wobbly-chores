@@ -127,7 +127,7 @@ export function createRubDetector(opts: RubOptions = {}): RubDetector {
 }
 
 /* ------------------------------------------------------------------ care reactions */
-export type CareKind = 'feed' | 'snack' | 'play' | 'pet';
+export type CareKind = 'feed' | 'snack' | 'play' | 'pet' | 'rest';
 export interface CareReaction {
   anim: 'chomp' | 'hop' | 'purr';
   emoji: string;
@@ -141,6 +141,7 @@ export function careReaction(kind: CareKind): CareReaction {
     case 'feed': return { anim: 'chomp', emoji: '\u{1F60B}', line: 'Yum! That was delicious!', sound: PET_SOUND.fed, hearts: 3 };
     case 'snack': return { anim: 'chomp', emoji: '\u{1F60A}', line: 'Snack time! Thank you!', sound: PET_SOUND.fed, hearts: 2 };
     case 'play': return { anim: 'hop', emoji: '\u{1F606}', line: 'That was SO fun! Again later?', sound: PET_SOUND.played, hearts: 4 };
+    case 'rest': return { anim: 'purr', emoji: '\u{1F634}', line: 'A little rest. I’ll be right here.', sound: PET_SOUND.rub, hearts: 1 };
     default: return { anim: 'purr', emoji: '\u{1F970}', line: 'That feels so nice...', sound: PET_SOUND.rub, hearts: 5 };
   }
 }

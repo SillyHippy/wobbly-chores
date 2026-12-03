@@ -52,9 +52,9 @@ See `docs/CHORES-V2-NOTES.md`.
 | Wipe the windows seed | partial; four steps, not the exact Windex script |
 | First inspection free, second deducts | partial; default is two free inspections |
 | Parent can set free passes and percent | exists; owner, PIN, audit |
-| Templates and Renew | missing |
-| Calendar | missing |
-| Reload resumes Focus | missing |
+| Templates and Renew | code-ready. 25 templates, Add from template, Renew. Joseph’s living-room words are in the library. |
+| Calendar | code-ready. A 14-day list on the Chores screen, not a wall calendar. |
+| Reload resumes Focus | code-ready. The step is stored on this phone and restored when the chore opens. |
 
 ## Phase 9–13
 

@@ -39,6 +39,7 @@ import {
   LoadError,
   RoomsStatus
 } from './ui';
+import { CODE_ICONS, codeIcon } from '../../lib/code-icons';
 import {
   ambiguousChars,
   cls,
@@ -72,6 +73,7 @@ interface CodeDraft {
   label: string;
   locationNote: string;
   hint: string;
+  iconKey: string;
   roomTag: string;
   cp: number;
   ep: number;
@@ -88,6 +90,7 @@ function newDraft(): CodeDraft {
     label: '',
     locationNote: '',
     hint: '',
+    iconKey: 'cushion',
     roomTag: 'living_room',
     cp: 30,
     ep: 30,
@@ -105,7 +108,7 @@ function expiryIso(draft: CodeDraft): string | null {
 }
 
 function modeCopy(mode: CodeMode): string {
-  return mode === 'single_use' ? 'First finder wins · one redemption total' : 'Every kid can redeem it once';
+  return mode === 'single_use' ? 'One-time, forever. After it is found it never works again.' : 'Every kid can redeem it once';
 }
 
 export function SecretCodesTab({ query }: { query: string }) {
@@ -124,6 +127,7 @@ export function SecretCodesTab({ query }: { query: string }) {
   const [composerOpen, setComposerOpen] = useState(false);
   const [detailFor, setDetailFor] = useState<SecretCode | null>(null);
   const [printOpen, setPrintOpen] = useState(false);
+  const [batch, setBatch] = useState<Array<{ code: string; sc: number; iconKey: string }> | null>(null);
   const [revokeFor, setRevokeFor] = useState<SecretCode | null>(null);
 
   const isDemo = demo || demoMode;
@@ -173,8 +177,9 @@ export function SecretCodesTab({ query }: { query: string }) {
         await api.post(
           '/admin/codes',
           {
-            code: draft.generate ? null : code,
-            generate: draft.generate,
+            code,
+            generate: false,
+            iconKey: draft.iconKey,
             label: draft.label || draft.locationNote || 'Secret treasure',
             locationNote: draft.locationNote,
             hint: draft.hint,
@@ -195,6 +200,7 @@ export function SecretCodesTab({ query }: { query: string }) {
         label: draft.label || draft.locationNote || 'Secret treasure',
         locationNote: draft.locationNote,
         hint: draft.hint,
+        iconKey: draft.iconKey,
         roomTag: draft.roomTag,
         awards: { cp: draft.cp, ep: draft.ep, sc: draft.sc, drawTickets: draft.tickets },
         redemptionMode: draft.mode,
@@ -260,6 +266,36 @@ export function SecretCodesTab({ query }: { query: string }) {
     }
   }, [api, isDemo, requestStepUp, setData, toast]);
 
+  const saveBatch = async () => {
+    if (!batch) return;
+    const stepUp = await requestStepUp({
+      action: 'code.batch',
+      entityType: 'code',
+      entityId: null,
+      summary: `Print ${batch.length} one-time slips`,
+      detail: 'Each code can be found once, then it is used forever. There is no QR code.',
+      fast: false,
+    });
+    if (!stepUp) return;
+    try {
+      await api.post('/admin/codes/batch', {
+        codes: batch.map((row) => ({
+          code: row.code,
+          iconKey: row.iconKey,
+          label: 'Paper slip',
+          awards: { cp: 0, ep: 0, sc: row.sc, drawTickets: 0 },
+          redemptionMode: 'single_use',
+        })),
+      }, { stepUp });
+      toast(`${batch.length} slips are ready to print`, { tone: 'success' });
+      setBatch(null);
+      setPrintOpen(true);
+      reload();
+    } catch (caught) {
+      toast('Those slips were not saved', { body: errorMessage(caught), tone: 'error' });
+    }
+  };
+
   return (
     <div class="wc-page">
       <div class="wc-pagehead">
@@ -274,6 +310,13 @@ export function SecretCodesTab({ query }: { query: string }) {
         <div class="wc-pagehead__actions">
           <Btn variant="secondary" icon={<Printer size={16} />} onClick={() => setPrintOpen(true)} disabled={!codes.length}>
             Print slips
+          </Btn>
+          <Btn variant="secondary" onClick={() => setBatch(Array.from({ length: 8 }, (_, index) => ({
+            code: generateSecretCode(),
+            sc: 10,
+            iconKey: CODE_ICONS[index % CODE_ICONS.length]!.key,
+          })))}>
+            Print a batch
           </Btn>
           <Btn variant="ink" icon={<Gift size={16} />} onClick={() => setComposerOpen(true)}>
             New code
@@ -345,6 +388,7 @@ export function SecretCodesTab({ query }: { query: string }) {
             <Card key={code.id} class={cls('wc-codecard', code.status !== 'redeemable' && 'is-muted')}>
               <div class="wc-codecard__top">
                 <button type="button" class="wc-codecard__codebtn" onClick={() => setDetailFor(code)} title="Open code details">
+                  <span class="wc-codecard__mark" aria-hidden="true">{codeIcon(code.iconKey).emoji}</span>
                   <span class="wc-codecard__code wc-mono">{printableCode(code.code)}</span>
                   <span class="wc-codecard__label">{code.label}</span>
                 </button>
@@ -401,6 +445,38 @@ export function SecretCodesTab({ query }: { query: string }) {
         Hiding spots are never returned to a kid-facing endpoint, never appear in push copy.
       </p>
 
+      <Sheet
+        open={batch !== null}
+        onClose={() => setBatch(null)}
+        title="Print a batch"
+        subtitle="Random words you can edit. Set the coins, then print. Each slip works once."
+        width={640}
+        footer={
+          <div class="wc-sheet__actions">
+            <Btn variant="ghost" onClick={() => setBatch(null)}>Cancel</Btn>
+            <Btn variant="ink" onClick={() => void saveBatch()}>Save and print</Btn>
+          </div>
+        }
+      >
+        <div class="wc-codelist">
+          {(batch ?? []).map((row, index) => (
+            <div key={index} class="wc-grid wc-grid--3">
+              <TextField
+                label="Code"
+                value={row.code}
+                onInput={(value) => setBatch((current) => current?.map((item, itemIndex) => itemIndex === index ? { ...item, code: value.toUpperCase().replace(/[^A-Z0-9]/g, '') } : item) ?? null)}
+              />
+              <Stepper label="Coins" value={row.sc} min={5} max={200} step={5} onChange={(value) => setBatch((current) => current?.map((item, itemIndex) => itemIndex === index ? { ...item, sc: value } : item) ?? null)} />
+              <Select
+                label="Picture"
+                value={row.iconKey}
+                onChange={(value) => setBatch((current) => current?.map((item, itemIndex) => itemIndex === index ? { ...item, iconKey: value } : item) ?? null)}
+                options={CODE_ICONS.map((icon) => ({ value: icon.key, label: `${icon.emoji} ${icon.label}` }))}
+              />
+            </div>
+          ))}
+        </div>
+      </Sheet>
       <CodeComposerSheet
         open={composerOpen}
         onClose={() => setComposerOpen(false)}
@@ -591,6 +667,7 @@ export function CodeComposerSheet({
         <div class="wc-created">
           <div class="wc-created__slip">
             <span class="wc-slip__brand">WOBBLY CHORES</span>
+            <span class="wc-slip__icon" data-testid="slip-icon" role="img" aria-label={codeIcon(created.iconKey).label}>{codeIcon(created.iconKey).emoji}</span>
             <span class="wc-slip__label">SECRET CODE</span>
             <span class="wc-slip__code">{printableCode(created.code)}</span>
             <span class="wc-slip__reward">
@@ -640,10 +717,9 @@ export function CodeComposerSheet({
               Shuffle
             </Btn>
           </div>
-          <p class="wc-fineprint">
-            {draft.generate
-              ? 'Shuffle picks a printable-safe code: A–Z without O, I, L, plus 2–9.'
-              : 'Your own code is fine at any length — letters or numbers. Shuffle still generates a printable-safe one.'}
+            <p class="wc-fineprint">
+            Type any word you want, such as CUSHION7. Capitals and spaces do not matter, so CUSH ION7 and cushion7 are the same code. 1–24 letters or numbers.
+            {draft.generate ? ' Shuffle is only a suggestion — change it before you save.' : ''}
             {ambiguous.length > 0 && <> Heads up: <span class="wc-mono">{ambiguous.join(', ')}</span> can be misread by a kid at an angle — still allowed.</>}
           </p>
 
@@ -662,6 +738,19 @@ export function CodeComposerSheet({
             </div>
           </div>
 
+          <SectionLabel>Picture on the slip</SectionLabel>
+          <div class="wc-chipgrid" role="group" aria-label="Slip picture">
+            {CODE_ICONS.map((icon) => (
+              <Chip
+                key={icon.key}
+                selected={draft.iconKey === icon.key}
+                onClick={() => update('iconKey', icon.key)}
+                title={icon.label}
+              >
+                <span aria-hidden="true">{icon.emoji}</span> {icon.label}
+              </Chip>
+            ))}
+          </div>
           <SectionLabel>Where did you hide it? <span class="wc-muted">parents only</span></SectionLabel>
           <TextField
             value={draft.locationNote}
@@ -694,7 +783,7 @@ export function CodeComposerSheet({
             />
           </div>
           <TextField
-            label="Hint (optional, kid-visible after a wrong guess)"
+            label="Hint (optional). A kid who is one letter off sees this. The hiding spot stays private."
             value={draft.hint}
             onInput={(value) => update('hint', value)}
             placeholder="Look where the remote always falls."

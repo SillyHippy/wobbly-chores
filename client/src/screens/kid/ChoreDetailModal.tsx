@@ -38,7 +38,8 @@ export function ChoreDetailModal(props: ChoreDetailModalProps) {
     setDeepClean(false);
     setShowInstructions(false);
     setFocusOpen(Boolean(props.startInFocus));
-    setFocusIndex(0);
+    const saved = Number(localStorage.getItem(`kc.focus.${chore?.id ?? ''}`) || '0');
+    setFocusIndex(Number.isFinite(saved) && saved > 0 ? saved : 0);
     setError(null);
     setSubmitted(null);
     setCelebrating(null);
@@ -318,7 +319,12 @@ export function ChoreDetailModal(props: ChoreDetailModalProps) {
         <FocusMode
           chore={chore}
           index={focusIndex}
-          onIndex={setFocusIndex}
+          onIndex={(index) => {
+            setFocusIndex(index);
+            if (chore) {
+              try { localStorage.setItem(`kc.focus.${chore.id}`, String(index)); } catch { /* private browsing */ }
+            }
+          }}
           onExit={() => setFocusOpen(false)}
           onFinish={finishFocus}
         />

@@ -45,6 +45,12 @@ temporary test users/data, removes its database on
 exit, and saves masked screenshots under ignored `client/.tmp/final-hardening/`.
 See `BASELINE.md` for the exact environment and successful clean-install checks.
 
+## 2026-12-03 art and build
+
+The pet files are original prototypes. They are not a polished Roblox or Adopt Me style, and code cannot make them that. See `docs/ART-DIRECTION.md`. No Finch, Pocket Love, Adopt Me, or Roblox art was copied. No paid pack was added. Furniture may later be a CC0 kit with a row in `docs/ATTRIBUTION.md`. None was imported, because the house on screen is still the flat room and a mismatched kit would look like two games.
+
+Parents can type a code or print a batch of random one-time slips and set the coins on each. There is no QR code. A one-letter miss shows the hint, not the hiding spot. Chore templates and Renew are on the Chores screen. Pet, Play, and Rest save on the server. Focus remembers the step on this phone. Backup encryption is not required. The first host is Zo Computer, then maybe DartNode. Nothing was deployed. The free-send-back default is still 2.
+
 ## 2026-12-03 continuation
 
 Read `docs/TASK-BOARD.md`, `docs/E2E-STATUS.md`, `docs/GAP-REVIEW.md`, and `docs/CHORES-V2-NOTES.md`. PR #4 is still open and unmerged. No gate is accepted.

@@ -554,7 +554,7 @@ export async function queueCheckIn(): Promise<void> {
   await enqueue({ kind: 'checkin', label: 'Daily check-in', payload: {} });
 }
 
-export async function queueCare(petId: string, kind: 'pet' | 'play' | 'snack' | 'feed', label: string, itemId?: string): Promise<void> {
+export async function queueCare(petId: string, kind: 'pet' | 'play' | 'snack' | 'feed' | 'rest', label: string, itemId?: string): Promise<void> {
   await enqueue({ kind: 'care', label, payload: { petId, kind, itemId } });
 }
 

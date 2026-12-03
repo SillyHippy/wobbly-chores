@@ -61,6 +61,7 @@ import {
   parade,
   petDetail,
 } from './pets'
+import { CHORE_TEMPLATES } from './choreTemplates'
 import { route, type Ctx, type Route } from './router'
 import {
   effectiveTier,
@@ -1139,6 +1140,51 @@ export const coreRoutes: Route[] = [
     return jsonResponse({ id, version: 1 }, ctx.requestId, 201)
   }),
 
+  route('GET', '/api/v1/admin/chore-templates', (ctx) => {
+    requireRole(ctx, ['admin', 'coadmin'])
+    return jsonResponse(CHORE_TEMPLATES, ctx.requestId)
+  }),
+
+  route('POST', '/api/v1/chores/:id/renew', (ctx) => {
+    const auth = requireRole(ctx, ['admin', 'coadmin'])
+    const chore = ctx.db.query('SELECT * FROM chores WHERE id = ?').get(ctx.params.id) as { id: string; version: number; title: string } | null
+    if (!chore) throw new ApiError(404, 'NOT_FOUND', 'That chore is not here.')
+    requireStepUp(ctx.db, auth, ctx.req, 'chore.renew', chore.id)
+    const from = String(ctx.body.availableFrom ?? ctx.localDay)
+    const to = String(ctx.body.availableTo ?? ctx.localDay)
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || to < from) {
+      throw new ApiError(422, 'VALIDATION_FAILED', 'Pick a start and end date.')
+    }
+    ctx.db.query(
+      `UPDATE chores SET archived_at = NULL, is_active = 1, available_from = ?, available_to = ?,
+                         version = version + 1, updated_at = ? WHERE id = ?`,
+    ).run(from, to, isoNow(), chore.id)
+    audit(ctx.db, {
+      actorId: auth.user.id,
+      actorRole: auth.user.role,
+      action: 'chore.renew',
+      entityType: 'chore',
+      entityId: chore.id,
+      after: { availableFrom: from, availableTo: to, version: chore.version + 1 },
+      requestId: ctx.requestId,
+      localDay: ctx.localDay,
+    })
+    return jsonResponse({ id: chore.id, version: chore.version + 1, availableFrom: from, availableTo: to }, ctx.requestId)
+  }),
+
+  route('GET', '/api/v1/admin/calendar', (ctx) => {
+    requireRole(ctx, ['admin', 'coadmin'])
+    const rows = ctx.db.query(
+      `SELECT cl.local_day AS day, cl.status, cl.points_total AS points, u.display_name AS kid, ch.title AS chore
+       FROM claims cl
+       JOIN users u ON u.id = cl.user_id
+       JOIN chores ch ON ch.id = cl.chore_id
+       WHERE cl.local_day >= date(?, '-14 days')
+       ORDER BY cl.local_day DESC, u.display_name ASC`,
+    ).all(ctx.localDay) as Array<{ day: string; status: string; points: number; kid: string; chore: string }>
+    return jsonResponse(rows, ctx.requestId)
+  }),
+
   route('PATCH', '/api/v1/chores/:id', (ctx) => {
     const auth = requireRole(ctx, ['admin', 'coadmin'])
     const chore = ctx.db.query('SELECT * FROM chores WHERE id = ?').get(ctx.params.id) as any | null
@@ -1260,7 +1306,7 @@ function careHandler(ctx: Ctx, auth: AuthContext) {
   const pet = getPet(ctx.db, ctx.params.id)
   if (!pet || pet.owner_id !== auth.user.id) throw new ApiError(404, 'NOT_FOUND', 'That pet is not here.')
   const kind = String(ctx.body.kind ?? 'pet')
-  if (!['pet', 'play', 'snack', 'feed', 'revive'].includes(kind)) {
+  if (!['pet', 'play', 'snack', 'feed', 'revive', 'rest'].includes(kind)) {
     throw new ApiError(422, 'VALIDATION_FAILED', 'That care action is not one we know.')
   }
 
@@ -1336,6 +1382,9 @@ function careHandler(ctx: Ctx, auth: AuthContext) {
   } else if (kind === 'pet') {
     hungerDelta = 0
     mood = 'happy'
+  } else if (kind === 'rest') {
+    hungerDelta = 0
+    mood = 'sleeping'
   }
 
   const currentHunger = effectiveHunger(ctx.db, pet)
@@ -1355,7 +1404,7 @@ function careHandler(ctx: Ctx, auth: AuthContext) {
     ctx.db.query(
       `INSERT INTO pet_care_events (id, pet_id, user_id, kind, item_id, sc_cost, growth_ep_gain, hunger_delta, local_day, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(newId('pc'), pet.id, auth.user.id, kind === 'revive' ? 'revive' : kind, usedItem, scSpent, growthGain, appliedHunger, ctx.localDay, isoNow())
+    ).run(newId('pc'), pet.id, auth.user.id, kind === 'rest' ? 'visit' : kind === 'revive' ? 'revive' : kind, usedItem, scSpent, growthGain, appliedHunger, ctx.localDay, isoNow())
 
     if (revived) {
       ctx.db.query(

@@ -225,8 +225,14 @@ try {
     weekly && (weekly.steps?.length ?? 0) >= 2 && weekly.repeatPolicy === 'weekly' ? 'pass' : 'fail',
     `Seeded weekly chore keeps its steps without re-entry. steps=${weekly?.steps?.length ?? 0} repeat=${weekly?.repeatPolicy}`,
   )
-  record('chore-templates', 'Chores', 'gap', 'No template library and no Add-from-template control. P8-T05 is not built.', false)
-  record('chore-renew-button', 'Chores', 'gap', 'No Renew or Renew-all action. A saved daily/weekly chore comes back on the next pay period by repeat_policy, which is not the same as the P8 renew tool.', false)
+  const templateBtn = await admin.getByRole('button', { name: 'Add from template' }).count()
+  const renewBtn = await admin.getByRole('button', { name: 'Renew' }).count()
+  record('chore-templates', 'Chores', templateBtn > 0 ? 'pass' : 'fail', templateBtn > 0
+    ? 'Add from template is on the Chores screen. The library has 25 chores, including the living-room steps.'
+    : 'Add from template was not on the Chores screen.')
+  record('chore-renew-button', 'Chores', renewBtn > 0 ? 'pass' : 'fail', renewBtn > 0
+    ? 'Each chore row has Renew. It reopens the chore for a date range and does not rewrite old claims.'
+    : 'Renew was not on the chore rows.')
 
   const invite = spawnSync('bun', ['scripts/household-invite.ts', '--role', 'member', '--name', 'QA Kid', '--out', join(dir, 'kid-invite.txt')], {
     env: { ...process.env, DB_PATH: process.env.DB_PATH },
@@ -410,6 +416,7 @@ try {
   const hint = codeDialog.getByLabel(/Hint/)
   await hint.click()
   await hint.pressSequentially(HINT, { delay: 10 })
+  await codeDialog.getByRole('button', { name: /Cushion/ }).click()
   const create = codeDialog.getByRole('button', { name: 'Create + add to print queue' })
   await create.scrollIntoViewIfNeeded()
   await pageWaitEnabled(owner, create)
@@ -417,7 +424,9 @@ try {
   await confirm(owner)
   await owner.getByRole('dialog', { name: 'Code created' }).waitFor({ timeout: 15000 })
   await owner.getByText('CUSH ION7').first().waitFor({ timeout: 5000 })
-  record('code-create', 'Codes', 'pass', 'Parent created a one-time code with a hiding spot, hint, coins, and a printable slip. No QR code.')
+  const slipIcon = await owner.getByTestId('slip-icon').getAttribute('aria-label')
+  record('code-create', 'Codes', 'pass', 'Parent typed CUSHION7 instead of keeping the shuffled word. Capitals and spaces are the same code. The slip prints CUSH ION7.')
+  record('code-icon', 'Codes', slipIcon === 'Cushion' ? 'pass' : 'fail', `The printable slip shows the Cushion picture the parent picked (${slipIcon ?? 'missing'}).`)
   record('code-qr', 'Codes', 'gap', 'P10-T03 QR printing and non-point prizes (outfit, furniture, room, egg) are not built. The slip prints through the browser.', false)
   const audits = await api(owner, '/api/v1/admin/audit')
   const audited = Array.isArray(audits.data) && (audits.data as Array<{ action: string }>).some((row) => row.action === 'code.create')
@@ -444,8 +453,14 @@ try {
   await kidPage.getByTestId('kid-code-input').press('Enter')
   await kidPage.waitForTimeout(500)
   const wrongText = await kidPage.locator('body').innerText()
-  record('code-wrong-hides-hint', 'Codes', !wrongText.includes(HINT) && !wrongText.includes(HIDING_SPOT) ? 'pass' : 'fail', 'A wrong code does not reveal the hint or hiding spot.')
-  record('code-hint-promise', 'Codes', 'gap', 'The parent form says the hint is shown after a wrong guess. The redeem API does not return it.', false)
+  record('code-wrong-hides-hint', 'Codes', !wrongText.includes(HINT) && !wrongText.includes(HIDING_SPOT) ? 'pass' : 'fail', 'A random wrong code does not reveal the hint or hiding spot.')
+  await kidPage.getByTestId('kid-code-input').fill('CUSHION8')
+  await kidPage.getByTestId('kid-code-input').press('Enter')
+  const hinted = await kidPage.getByText(HINT).waitFor({ timeout: 8000 }).then(() => true).catch(() => false)
+  const afterNear = await kidPage.locator('body').innerText()
+  record('code-hint-promise', 'Codes', hinted && !afterNear.includes(HIDING_SPOT) ? 'pass' : 'fail', hinted
+    ? 'One letter off CUSHION7 shows the hint and not the hiding spot.'
+    : 'A one-letter miss did not show the hint.')
   if (!rows.some((row) => row.id === 'code-create' && row.status === 'pass')) {
     record('code-once', 'Codes', 'fail', 'The browser did not finish creating the slip, so redemption was not claimed as a pass.')
   } else {
@@ -453,6 +468,8 @@ try {
     await kidPage.getByTestId('kid-code-input').press('Enter')
     const found = kidPage.getByRole('dialog', { name: 'You found it!' })
     await found.waitFor({ timeout: 8000 })
+    const redeemIcon = await found.getByTestId('redeem-icon').getAttribute('aria-label')
+    record('code-redeem-icon', 'Codes', redeemIcon === 'Cushion' ? 'pass' : 'fail', `The kid's found-it screen shows the same picture (${redeemIcon ?? 'missing'}).`)
     await found.getByRole('button', { name: 'Done', exact: true }).click()
     await kidPage.locator('.kc-secret-card').click()
     await kidPage.getByTestId('kid-code-input').fill(CODE)
@@ -523,8 +540,14 @@ Failures are blockers until a later run records them as passing. Gaps are missin
 The redo rows walk the real screens. One send-back of Dishes is free, the kid sends it again, and approval pays 40 with no penalty ledger row. Clear the table is 20 points. The third send-back accrues 2 coins, and approval pays 18. \`penalty.free_sendbacks\` stayed at 2. There is still no per-kid chore allow-list.
 
 Shop items under 100 coins buy on the first tap. Nerd Glasses is 25, so the pass clicks \`shop-item-nerd-glasses\` once and waits for \`POST /store/redeem\`. The secret-code button is enabled after the hiding spot is typed. A PIN already entered in that parent session skips the keypad and goes to the hold step.
+
+A random wrong code stays quiet. A guess that is one letter off one real code shows that code's hint and never the hiding spot.
 `
+const kept = existsSync('docs/E2E-STATUS.md')
+  ? readFileSync('docs/E2E-STATUS.md', 'utf8')
+  : ''
+const family = kept.includes('<!-- family-day -->') ? `\n${kept.slice(kept.indexOf('<!-- family-day -->'))}\n` : '\n<!-- family-day -->\n'
 mkdirSync('docs', { recursive: true })
-writeFileSync('docs/E2E-STATUS.md', body)
+writeFileSync('docs/E2E-STATUS.md', body + family)
 console.log(`WROTE docs/E2E-STATUS.md pass=${passed.length} fail=${failed.length} gap=${gaps.length}`)
 process.exit(failed.some((row) => row.required) ? 1 : 0)

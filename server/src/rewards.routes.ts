@@ -2,6 +2,7 @@
  * Treasure codes, the store (cosmetics, prizes, cashouts) and card draws.
  */
 import type { Database } from 'bun:sqlite'
+import { iconForCode, isCodeIcon } from './codeIcons'
 import type { AuthContext } from './auth'
 import { requireAuth, requireRole, requireStepUp, requireStepUpAny } from './auth'
 import {
@@ -160,6 +161,32 @@ function serializeInventoryRow(row: any) {
   }
 }
 
+function editsApart(a: string, b: string): number {
+  const row = Array.from({ length: b.length + 1 }, (_, index) => index)
+  for (let i = 1; i <= a.length; i++) {
+    let prev = row[0]!
+    row[0] = i
+    for (let j = 1; j <= b.length; j++) {
+      const next = a[i - 1] === b[j - 1] ? prev : Math.min(prev, row[j]!, row[j - 1]!) + 1
+      prev = row[j]!
+      row[j] = next
+    }
+  }
+  return row[b.length]!
+}
+
+/** A hint is help for a near miss of one real slip. A random guess gets none, and the hiding spot is never returned. */
+function hintForNearMiss(db: Database, normalized: string, now: string): string | null {
+  if (normalized.length < 4) return null
+  const rows = db.query(
+    `SELECT code, hint FROM secret_codes
+     WHERE active = 1 AND hint IS NOT NULL AND length(trim(hint)) > 0
+       AND (expires_at IS NULL OR expires_at >= ?)`,
+  ).all(now) as Array<{ code: string; hint: string }>
+  const close = rows.filter((row) => row.code.length >= 4 && editsApart(row.code, normalized) === 1)
+  return close.length === 1 ? close[0]!.hint : null
+}
+
 // ---------------------------------------------------------------------------
 // Routes
 // ---------------------------------------------------------------------------
@@ -214,7 +241,8 @@ export const rewardRoutes: Route[] = [
     const code = ctx.db.query('SELECT * FROM secret_codes WHERE code = ? COLLATE NOCASE').get(normalized) as any | null
     if (!code) {
       logAttempt(false, 'not_found')
-      throw new ApiError(404, 'NOT_FOUND', "That code doesn't look right. Check the slip again.")
+      const hint = hintForNearMiss(ctx.db, normalized, isoNow())
+      throw new ApiError(404, 'NOT_FOUND', "That code doesn't look right. Check the slip again.", hint ? { hint } : {})
     }
     if (code.active !== 1) {
       logAttempt(false, 'inactive')
@@ -294,7 +322,12 @@ export const rewardRoutes: Route[] = [
     return jsonResponse(
       {
         redeemed: true,
-        redemption: { id: redemptionId, codeLabel: code.label, location: code.location_note, redeemedAt: isoNow() },
+        redemption: {
+          id: redemptionId,
+          codeLabel: code.label,
+          iconKey: code.icon_key ?? iconForCode(code.code),
+          redeemedAt: isoNow(),
+        },
         awards: {
           cp: code.cp_reward,
           ep: code.ep_reward,
@@ -318,6 +351,7 @@ export const rewardRoutes: Route[] = [
         label: c.label,
         locationNote: c.location_note,
         hint: c.hint,
+        iconKey: c.icon_key ?? iconForCode(c.code),
         roomTag: c.room_tag,
         rewards: { cp: c.cp_reward, ep: c.ep_reward, sc: c.sc_reward, drawTickets: c.draw_tickets_reward },
         // The admin client reads `awards`; `rewards` is kept for API consumers already using it.
@@ -348,6 +382,10 @@ export const rewardRoutes: Route[] = [
         fields: { code: 'uppercase alnum 1..24' },
       })
     }
+    if (ctx.db.query('SELECT id FROM secret_codes WHERE code = ? COLLATE NOCASE').get(code)) {
+      throw new ApiError(409, 'CODE_TAKEN', 'That code is already hidden. Pick another word.')
+    }
+    const iconKey = isCodeIcon(ctx.body.iconKey) ? ctx.body.iconKey : iconForCode(code)
     const label = requireString(ctx.body, 'label', { min: 1, max: 80 })
     // The admin composer (and the create response) call this block `awards`; older callers
     // and the server tests use `rewards` or top-level cp/ep/sc. Accept all three — a parent
@@ -374,10 +412,10 @@ export const rewardRoutes: Route[] = [
 
     const id = newId('sc')
     ctx.db.query(
-      `INSERT INTO secret_codes (id, code, label, location_note, hint, room_tag, cp_reward, ep_reward, sc_reward,
+      `INSERT INTO secret_codes (id, code, label, location_note, hint, room_tag, icon_key, cp_reward, ep_reward, sc_reward,
                                  draw_tickets_reward, redemption_mode, per_user_limit, max_redemptions, active,
                                  expires_at, created_by, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`,
     ).run(
       id,
       code,
@@ -385,6 +423,7 @@ export const rewardRoutes: Route[] = [
       ctx.body.locationNote ?? null,
       ctx.body.hint ?? null,
       ctx.body.roomTag ?? null,
+      iconKey,
       cp,
       ep,
       sc,
@@ -415,6 +454,7 @@ export const rewardRoutes: Route[] = [
         id,
         code,
         label,
+        iconKey,
         awards,
         rewards: awards,
         redemptionMode: mode,
@@ -427,6 +467,61 @@ export const rewardRoutes: Route[] = [
       ctx.requestId,
       201,
     )
+  }),
+
+  route('POST', '/api/v1/admin/codes/batch', (ctx) => {
+    const auth = requireRole(ctx, ['admin', 'coadmin'])
+    requireStepUp(ctx.db, auth, ctx.req, 'code.batch')
+    const items = Array.isArray(ctx.body.codes) ? ctx.body.codes : []
+    if (items.length < 1 || items.length > 24) {
+      throw new ApiError(422, 'VALIDATION_FAILED', 'Print between 1 and 24 slips at a time.')
+    }
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+    const minted: Array<{ id: string; code: string; iconKey: string; label: string; awards: { cp: number; ep: number; sc: number; drawTickets: number } }> = []
+    const tx = ctx.db.transaction(() => {
+      for (const item of items) {
+        let code = String(item.code ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+        if (!code) {
+          code = Array.from({ length: 8 }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join('')
+        }
+        if (!/^[A-Z0-9]{1,24}$/.test(code)) {
+          throw new ApiError(422, 'VALIDATION_FAILED', 'Each code is 1–24 letters or numbers.')
+        }
+        if (ctx.db.query('SELECT id FROM secret_codes WHERE code = ? COLLATE NOCASE').get(code)) {
+          throw new ApiError(409, 'CODE_TAKEN', `${code} is already hidden.`)
+        }
+        const rewards = item.awards ?? item.rewards ?? item
+        const sc = Number(rewards.sc ?? 0)
+        const cp = Number(rewards.cp ?? 0)
+        const ep = Number(rewards.ep ?? 0)
+        const tickets = Number(rewards.drawTickets ?? 0)
+        if (![cp, ep, sc, tickets].every((n) => Number.isInteger(n) && n >= 0 && n <= 5000) || cp + ep + sc + tickets <= 0) {
+          throw new ApiError(422, 'VALIDATION_FAILED', `Give ${code} at least one reward.`)
+        }
+        const iconKey = isCodeIcon(item.iconKey) ? item.iconKey : iconForCode(code)
+        const id = newId('sc')
+        const label = String(item.label ?? 'Paper slip').slice(0, 80) || 'Paper slip'
+        ctx.db.query(
+          `INSERT INTO secret_codes (id, code, label, location_note, hint, room_tag, icon_key, cp_reward, ep_reward, sc_reward,
+                                     draw_tickets_reward, redemption_mode, per_user_limit, max_redemptions, active,
+                                     expires_at, created_by, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'single_use', 1, 1, 1, NULL, ?, ?, ?)`,
+        ).run(id, code, label, item.locationNote ?? null, item.hint ?? null, item.roomTag ?? null, iconKey, cp, ep, sc, tickets, auth.user.id, isoNow(), isoNow())
+        minted.push({ id, code, iconKey, label, awards: { cp, ep, sc, drawTickets: tickets } })
+      }
+    })
+    tx()
+    audit(ctx.db, {
+      actorId: auth.user.id,
+      actorRole: auth.user.role,
+      action: 'code.batch',
+      entityType: 'secret_code',
+      entityId: minted[0]?.id ?? null,
+      after: { count: minted.length, codes: minted.map((row) => row.code) },
+      requestId: ctx.requestId,
+      localDay: ctx.localDay,
+    })
+    return jsonResponse({ codes: minted }, ctx.requestId, 201)
   }),
 
   // --- store --------------------------------------------------------------
