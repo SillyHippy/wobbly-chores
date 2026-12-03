@@ -23,9 +23,15 @@ There is no honest “after” screenshot of a production pet, because none was 
 
 ## Furniture and rooms
 
-These do not have to be modeled from scratch. A coherent CC0 or CC-BY set is allowed if every file is listed in `docs/ATTRIBUTION.md` with the source URL and license. No paid pack without Joseph’s yes.
+Furniture and rooms do not have to be modeled from scratch. A pack is allowed when its license covers this private family app. Every file that is actually imported gets a row in `docs/ATTRIBUTION.md` with the source URL and the license. Nothing from Adopt Me, Roblox, Finch, or Pocket Love is extracted or copied.
 
-None were added in this run. The house families use today is still the flat room. Dropping a furniture kit into the repo without fitting its materials, scale, and colors to the pets would look like two games. The next art step, after the pet style guide exists, is to pick one CC0 kit (Kenney’s Furniture Kit is CC0 and is the obvious candidate), recolor it to the pet palette, and only then show it in a flagged 3D house.
+Quality comes first. Kenney’s Furniture Kit is CC0 and clean, and it is also the most blocky of the free sets. It is not the look to ship.
+
+The best free set that already shares one scale and a cute low-poly read is KayKit Furniture Bits (CC0, free tier) plus Tiny Treats Playful Bedroom (CC0). Quaternius Ultimate House Interior (CC0) is a larger free interior set, a bit less “toy” and still usable. None of those free packs reach a polished Adopt Me room. They are the right base only if Joseph would rather start now than buy.
+
+The closest commercial match is Synty’s POLYGON packs: one palette, modular houses, and props that already look like one game. They are still low-poly, not soft sculpted toys. They are paid. They were not bought. The shortlist, with prices checked on 3 December 2026, is in `docs/ATTRIBUTION.md`. Sale prices move. The list price is the number to approve against.
+
+No furniture pack was imported in this run. Putting models in the repo before the pet style is chosen would lock the house to a look the pets do not match. After Joseph picks a pack, the materials get recolored to the pet palette and the house stays behind `house.v2` until he has looked at it on a phone and on a desktop.
 
 ## Flags
 
